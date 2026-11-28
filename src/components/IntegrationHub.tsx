@@ -1,15 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import GoogleCalendarConnectCard from '@/components/integrations/GoogleCalendarConnectCard';
 import ICloudCalendarConnectCard from '@/components/integrations/iCloudCalendarConnectCard';
 import OutlookCalendarConnectCard from '@/components/integrations/OutlookCalendarConnectCard';
 // X (Twitter), LinkedIn and Facebook are hidden for now (28 Nov 2026), and OneDrive too (28 Nov 2026: uploads and
 // downloads are already built in). Their components, Edge Functions and workflow steps stay in the repo, unchanged,
-// and can be shown again by putting their cards back below.
-import { FirecrawlComponent } from '@/components/integrations/FirecrawlComponent';
+// and can be shown again by putting their cards back below. Firecrawl web scraping was removed entirely (28 Nov 2026).
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
 
@@ -20,7 +18,6 @@ const IntegrationHub = () => {
   const googleRef = useRef<HTMLDivElement>(null);
   const icloudRef = useRef<HTMLDivElement>(null);
   const outlookRef = useRef<HTMLDivElement>(null);
-  const firecrawlRef = useRef<HTMLDivElement>(null);
   
   // Handle URL params to auto-scroll to specific integration
   useEffect(() => {
@@ -37,7 +34,6 @@ const IntegrationHub = () => {
       'outlook-calendar': outlookRef,
       'outlook_calendar': outlookRef,
       'outlook': outlookRef,
-      'firecrawl': firecrawlRef,
     };
     
     if (integration && refMap[integration]?.current) {
@@ -92,50 +88,25 @@ const IntegrationHub = () => {
         </AlertDescription>
       </Alert>
 
-      <Tabs defaultValue="oauth" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="oauth">OAuth Integrations</TabsTrigger>
-          <TabsTrigger value="tools">Web Scraping Tools</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="oauth" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Connect Your Accounts</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Authorize access to your favorite tools and platforms
-              </p>
-            </CardHeader>
-            <CardContent className="grid md:grid-cols-2 gap-4">
-              <div ref={googleRef} className="transition-all duration-300">
-                <GoogleCalendarConnectCard userId={user.id} />
-              </div>
-              <div ref={icloudRef} className="transition-all duration-300">
-                <ICloudCalendarConnectCard userId={user.id} />
-              </div>
-              <div ref={outlookRef} className="transition-all duration-300">
-                <OutlookCalendarConnectCard userId={user.id} />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="tools" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Web Scraping & Data Extraction</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Extract data from websites and analyze content
-              </p>
-            </CardHeader>
-            <CardContent>
-              <div ref={firecrawlRef} className="transition-all duration-300">
-                <FirecrawlComponent />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+      <Card>
+        <CardHeader>
+          <CardTitle>Connect Your Accounts</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Authorize access to your favorite tools and platforms
+          </p>
+        </CardHeader>
+        <CardContent className="grid md:grid-cols-2 gap-4">
+          <div ref={googleRef} className="transition-all duration-300">
+            <GoogleCalendarConnectCard userId={user.id} />
+          </div>
+          <div ref={icloudRef} className="transition-all duration-300">
+            <ICloudCalendarConnectCard userId={user.id} />
+          </div>
+          <div ref={outlookRef} className="transition-all duration-300">
+            <OutlookCalendarConnectCard userId={user.id} />
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };

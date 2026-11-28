@@ -18,7 +18,6 @@ const chain: Record<string, unknown> = {};
 chain.maybeSingle = async () => ({ data: null, error: null });
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...(a as [])), from: () => chain, functions: { invoke: vi.fn() }, auth: { getUser: vi.fn() } } }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user }) }));
-vi.mock('@/components/integrations/FirecrawlComponent', () => ({ FirecrawlComponent: () => null }));
 
 import IntegrationHub from './IntegrationHub';
 
@@ -37,6 +36,8 @@ describe('Integration Hub (the integrations page users see)', () => {
   it('does not claim the stored credentials are encrypted', () => {
     render(<MemoryRouter><IntegrationHub /></MemoryRouter>);
     expect(document.body.textContent).not.toMatch(/encrypted/i);
+    // Firecrawl web scraping was removed entirely (28 Nov 2026): no card, no tab.
+    expect(document.body.textContent).not.toMatch(/firecrawl|web scraping|data extraction/i);
     expect(screen.getByText(/takes you to the service's own sign-in page/)).toBeInTheDocument();
   });
 });

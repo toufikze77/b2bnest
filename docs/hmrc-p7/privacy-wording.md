@@ -8,7 +8,7 @@ security and tax records") and names no legal article.
 1. **Named legal bases** (UK GDPR Article 6(1)(b), (c), (f) and Article 17(3)(b) below): still "adviser to confirm".
    The live page describes the purpose in plain words instead.
 2. **The processor table**, except Supabase (database, sign-in, storage; London region checked 8 Nov 2026) and Stripe
-   (payments). Which of Vercel, Resend, OpenAI, Firecrawl, TrueLayer and Twilio are live, and whether a data processing
+   (payments). Which of Vercel, Resend, OpenAI, TrueLayer and Twilio are live, and whether a data processing
    agreement is in place with each, is for the owner to confirm. The owner says the site is hosted by Lovable, not
    Vercel, so Vercel is not named.
 3. **Where Edge Functions run**: not confirmed with Supabase.
@@ -86,7 +86,6 @@ that a data processing agreement is in place with each)**:
 | Stripe | Payments and subscriptions | `create-subscription-checkout`, `stripe-webhook`, `customer-portal` |
 | Resend | Sending emails (two-step codes, documents, onboarding, support) | `send-2fa-email`, `send-document-email`, `onboarding-email-sender` |
 | OpenAI | AI assistant, AI templates and legal document drafts, business insights | `ai-assistant`, `generate-template`, `generate-legal-document`, `business-insights` |
-| Firecrawl | Reading a web page you ask the AI tools to read | `firecrawl-scrape` |
 | TrueLayer | Bank connections, if you connect a bank | `truelayer-integration` |
 | Twilio | WhatsApp messages, if you connect WhatsApp | `whatsapp-connect` |
 | HMRC | Recipient of VAT information you choose to send (not a processor) | `_shared/hmrc` |
