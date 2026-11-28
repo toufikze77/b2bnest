@@ -53,10 +53,31 @@ describe('Google Calendar uses B2BNEST’s own Google app (no Client ID or Secre
   });
 });
 
+describe('Outlook Calendar uses B2BNEST’s own Microsoft app (no Client ID or Secret to type)', () => {
+  it('its card neither asks for credentials nor writes user_integrations from the browser (only Disconnect deletes)', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../components/integrations/OutlookCalendarConnectCard.tsx'), 'utf8');
+    expect(src).not.toMatch(/\.from\(\s*['"]user_integrations['"]\s*\)\s*\.(upsert|insert|update)/);
+    expect(src).not.toContain('store-oauth-client');
+    expect(src).not.toContain('ConnectionModal');
+    expect(src).toContain("invoke('get-oauth-config', { body: { provider: 'outlook' } })");
+    expect(src).toContain('OUTLOOK_CALENDAR_SCOPE');
+    expect(src).toContain("forgetCalendarLinks('outlook_calendar')");
+  });
+  it('the Outlook callback uses the platform app, stores no client credentials and returns to the Integrations tab', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../../supabase/functions/oauth-outlook-calendar/index.ts'), 'utf8');
+    expect(src).toContain("Deno.env.get('MICROSOFT_CLIENT_ID')");
+    expect(src).not.toMatch(/metadata\.client_(id|secret)/);
+    expect(src).not.toMatch(/client_secret:\s*clientSecret,[\s\S]*p_metadata:[\s\S]*client_secret/);
+    expect(src).not.toContain(".from('user_integrations')");
+    expect(src).toContain("`${Deno.env.get('SITE_URL') || 'http://localhost:5173'}/business-tools?tool=integrations&outlook_connected=true`");
+    expect(src).not.toContain('lovable.app');
+  });
+});
+
 describe('the Connect cards save through store-oauth-client', () => {
   const dir = path.resolve(__dirname, '../components/integrations');
   const cards: [string, string][] = [
-    ['OutlookCalendarConnectCard.tsx', 'outlook_calendar'], ['iCloudCalendarConnectCard.tsx', 'icloud_calendar'],
+    ['iCloudCalendarConnectCard.tsx', 'icloud_calendar'],
     ['LinkedInConnectCard.tsx', 'linkedin'], ['OneDriveConnectCard.tsx', 'onedrive'], ['FacebookConnectCard.tsx', 'facebook'],
   ];
   it.each(cards)('%s has no browser upsert into user_integrations and invokes store-oauth-client for %s', (file, provider) => {
