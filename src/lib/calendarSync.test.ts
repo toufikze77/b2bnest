@@ -88,6 +88,8 @@ describe('Sync now', () => {
     st.invoke.mockResolvedValueOnce({ data: { success: true, created: 2, updated: 0, skipped: 0, deleted: 0, failed: 1, firstError: 'insufficientPermissions' }, error: null } as never);
     expect((await syncNow()).text).toBe('Synced 2, updated 0, removed 0. 1 failed (Google said: insufficientPermissions).');
     expect(failureNote(0, 'x')).toBe('');
+    st.invoke.mockResolvedValueOnce({ data: { success: true, created: 0, updated: 3, skipped: 0, deleted: 0, failed: 2, failures: { invalid: 2 }, firstError: 'invalid' }, error: null } as never);
+    expect((await syncNow()).text).toBe('Synced 0, updated 3, removed 0. 2 failed (Google said: invalid).');
   });
   it('Fix duplicates: "Removed N duplicate events"', async () => {
     st.invoke.mockResolvedValueOnce({ data: { success: true, removed: 4, failed: 0, relinked: 2 }, error: null } as never);

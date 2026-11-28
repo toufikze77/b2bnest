@@ -1,6 +1,6 @@
 // Google Calendar sync (supabase/functions/google-calendar-sync): the pure plan and the executor, against an in-memory
 // Google calendar and link table. Exactly one event per open task with a due date, never a duplicate.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildEvent, contentHash, decide, GONE_PREFIX, MARK_TASK, MARK_USER, nextDay, wantsEvent, type EventLink, type SyncTask } from '../../supabase/functions/google-calendar-sync/plan';
 import { syncTask, syncUser, type GoogleApi, type LinkStore } from '../../supabase/functions/google-calendar-sync/sync';
 import { googleApi } from '../../supabase/functions/google-calendar-sync/google';
@@ -448,5 +448,135 @@ describe('rate limits, visibility, duplicates and edits (after #118)', () => {
     expect([...google.events.keys()].sort()).toEqual(['a2', 'b2', 'c1']);
     expect(links.rows.get('b')?.external_event_id).toBe('b2');
     expect(links.rows.get('a')?.external_event_id).toBe('a2');
+  });
+});
+
+describe('events made by the old sync code (timed, with reminder overrides)', () => {
+  type Day = { date?: string; dateTime?: string; timeZone?: string };
+  type Stored = { summary: string; description?: string; start: Day; end: Day; reminders: { useDefault?: boolean; overrides?: { method: string; minutes: number }[] }; colorId?: string; private: Record<string, string> };
+  /** Merges a PATCH like Google: nested objects merge, null clears a field; refuses what Google refuses. */
+  function strictGoogle(opts: { refuseEveryPatch?: string } = {}) {
+    const events = new Map<string, Stored>();
+    const calls: string[] = [];
+    let n = 0;
+    const mergeDay = (old: Day, patch: Record<string, unknown> | undefined): Day => {
+      if (!patch) return old;
+      const out: Record<string, unknown> = { ...old };
+      for (const [k, v] of Object.entries(patch)) { if (v === null) delete out[k]; else out[k] = v; }
+      return out as Day;
+    };
+    const api: GoogleApi = {
+      async insert(e) {
+        calls.push('insert');
+        if (e.reminders?.useDefault !== true) return { ok: false, status: 400, reason: 'test_expected_useDefault_on_insert' };
+        const id = `new${++n}`;
+        events.set(id, { summary: e.summary, description: e.description, start: { date: e.start.date }, end: { date: e.end.date }, reminders: { useDefault: true }, colorId: e.colorId, private: e.extendedProperties.private });
+        return { ok: true, value: id };
+      },
+      async patch(id, e) {
+        calls.push(`patch:${id}`);
+        const old = events.get(id);
+        if (!old) return { ok: false, status: 404, reason: 'notFound' };
+        if (opts.refuseEveryPatch) return { ok: false, status: 400, reason: opts.refuseEveryPatch };
+        const reminders = e.reminders ? { ...old.reminders, ...e.reminders } : old.reminders;
+        if (reminders.useDefault && reminders.overrides?.length) return { ok: false, status: 400, reason: 'cannotUseDefaultRemindersAndSpecifyOverride' };
+        const start = mergeDay(old.start, e.start as unknown as Record<string, unknown>);
+        const end = mergeDay(old.end, e.end as unknown as Record<string, unknown>);
+        if ((start.date && start.dateTime) || (end.date && end.dateTime)) return { ok: false, status: 400, reason: 'invalid' };
+        events.set(id, { ...old, summary: e.summary, description: e.description, start, end, reminders, colorId: e.colorId, private: e.extendedProperties.private });
+        return { ok: true, value: null };
+      },
+      async remove(id) { calls.push(`delete:${id}`); return events.delete(id) ? { ok: true, value: null } : { ok: false, status: 410, reason: 'deleted' }; },
+      async findByTask(taskId) { return { ok: true, value: [...events].filter(([, e]) => e.private[MARK_TASK] === taskId).map(([id]) => id) }; },
+      async listMarked() { return { ok: true, value: [...events].map(([eventId, e]) => ({ eventId, taskId: e.private[MARK_TASK] })) }; },
+    };
+    return { api, events, calls };
+  }
+  /** What the code before #116 made: a timed event (2 hours before midnight UTC) with email 60 / popup 30 overrides. */
+  const oldEvent = (taskId: string, title: string): Stored => ({
+    summary: `📋 ${title}`, description: 'Task reminder from Louvable',
+    start: { dateTime: '2026-11-30T22:00:00.000Z', timeZone: 'UTC' }, end: { dateTime: '2026-12-01T00:00:00.000Z', timeZone: 'UTC' },
+    reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 60 }, { method: 'popup', minutes: 30 }] }, colorId: '5',
+    private: { [MARK_TASK]: taskId, [MARK_USER]: U },
+  });
+
+  it('the fake refuses what Google refuses: useDefault with stored overrides (the insert body as a patch)', async () => {
+    const g = strictGoogle(); g.events.set('old1', oldEvent('a', 'Lovable credit'));
+    expect(await g.api.patch('old1', buildEvent(task('a'), U))).toEqual({ ok: false, status: 400, reason: 'cannotUseDefaultRemindersAndSpecifyOverride' });
+  });
+  it('the patch body has no reminders and clears dateTime/timeZone; the insert body keeps useDefault reminders', () => {
+    const p = buildEvent(task('a'), U, { forPatch: true });
+    expect('reminders' in p).toBe(false);
+    expect(p.start).toEqual({ date: '2026-12-01', dateTime: null, timeZone: null });
+    expect(p.end).toEqual({ date: '2026-12-02', dateTime: null, timeZone: null });
+    expect(buildEvent(task('a'), U).reminders).toEqual({ useDefault: true });
+  });
+  it('an edited title reaches the old event: patched, all-day now, its own reminders kept; a second sync skips everything', async () => {
+    const g = strictGoogle(); const links = fakeLinks();
+    g.events.set('old1', oldEvent('a', 'Lovable credit'));
+    links.rows.set('a', { task_id: 'a', external_event_id: 'old1', content_hash: contentHash(task('a', { title: 'Lovable credit' })) });
+    const edited = task('a', { title: 'Balance Credit' });
+    expect(await syncUser([edited], U, g.api, links, noPause)).toEqual({ created: 0, updated: 1, skipped: 0, deleted: 0, failed: 0 });
+    const e = g.events.get('old1')!;
+    expect(e.summary).toBe('📋 Balance Credit');
+    expect(e.start).toEqual({ date: '2026-12-01' });
+    expect(e.end).toEqual({ date: '2026-12-02' });
+    expect(e.reminders.overrides).toHaveLength(2);
+    expect(links.rows.get('a')).toEqual({ task_id: 'a', external_event_id: 'old1', content_hash: contentHash(edited) });
+    g.calls.length = 0;
+    expect(await syncUser([edited], U, g.api, links, noPause)).toEqual({ created: 0, updated: 0, skipped: 1, deleted: 0, failed: 0 });
+    expect(g.calls).toEqual([]);
+  });
+  it('the same through sync_task (one task after an edit)', async () => {
+    const g = strictGoogle(); const links = fakeLinks();
+    g.events.set('old1', oldEvent('a', 'Old title'));
+    links.rows.set('a', { task_id: 'a', external_event_id: 'old1', content_hash: 'v1:0000000000000000' });
+    expect(await syncTask('a', task('a', { title: 'URGENT The Google hasn’t verified' }), U, g.api, links)).toMatchObject({ updated: 1, failed: 0 });
+    expect(g.events.get('old1')!.summary).toBe('📋 URGENT The Google hasn’t verified');
+  });
+  it('an old event with no link (after Disconnect + Connect) is adopted: patched and linked, no insert', async () => {
+    const g = strictGoogle(); const links = fakeLinks();
+    g.events.set('old1', oldEvent('a', 'Old'));
+    expect(await syncUser([task('a')], U, g.api, links, noPause)).toEqual({ created: 0, updated: 1, skipped: 0, deleted: 0, failed: 0 });
+    expect(g.calls.filter((c) => c === 'insert')).toEqual([]);
+    expect(links.rows.get('a')).toEqual({ task_id: 'a', external_event_id: 'old1', content_hash: contentHash(task('a')) });
+    expect(g.events.get('old1')!.start).toEqual({ date: '2026-12-01' });
+  });
+  it('a link marked "repair:rewrite" by Fix duplicates: the next sync patches it and stores the real content hash', async () => {
+    const g = strictGoogle(); const links = fakeLinks();
+    g.events.set('old1', oldEvent('a', 'Old'));
+    links.rows.set('a', { task_id: 'a', external_event_id: 'old1', content_hash: 'repair:rewrite' });
+    expect(await syncUser([task('a')], U, g.api, links, noPause)).toMatchObject({ updated: 1, failed: 0 });
+    expect(links.rows.get('a')?.content_hash).toBe(contentHash(task('a')));
+    expect(await syncUser([task('a')], U, g.api, links, noPause)).toMatchObject({ skipped: 1, updated: 0 });
+  });
+  it('a new task is inserted with useDefault reminders (the strict fake insists)', async () => {
+    const g = strictGoogle(); const links = fakeLinks();
+    expect(await syncUser([task('b')], U, g.api, links, noPause)).toMatchObject({ created: 1, failed: 0 });
+    expect(g.events.get(links.rows.get('b')!.external_event_id)?.reminders).toEqual({ useDefault: true });
+  });
+  it('if Google still refuses the patch (any 400): a new all-day event is made first, then the old one deleted, and linked', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const g = strictGoogle({ refuseEveryPatch: 'invalid' }); const links = fakeLinks();
+    g.events.set('old1', oldEvent('a', 'Old'));
+    links.rows.set('a', { task_id: 'a', external_event_id: 'old1', content_hash: 'v1:0000000000000000' });
+    expect(await syncUser([task('a', { title: 'New' })], U, g.api, links, noPause)).toEqual({ created: 0, updated: 1, skipped: 0, deleted: 0, failed: 0 });
+    expect(g.calls).toEqual(['patch:old1', 'insert', 'delete:old1']);
+    const id = links.rows.get('a')!.external_event_id;
+    expect([...g.events.keys()]).toEqual([id]);
+    expect(g.events.get(id)).toMatchObject({ summary: '📋 New', start: { date: '2026-12-01' } });
+    expect(warn.mock.calls.flat().join(' ')).toContain('patch refused (invalid)');
+    warn.mockRestore();
+  });
+  it('if the replacement insert fails too, the old event is kept and the failure counted', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const g = strictGoogle({ refuseEveryPatch: 'invalid' }); const links = fakeLinks();
+    g.events.set('old1', oldEvent('a', 'Old'));
+    g.api.insert = async () => ({ ok: false, status: 400, reason: 'invalid' });
+    links.rows.set('a', { task_id: 'a', external_event_id: 'old1', content_hash: 'v1:0000000000000000' });
+    expect(await syncUser([task('a', { title: 'New' })], U, g.api, links, noPause)).toMatchObject({ updated: 0, failed: 1 });
+    expect(g.events.has('old1')).toBe(true);
+    expect(links.rows.get('a')?.external_event_id).toBe('old1');
+    vi.restoreAllMocks();
   });
 });

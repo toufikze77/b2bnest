@@ -38,15 +38,35 @@ export function nextDay(iso: string): string {
 /** Google's event colours: 11 red, 5 yellow, 2 green (valid for all-day events too). */
 export const colourFor = (priority?: string | null) => (priority === 'high' || priority === 'urgent' ? '11' : priority === 'medium' ? '5' : '2');
 
-/** The all-day event for a task on its due date. Reminders: the calendar's own all-day defaults. */
-export function buildEvent(task: SyncTask, userId: string) {
+export interface EventDay { date: string; dateTime?: null; timeZone?: null }
+export interface EventBody {
+  summary: string;
+  description: string;
+  start: EventDay;
+  end: EventDay;
+  reminders?: { useDefault: true };
+  colorId: string;
+  extendedProperties: { private: Record<string, string> };
+}
+
+/**
+ * The all-day event for a task on its due date.
+ * Insert: reminders are the calendar's own all-day defaults.
+ * Patch (forPatch): a PATCH merges into the stored event, so
+ *  - no `reminders` at all: events made by the old sync carry reminders.overrides, and useDefault together with
+ *    overrides is refused (400 cannotUseDefaultRemindersAndSpecifyOverride). The event keeps whatever it has;
+ *  - start/end clear dateTime and timeZone (null clears a field in a PATCH), so an old timed event becomes all-day.
+ * Reminders are not part of the content hash, so this never causes a rewrite on its own.
+ */
+export function buildEvent(task: SyncTask, userId: string, opts: { forPatch?: boolean } = {}): EventBody {
   const due = task.due_date as string;
+  const day = (date: string): EventDay => (opts.forPatch ? { date, dateTime: null, timeZone: null } : { date });
   return {
     summary: `📋 ${task.title}`,
     description: task.description || 'Task from B2BNEST',
-    start: { date: due },
-    end: { date: nextDay(due) },
-    reminders: { useDefault: true },
+    start: day(due),
+    end: day(nextDay(due)),
+    ...(opts.forPatch ? {} : { reminders: { useDefault: true as const } }),
     colorId: colourFor(task.priority),
     extendedProperties: { private: { [MARK_TASK]: task.id, [MARK_USER]: userId } },
   };

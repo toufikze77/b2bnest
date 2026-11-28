@@ -167,6 +167,15 @@ The existing secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (B2BNEST's ow
 - **Archive and restore** in Project management now also sync the task. Before, an archived task kept its event until the next full sync.
 - **Remaining risk:** two syncs for the same person at the same moment (for example "Sync now" plus an edit's single-task sync) can still both insert for a brand-new task. "Fix duplicates" repairs that. A per-person lock would need SQL, so it is left as a follow-up.
 
+## Patching events made by the old code (28 Nov 2026)
+- **The problem:** events made before #116 are **timed** (`dateTime` and `timeZone`) and carry `reminders.overrides` (email 60, popup 30). A PATCH merges into the stored event, so sending `reminders.useDefault: true` was refused with 400 `cannotUseDefaultRemindersAndSpecifyOverride`. Every update of such an event failed.
+- **What a PATCH sends now** (`buildEvent(task, userId, { forPatch: true })`):
+  - **no `reminders`**: the event keeps its own;
+  - `start` and `end` as `{ date, dateTime: null, timeZone: null }`. Null clears a field in a PATCH, so an old timed event becomes all-day.
+- **An insert** still sends `reminders: { useDefault: true }`.
+- **The hash** (title, description, due date, priority) is unchanged, so nothing is rewritten for this reason alone.
+- **If Google still refuses a PATCH with a 400** (any reason): a fresh all-day event is inserted **first** and linked, and **then** the old one is deleted. The reason is logged. If the replacement insert fails, the old event and its link stay, and the failure is counted, with "Google said: <reason>" shown on the button.
+
 ## Limits and later
 - **Events from the old code** (before this change) carry no marker, so they can't be recognised. People who used the old sync may have old timed events to remove by hand once.
 - **Only the person's own tasks** (`user_id`) are synced, not tasks assigned to them by others.
