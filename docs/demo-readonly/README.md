@@ -100,7 +100,6 @@ All of them use one helper, `supabase/functions/_shared/demo-guard.ts`.
 | Function | Decision | Why |
 |---|---|---|
 | ai-assistant, business-insights, generate-legal-document, generate-template | **refuse** | They spend AI credits. Refused by default: the demo person shouldn't use up the owner's credits or model budget. |
-| firecrawl-scrape | **refuse** | Spends paid third-party scraping |
 | activate-trial | **refuse** | Writes the trial |
 | change-subscription-plan, create-ai-topup-checkout, create-coinbase-charge, create-payment, create-subscription-checkout, create-subscription-invoice, customer-portal | **refuse** | Checkout, portal and subscription changes |
 | send-contact-email, send-document-email, send-invitation-email, send-task-notification, sync-note-to-email | **refuse** | They send email |

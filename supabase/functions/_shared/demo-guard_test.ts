@@ -108,7 +108,7 @@ Deno.test('nothing secret is logged', async () => {
 // The same table is in docs/demo-readonly/README.md.
 const REFUSE = [
   'activate-trial', 'ai-assistant', 'business-insights', 'calendar-feed', 'calendar-feed-manage', 'change-subscription-plan', 'create-ai-topup-checkout', 'create-coinbase-charge',
-  'create-payment', 'create-subscription-checkout', 'create-subscription-invoice', 'customer-portal', 'firecrawl-scrape',
+  'create-payment', 'create-subscription-checkout', 'create-subscription-invoice', 'customer-portal',
   'generate-legal-document', 'generate-template', 'google-calendar-sync', 'hmrc-connect-complete', 'hmrc-connect-start', 'hmrc-disconnect',
   'hmrc-test-call', 'hmrc-vat-obligations', 'hmrc-vat-submit', 'hmrc-vat-return-view', 'hmrc-vat-liabilities', 'hmrc-vat-payments', 'hmrc-vat-penalties', 'data-export', 'account-delete', 'company-close', 'notion-sync', 'oauth-facebook', 'oauth-gmail-callback', 'oauth-gmail-init', 'oauth-google-calendar',
   'oauth-icloud-calendar', 'oauth-linkedin', 'oauth-onedrive', 'oauth-outlook-calendar', 'oauth-twitter', 'oauth-twitter-request',

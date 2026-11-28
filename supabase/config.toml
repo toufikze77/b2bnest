@@ -161,9 +161,6 @@ verify_jwt = false
 [functions.create-payment]
 verify_jwt = false
 
-[functions.firecrawl-scrape]
-verify_jwt = false
-
 [functions.generate-template]
 verify_jwt = false
 

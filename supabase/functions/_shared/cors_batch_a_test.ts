@@ -164,7 +164,7 @@ for (const [name, handler] of realHandlers) {
 
 /** Batch A: migrated (one of the wrappers is on the serve line). */
 export const MIGRATED_BATCH_A = [
-  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'create-coinbase-charge', 'create-payment', 'firecrawl-scrape', 'generate-template',
+  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'create-coinbase-charge', 'create-payment', 'generate-template',
   'get-oauth-config', 'google-calendar-sync', 'notion-sync', 'oauth-gmail-init', 'oauth-outlook-init', 'oauth-twitter-request', 'public-work-request',
   'send-2fa-email', 'send-contact-email', 'send-invitation-email', 'send-task-notification', 'share-project', 'share-task', 'sign-oauth-state',
   'store-twitter-credentials', 'sync-note-to-email', 'trello-import', 'truelayer-integration', 'verify-2fa-code', 'whatsapp-connect', 'whatsapp-disconnect',
@@ -214,6 +214,7 @@ Deno.test('coverage: every batch A function uses a narrow wrapper; every functio
   }
   assertEquals(unexplained, [], 'functions that still send "*" with no decision');
   for (const name of Object.keys(KEEP_WILDCARD)) assert(dirs.includes(name), `${name} exists`);
-  assertEquals(MIGRATED_BATCH_A.length, 33);
+  // 32 since 28 Nov 2026: firecrawl-scrape was removed from the repo.
+  assertEquals(MIGRATED_BATCH_A.length, 32);
   assertEquals(Object.keys(KEEP_WILDCARD).length, 11);
 });

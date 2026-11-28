@@ -147,17 +147,8 @@ The Integration Hub allows users to connect external services:
 - Not available for now: OneDrive can't be connected at the moment (uploading and downloading files already works inside B2BNEST)
 
 ### X (Twitter), LinkedIn and Facebook
-- Not available for now: these accounts can't be connected at the moment, and posting from B2BNEST is switched off
+- Not available for now: these accounts can't be connected at the moment, and posting from B2BNEST is switched off for customers
 - There is no post scheduling, analytics or engagement tracking
-
-### Firecrawl Web Scraper
-- Scrape single web pages or entire websites
-- Extract clean, structured data from websites
-- Convert web content to markdown or HTML
-- LLM-ready data extraction for AI applications
-- Rate limiting and credit-based usage
-- Support for custom include/exclude tags
-- Main content extraction (removes ads, navigation, etc.)
 
 ## HMRC (UK tax)
 - HMRC filing is not available yet. Nothing is filed with HMRC for real: no VAT returns (only test submissions to HMRC's test environment, see below), no Corporation Tax or Self Assessment
