@@ -60,6 +60,8 @@ export const ACCOUNT_TABLES: AccountTable[] = [
   { table: 'user_integrations', by: 'user_id', via: 'service' },
   // Google Calendar sync (docs/google-calendar-sync): which Google event belongs to which task. No browser policy.
   { table: 'calendar_event_links', by: 'user_id', via: 'service' },
+  // Apple (iCloud) Calendar subscribe link (docs/icloud-calendar-feed): on/off and version only (no token is stored).
+  { table: 'calendar_feeds', by: 'user_id', via: 'service' },
   { table: 'hmrc_settings', by: 'user_id', via: 'service', personalOnly: 'organization_id', omit: ['client_id'] },
 ];
 

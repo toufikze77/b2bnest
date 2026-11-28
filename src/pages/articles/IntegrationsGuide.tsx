@@ -73,35 +73,33 @@ const IntegrationsGuide = () => {
             </CardContent>
           </Card>
 
-          {/* iCloud Calendar */}
+          {/* Apple (iCloud) Calendar */}
           <Card className="mb-6">
             <CardHeader>
-              <CardTitle>iCloud Calendar Setup</CardTitle>
+              <CardTitle>Apple (iCloud) Calendar</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-muted-foreground">
-                Connect your Apple iCloud Calendar to keep all your events synchronized.
+                Your B2BNEST tasks with a due date appear in Apple Calendar through a private subscribe link. It is one way
+                (from B2BNEST to Apple) and needs no Apple password or Apple ID details.
               </p>
 
               <div>
-                <h3 className="font-semibold mb-2">Connection Steps</h3>
+                <h3 className="font-semibold mb-2">Steps</h3>
                 <ol className="list-decimal list-inside text-muted-foreground space-y-2 ml-4">
-                  <li>Navigate to Dashboard → Integrations</li>
-                  <li>Select "iCloud Calendar"</li>
-                  <li>Enter your Apple ID credentials</li>
-                  <li>Enable two-factor authentication if prompted</li>
-                  <li>Select calendars to sync</li>
-                  <li>Save integration settings</li>
+                  <li>Open Business tools → Integrations on your iPhone, iPad or Mac</li>
+                  <li>Tap "Add to Apple Calendar"</li>
+                  <li>Confirm the subscription when Calendar asks</li>
                 </ol>
               </div>
 
               <div>
-                <h3 className="font-semibold mb-2">Troubleshooting</h3>
+                <h3 className="font-semibold mb-2">Good to know</h3>
                 <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-4">
-                  <li>Ensure two-factor authentication is enabled on your Apple ID</li>
-                  <li>Use an app-specific password for added security</li>
-                  <li>Check iCloud calendar sharing settings</li>
-                  <li>Verify internet connection and sync status</li>
+                  <li>Updates arrive within about an hour (Apple decides when to refresh)</li>
+                  <li>Other calendars (Windows, Android, Outlook, Google): use "Copy link", then "Add calendar" and "From URL"</li>
+                  <li>Anyone with the link can see your task titles, so do not share it; "Regenerate link" makes the old one stop working</li>
+                  <li>"Turn off" stops the link at once</li>
                 </ul>
               </div>
             </CardContent>
@@ -147,31 +145,14 @@ const IntegrationsGuide = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Cloud className="h-5 w-5 text-primary" />
-                OneDrive Connection
+                OneDrive
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-muted-foreground">
-                Access and manage your OneDrive files directly from B2BNEST.
+                Not available for now: OneDrive can't be connected from the Integration Hub at the moment. Uploading and
+                downloading files already works inside B2BNEST.
               </p>
-
-              <div>
-                <h3 className="font-semibold mb-2">Capabilities</h3>
-                <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-4">
-                  <li>Attach OneDrive files to projects and tasks</li>
-                  <li>Save B2BNEST documents to OneDrive</li>
-                  <li>Share files with team members</li>
-                  <li>Real-time file synchronization</li>
-                  <li>Version control and history</li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="font-semibold mb-2">File Types Supported</h3>
-                <p className="text-muted-foreground">
-                  All Microsoft Office files, PDFs, images, and common document formats are fully supported.
-                </p>
-              </div>
             </CardContent>
           </Card>
 

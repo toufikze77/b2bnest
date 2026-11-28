@@ -195,6 +195,15 @@ verify_jwt = false
 [functions.outlook-calendar-sync]
 verify_jwt = false
 
+# Not yet deployed (28 Nov 2026): Apple (iCloud) Calendar subscribe feed (docs/icloud-calendar-feed). Public GET: calendar
+# apps send no sign-in, so the link's own HMAC token (CALENDAR_FEED_SECRET) is the check, and every refusal is an empty 404.
+[functions.calendar-feed]
+verify_jwt = false
+
+# Not yet deployed (28 Nov 2026): makes, regenerates and turns off the feed link. Checks the caller's token itself (auth.getUser).
+[functions.calendar-feed-manage]
+verify_jwt = false
+
 [functions.trello-import]
 verify_jwt = false
 

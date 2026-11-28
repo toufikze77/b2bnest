@@ -12,7 +12,7 @@ const AIInvestmentShowcase = () => {
     { icon: Briefcase, title: 'Business templates', desc: 'Start a project, workspace or document from a ready-made template and adapt it.' },
     { icon: Workflow, title: 'Workflows', desc: 'List steps once and run them with one click. Email steps are switched on today.' },
     { icon: Brain, title: 'AI Business Advisor', desc: 'Ask business questions and get suggestions from an AI model, using your monthly AI credits.' },
-    { icon: Search, title: 'Integration Hub', desc: 'Connect calendars, OneDrive and social accounts through each service\'s own sign-in page.' },
+    { icon: Search, title: 'Integration Hub', desc: 'Connect Google and Outlook calendars through their own sign-in page, or add your tasks to Apple Calendar with a private link.' },
   ];
 
   const aiBenefits = [

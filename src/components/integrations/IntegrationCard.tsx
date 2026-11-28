@@ -17,6 +17,11 @@ interface IntegrationCardProps {
   docsUrl?: string;
   /** Shown under the buttons while connected (for example Google Calendar's "Sync now"). */
   extra?: ReactNode;
+  /** Button texts (default "Connect" / "Disconnect"). */
+  connectLabel?: string;
+  disconnectLabel?: string;
+  /** Shown under the buttons whether connected or not. */
+  footer?: ReactNode;
 }
 
 export const IntegrationCard = ({
@@ -30,6 +35,9 @@ export const IntegrationCard = ({
   onDisconnect,
   docsUrl,
   extra,
+  connectLabel = 'Connect',
+  disconnectLabel = 'Disconnect',
+  footer,
 }: IntegrationCardProps) => {
   return (
     <Card className="hover:shadow-lg transition-shadow">
@@ -69,7 +77,7 @@ export const IntegrationCard = ({
               className="flex-1"
             >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Disconnect
+              {disconnectLabel}
             </Button>
           ) : (
             <Button
@@ -78,7 +86,7 @@ export const IntegrationCard = ({
               className="flex-1"
             >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Connect
+              {connectLabel}
             </Button>
           )}
           {docsUrl && (
@@ -93,6 +101,7 @@ export const IntegrationCard = ({
           )}
         </div>
         {connected && extra && <div className="mt-3">{extra}</div>}
+        {footer && <div className="mt-3">{footer}</div>}
       </CardContent>
     </Card>
   );

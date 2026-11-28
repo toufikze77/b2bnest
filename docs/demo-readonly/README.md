@@ -112,6 +112,7 @@ All of them use one helper, `supabase/functions/_shared/demo-guard.ts`.
 | oauth-facebook, oauth-gmail-callback, oauth-google-calendar, oauth-icloud-calendar, oauth-linkedin, oauth-onedrive, oauth-outlook-calendar, oauth-twitter | **refuse** (`demoRefusal`) | OAuth callbacks. The person comes from the signed state, and the check runs before tokens are stored. |
 | store-twitter-credentials, store-oauth-client, whatsapp-connect, whatsapp-disconnect, truelayer-integration | **refuse** | Connect or disconnect |
 | trello-import, notion-sync, google-calendar-sync, outlook-calendar-sync | **refuse** | Import or sync into the account |
+| calendar-feed, calendar-feed-manage | **refuse** | Apple Calendar subscribe link: a demo person gets no link (403), and the feed answers the same empty 404 as any bad link |
 | check-subscription | not refused | Runs on page load and only syncs the plan row from Stripe. Refusing it would break every page. |
 | send-2fa-email, verify-2fa-code | not refused | Sign-in path (the person's own code) |
 | admin-reset-mfa, admin-set-user-ban | not refused | Platform super admins only |

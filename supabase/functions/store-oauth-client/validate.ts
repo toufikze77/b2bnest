@@ -4,6 +4,7 @@
 export const PROVIDER_FIELDS = {
   google_calendar: ['client_id', 'client_secret'],
   outlook_calendar: ['client_id', 'client_secret'],
+  // icloud_calendar: no longer called by the iCloud card (28 Nov 2026): Apple Calendar now uses a subscribe link (calendar-feed, docs/icloud-calendar-feed/README.md). Kept, with its tests, so existing rows and old links keep working and the path can be removed in its own change.
   icloud_calendar: ['client_id', 'client_secret'],
   linkedin: ['client_id', 'client_secret'],
   onedrive: ['client_id', 'client_secret'],

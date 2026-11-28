@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { corsHeaders } from '../_shared/cors.ts';
 import { verifyOAuthState } from '../_shared/oauth-state.ts';
 import { demoRefusal } from '../_shared/demo-guard.ts'
+// Sign in with Apple callback: no longer called by the iCloud card (28 Nov 2026): Apple Calendar now uses a subscribe link (calendar-feed, docs/icloud-calendar-feed/README.md). Kept, with its tests, so existing rows and old links keep working and the path can be removed in its own change.
 
 interface AppleOAuthResponse {
   access_token: string;

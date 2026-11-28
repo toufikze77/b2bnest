@@ -13,6 +13,7 @@ narrowDenoServe()(async (req) => {
     // OAuth client IDs are safe to expose publicly
     const allConfig: Record<string, string | undefined> = {
       google: Deno.env.get('GOOGLE_CLIENT_ID'),
+      // icloud: no longer called by the iCloud card (28 Nov 2026): Apple Calendar now uses a subscribe link (calendar-feed, docs/icloud-calendar-feed/README.md). Kept, with its tests, so existing rows and old links keep working and the path can be removed in its own change.
       icloud: Deno.env.get('APPLE_SERVICES_ID'),
       outlook: Deno.env.get('MICROSOFT_CLIENT_ID'),
       onedrive: Deno.env.get('MICROSOFT_CLIENT_ID'),
