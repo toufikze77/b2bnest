@@ -156,6 +156,7 @@ export const useOAuthConnect = () => {
           break;
         }
         case 'icloud_calendar': {
+          // no longer called by the iCloud card (28 Nov 2026): Apple Calendar now uses a subscribe link (calendar-feed, docs/icloud-calendar-feed/README.md). Kept, with its tests, so existing rows and old links keep working and the path can be removed in its own change.
           const redirectUri = `${baseUrl}/oauth-icloud-calendar`;
           authUrl = `https://appleid.apple.com/auth/authorize?${new URLSearchParams({
             client_id: clientId,

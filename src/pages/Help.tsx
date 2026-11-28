@@ -16,7 +16,7 @@ const Help = () => {
     },
     {
       question: "What integrations do you support?",
-      answer: "The Integration Hub lists the services you can connect today: Google Calendar, iCloud Calendar, Outlook 365, OneDrive and Firecrawl for web scraping, plus HMRC from its own page. Connecting takes you to the service's own sign-in page. X (Twitter), LinkedIn and Facebook aren't available for now. Other services are not available yet."
+      answer: "The Integration Hub lists the services you can connect today: Google Calendar, Outlook 365, Apple (iCloud) Calendar and Firecrawl for web scraping, plus HMRC from its own page. Connecting Google or Outlook takes you to the service's own sign-in page. Apple Calendar uses \"Add to Apple Calendar\": a private subscribe link, one way from B2BNEST to Apple, with no Apple password. X (Twitter), LinkedIn, Facebook and OneDrive aren't available for now. Other services are not available yet."
     },
     {
       question: "What does the CRM Marketing tab do?",

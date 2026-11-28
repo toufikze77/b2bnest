@@ -77,7 +77,6 @@ describe('Outlook Calendar uses B2BNEST’s own Microsoft app (no Client ID or S
 describe('the Connect cards save through store-oauth-client', () => {
   const dir = path.resolve(__dirname, '../components/integrations');
   const cards: [string, string][] = [
-    ['iCloudCalendarConnectCard.tsx', 'icloud_calendar'],
     ['LinkedInConnectCard.tsx', 'linkedin'], ['OneDriveConnectCard.tsx', 'onedrive'], ['FacebookConnectCard.tsx', 'facebook'],
   ];
   it.each(cards)('%s has no browser upsert into user_integrations and invokes store-oauth-client for %s', (file, provider) => {
@@ -85,6 +84,17 @@ describe('the Connect cards save through store-oauth-client', () => {
     expect(src).not.toMatch(/\.from\(\s*['"]user_integrations['"]\s*\)\s*\.upsert/);
     expect(src).toContain(`supabase.functions.invoke('store-oauth-client'`);
     expect(src).toContain(`provider: '${provider}'`);
+  });
+});
+
+describe('the Apple (iCloud) card uses the subscribe link, not stored credentials', () => {
+  it('never invokes store-oauth-client, never writes user_integrations and has no Client ID/Secret form', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../components/integrations/iCloudCalendarConnectCard.tsx'), 'utf8');
+    expect(src).not.toMatch(/invoke\(\s*['"]store-oauth-client['"]/);
+    expect(src).not.toMatch(/\.from\(\s*['"]user_integrations['"]/);
+    expect(src).not.toMatch(/import[^;]*useOAuthConnect/);
+    expect(src).not.toMatch(/client_secret|Client Secret/i);
+    expect(src).toContain("from '@/lib/calendarFeed'");
   });
 });
 

@@ -132,11 +132,10 @@ The Integration Hub allows users to connect external services:
 - View calendar availability
 - Automatic event reminders
 
-### iCloud Calendar Integration
-- Connect and sync Apple iCloud Calendar
-- Manage calendar events and schedules
-- Two-way synchronization with iCloud
-- Support for multiple Apple calendars
+### Apple (iCloud) Calendar
+- "Add to Apple Calendar" in Business tools → Integrations: a private subscribe link to the person's tasks with a due date
+- One way (B2BNEST to Apple), no Apple password or Apple ID details; Apple refreshes it itself, usually within about an hour
+- The same link works in Outlook or Google Calendar ("Add calendar" → "From URL"); "Regenerate link" and "Turn off" stop old links
 
 ### Outlook Calendar Integration (Microsoft 365)
 - Connect Microsoft Outlook 365 Calendar
@@ -144,14 +143,11 @@ The Integration Hub allows users to connect external services:
 - Create and manage Outlook calendar events
 - Integration with Microsoft 365 ecosystem
 
-### OneDrive Integration
-- Connect Microsoft OneDrive account via OAuth2
-- Access and manage OneDrive files directly from B2BNest
-- Automatic file synchronization
-- Secure token management and refresh
+### OneDrive
+- Not available for now: OneDrive can't be connected at the moment (uploading and downloading files already works inside B2BNEST)
 
 ### X (Twitter), LinkedIn and Facebook
-- Accounts can be connected, but posting from B2BNEST is switched off for customers until it has been verified
+- Not available for now: these accounts can't be connected at the moment, and posting from B2BNEST is switched off
 - There is no post scheduling, analytics or engagement tracking
 
 ### Firecrawl Web Scraper

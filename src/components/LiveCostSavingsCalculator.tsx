@@ -27,7 +27,7 @@ const TOOLS: ToolOption[] = [
   { id: 'payroll', name: 'UK Payroll', category: 'Finance', competitor: 'Xero Payroll', competitorCost: 35, b2bnestIncluded: true, description: 'Payroll calculations (RTI filing not available yet)' },
   { id: 'hmrc', name: 'HMRC Integration', category: 'Compliance', competitor: 'FreeAgent', competitorCost: 29, b2bnestIncluded: true, description: 'HMRC details and return previews (filing not available yet)' },
   { id: 'workflows', name: 'Workflow Automation', category: 'Automation', competitor: 'Zapier', competitorCost: 49, b2bnestIncluded: true, description: 'One-click email steps (Business and Scale)' },
-  { id: 'integrations', name: 'Integration Hub', category: 'Automation', competitor: 'Make.com', competitorCost: 29, b2bnestIncluded: true, description: 'Calendars, OneDrive, social accounts' },
+  { id: 'integrations', name: 'Integration Hub', category: 'Automation', competitor: 'Make.com', competitorCost: 29, b2bnestIncluded: true, description: 'Google, Outlook and Apple calendars' },
 ];
 
 // No team-size input here, so the comparison uses the Business plan (from the same data as the Pricing page).

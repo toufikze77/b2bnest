@@ -62,9 +62,9 @@ const KnowledgeBase = () => {
       color: 'bg-purple-500',
       articles: [
         { title: 'Google Calendar Integration', description: 'Sync events and automate scheduling', readTime: '5 min' },
-        { title: 'iCloud Calendar Setup', description: 'Connect your Apple calendar to B2BNEST', readTime: '4 min' },
+        { title: 'Apple (iCloud) Calendar', description: 'Add to Apple Calendar with a private link: one way, no Apple password', readTime: '3 min' },
         { title: 'Outlook 365 Integration', description: 'Microsoft calendar and email integration', readTime: '6 min' },
-        { title: 'OneDrive Connection', description: 'Access and manage your OneDrive files', readTime: '5 min' },
+        { title: 'OneDrive', description: 'Not available for now: OneDrive can\'t be connected at the moment', readTime: '1 min' },
         { title: 'X (Twitter) and LinkedIn accounts', description: 'Not available for now: these accounts can\'t be connected at the moment', readTime: '4 min' },
         { title: 'HMRC Integration Setup', description: 'Step-by-step guide to connect HMRC: obtain Client ID/Secret from HMRC Developer Hub, configure in Settings → HMRC tab, and start OAuth flow', readTime: '12 min' },
         { title: 'HMRC Client ID & Secret', description: 'How to register on HMRC Developer Hub, create an application, and obtain your API credentials for Making Tax Digital', readTime: '8 min' },

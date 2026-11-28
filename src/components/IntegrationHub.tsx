@@ -6,9 +6,9 @@ import { useAuth } from '@/hooks/useAuth';
 import GoogleCalendarConnectCard from '@/components/integrations/GoogleCalendarConnectCard';
 import ICloudCalendarConnectCard from '@/components/integrations/iCloudCalendarConnectCard';
 import OutlookCalendarConnectCard from '@/components/integrations/OutlookCalendarConnectCard';
-import OneDriveConnectCard from '@/components/integrations/OneDriveConnectCard';
-// X (Twitter), LinkedIn and Facebook are hidden for now (28 Nov 2026): their components, Edge Functions and workflow
-// steps stay in the repo, unchanged, and can be shown again by putting their cards back below.
+// X (Twitter), LinkedIn and Facebook are hidden for now (28 Nov 2026), and OneDrive too (28 Nov 2026: uploads and
+// downloads are already built in). Their components, Edge Functions and workflow steps stay in the repo, unchanged,
+// and can be shown again by putting their cards back below.
 import { FirecrawlComponent } from '@/components/integrations/FirecrawlComponent';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
@@ -20,7 +20,6 @@ const IntegrationHub = () => {
   const googleRef = useRef<HTMLDivElement>(null);
   const icloudRef = useRef<HTMLDivElement>(null);
   const outlookRef = useRef<HTMLDivElement>(null);
-  const onedriveRef = useRef<HTMLDivElement>(null);
   const firecrawlRef = useRef<HTMLDivElement>(null);
   
   // Handle URL params to auto-scroll to specific integration
@@ -38,7 +37,6 @@ const IntegrationHub = () => {
       'outlook-calendar': outlookRef,
       'outlook_calendar': outlookRef,
       'outlook': outlookRef,
-      'onedrive': onedriveRef,
       'firecrawl': firecrawlRef,
     };
     
@@ -117,9 +115,6 @@ const IntegrationHub = () => {
               </div>
               <div ref={outlookRef} className="transition-all duration-300">
                 <OutlookCalendarConnectCard userId={user.id} />
-              </div>
-              <div ref={onedriveRef} className="transition-all duration-300">
-                <OneDriveConnectCard userId={user.id} />
               </div>
             </CardContent>
           </Card>

@@ -90,6 +90,9 @@ const PRODUCTION_VERIFY_JWT_FALSE = [
   'store-oauth-client',
   // Added 28 Nov 2026, not yet deployed: deploy it with this setting (it checks the caller itself; sync_all uses the secret).
   'outlook-calendar-sync',
+  // Added 28 Nov 2026, not yet deployed: the Apple Calendar feed (public, checked by its link token) and its manager
+  // (checks the caller itself).
+  'calendar-feed', 'calendar-feed-manage',
 ];
 /** verify_jwt per [functions.<name>] section (undefined when the function has no entry or no verify_jwt line). */
 function verifyJwtSettings(toml: string): Map<string, boolean> {
