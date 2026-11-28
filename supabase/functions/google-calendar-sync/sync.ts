@@ -3,11 +3,16 @@
 import { buildEvent, decide, GONE_PREFIX, wantsEvent, type EventBody, type EventLink, type SyncTask } from './plan.ts';
 import { GOOGLE_LIMITS } from './limits.ts';
 
-/** A Google answer: ok, or the HTTP status (0 for a network failure) and Google's reason when there was one. */
+/** A calendar's answer: ok, or the HTTP status (0 for a network failure) and the provider's reason when there was one. */
 export type GoogleResult<T = unknown> = { ok: true; value: T } | { ok: false; status: number; reason?: string };
-export interface GoogleApi {
-  insert(event: EventBody): Promise<GoogleResult<string>>;
-  patch(eventId: string, event: EventBody): Promise<GoogleResult>;
+export type CalendarResult<T = unknown> = GoogleResult<T>;
+/**
+ * A calendar (Google here; Outlook in outlook-calendar-sync reuses this orchestration with its own body B). B is the
+ * event body the calendar takes; EventBuilder makes it from a task (insert and patch bodies differ, see plan.ts).
+ */
+export interface CalendarApi<B = EventBody> {
+  insert(event: B): Promise<GoogleResult<string>>;
+  patch(eventId: string, event: B): Promise<GoogleResult>;
   remove(eventId: string): Promise<GoogleResult>;
   /** This person's events carrying the marker of one task. */
   findByTask(taskId: string): Promise<GoogleResult<string[]>>;
@@ -16,6 +21,14 @@ export interface GoogleApi {
   /** Failures so far by Google's reason, and the first one (the real client; fakes may leave it out). */
   failureSummary?(): { failures: Record<string, number>; firstError: string | null };
 }
+export type GoogleApi = CalendarApi<EventBody>;
+export interface EventBuilder<B> { insert(task: SyncTask, userId: string): B; patch(task: SyncTask, userId: string): B }
+/** Google's bodies (the default everywhere below, so Google's behaviour doesn't depend on the option). */
+export const GOOGLE_BUILDER: EventBuilder<EventBody> = {
+  insert: (task, userId) => buildEvent(task, userId),
+  patch: (task, userId) => buildEvent(task, userId, { forPatch: true }),
+};
+const builderOf = <B>(b: EventBuilder<B> | undefined): EventBuilder<B> => (b ?? GOOGLE_BUILDER) as unknown as EventBuilder<B>;
 export interface LinkStore {
   get(taskId: string): Promise<EventLink | null>;
   all(): Promise<EventLink[]>;
@@ -37,19 +50,22 @@ const mayHaveHappened = (status: number) => status === 0 || status >= 500;
 /** Save a link; if that fails, try once more (the event exists, so a lost link must not cause a duplicate later). */
 async function saveLink(links: LinkStore, link: EventLink): Promise<void> {
   if ((await links.save(link)) !== false) return;
-  if ((await links.save(link)) === false) console.error('google-calendar-sync: link not saved after a retry (the next sync finds the event by its marker)');
+  if ((await links.save(link)) === false) console.error('calendar sync: link not saved after a retry (the next sync finds the event by its marker)');
 }
 
-export interface SyncOneOptions {
+export interface SyncOneOptions<B = EventBody> {
   /** Look the task's marker up again right before an insert (the first listing may be stale). */
   freshMarks?: () => Promise<string[] | null>;
+  /** The calendar's event bodies (default: Google's). */
+  builder?: EventBuilder<B>;
 }
 const gone = (status: number) => status === 404 || status === 410;
 
 /** One task: decide, then call Google and update the link. Never throws for a Google refusal (it counts as failed). */
-export async function syncOne(taskId: string, task: SyncTask | null, link: EventLink | null, marked: string[], userId: string,
-  google: GoogleApi, links: LinkStore, counts: Counts, opts: SyncOneOptions = {}): Promise<void> {
+export async function syncOne<B = EventBody>(taskId: string, task: SyncTask | null, link: EventLink | null, marked: string[], userId: string,
+  google: CalendarApi<B>, links: LinkStore, counts: Counts, opts: SyncOneOptions<B> = {}): Promise<void> {
   const d = decide(task, link, marked);
+  const build = builderOf(opts.builder);
   const dropExtras = async (ids: string[]) => {
     for (const id of ids) {
       const r = await google.remove(id);
@@ -73,9 +89,9 @@ export async function syncOne(taskId: string, task: SyncTask | null, link: Event
       // No duplicate from a stale listing: if the marker shows an event now, reuse it instead of inserting.
       if (!link && opts.freshMarks) {
         const fresh = await opts.freshMarks();
-        if (fresh && fresh.length) return syncOne(taskId, task, null, fresh, userId, google, links, counts);
+        if (fresh && fresh.length) return syncOne(taskId, task, null, fresh, userId, google, links, counts, { builder: opts.builder });
       }
-      const r = await google.insert(buildEvent(task as SyncTask, userId));
+      const r = await google.insert(build.insert(task as SyncTask, userId));
       if (!r.ok) {
         // The answer may have been lost after Google created the event: look for it before giving up.
         if (mayHaveHappened(statusOf(r))) {
@@ -96,7 +112,7 @@ export async function syncOne(taskId: string, task: SyncTask | null, link: Event
       return;
     }
     case 'update': {
-      const r = await google.patch(d.eventId, buildEvent(task as SyncTask, userId, { forPatch: true }));
+      const r = await google.patch(d.eventId, build.patch(task as SyncTask, userId));
       if (!r.ok && gone(statusOf(r))) {
         // Deleted in Google: don't recreate it; skip this task until it changes (decide() reads the "gone:" hash).
         await saveLink(links, { task_id: taskId, external_event_id: d.eventId, content_hash: GONE_PREFIX + d.hash });
@@ -106,12 +122,12 @@ export async function syncOne(taskId: string, task: SyncTask | null, link: Event
       if (!r.ok && statusOf(r) === 400) {
         // Google refused to merge our body into the stored event (an event from the old sync code). Make a fresh all-day
         // event first, and only then delete the old one, so a failure never leaves the task without an event.
-        const fresh = await google.insert(buildEvent(task as SyncTask, userId));
+        const fresh = await google.insert(build.insert(task as SyncTask, userId));
         if (!fresh.ok) { counts.failed++; return; }
         await saveLink(links, { task_id: taskId, external_event_id: fresh.value, content_hash: d.hash });
         const old = await google.remove(d.eventId);
         if (!old.ok && !gone(statusOf(old))) counts.failed++;
-        console.warn(`google-calendar-sync: patch refused (${reasonOf(r) ?? 'http_400'}); replaced with a new all-day event`);
+        console.warn(`calendar sync: patch refused (${reasonOf(r) ?? 'http_400'}); replaced with a new all-day event`);
         counts.updated++;
         await dropExtras(d.dropEventIds);
         return;
@@ -126,11 +142,12 @@ export async function syncOne(taskId: string, task: SyncTask | null, link: Event
 }
 
 /** One task by id (after it was created, edited, completed or deleted in the app). task: null when it no longer exists. */
-export async function syncTask(taskId: string, task: SyncTask | null, userId: string, google: GoogleApi, links: LinkStore): Promise<Counts> {
+export async function syncTask<B = EventBody>(taskId: string, task: SyncTask | null, userId: string, google: CalendarApi<B>, links: LinkStore,
+  opts: { builder?: EventBuilder<B> } = {}): Promise<Counts> {
   const counts = emptyCounts();
   const found = await google.findByTask(taskId);
   if (!found.ok) { counts.failed++; return counts; }
-  await syncOne(taskId, task, await links.get(taskId), found.value, userId, google, links, counts);
+  await syncOne(taskId, task, await links.get(taskId), found.value, userId, google, links, counts, { builder: opts.builder });
   return counts;
 }
 
@@ -144,7 +161,9 @@ export type Budget = ReturnType<typeof createBudget>;
 /** Google's per-person rate limit is why this stays small (see limits.ts). */
 export const DEFAULT_CONCURRENCY = GOOGLE_LIMITS.concurrency;
 
-export interface SyncUserOptions {
+export interface SyncUserOptions<B = EventBody> {
+  /** The calendar's event bodies (default: Google's). */
+  builder?: EventBuilder<B>;
   batchSize?: number;
   pauseMs?: number;
   sleep?: (ms: number) => Promise<void>;
@@ -164,7 +183,7 @@ export interface SyncUserOptions {
  * and Google's own client spaces the write calls. Each task is handled exactly
  * as before (syncOne), so the decisions and the counts don't depend on the order.
  */
-export async function syncUser(tasks: SyncTask[], userId: string, google: GoogleApi, links: LinkStore, opts: SyncUserOptions = {}): Promise<Counts> {
+export async function syncUser<B = EventBody>(tasks: SyncTask[], userId: string, google: CalendarApi<B>, links: LinkStore, opts: SyncUserOptions<B> = {}): Promise<Counts> {
   const counts = emptyCounts();
   const batch = opts.batchSize ?? 25;
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? DEFAULT_CONCURRENCY, batch));
@@ -199,7 +218,7 @@ export async function syncUser(tasks: SyncTask[], userId: string, google: Google
         if (opts.budget?.expired()) { stopped = true; return; }
         const [id, task] = chunk[next++];
         started++;
-        await syncOne(id, task, byTask.get(id) ?? null, marked.get(id) ?? [], userId, google, links, counts, { freshMarks: freshMarks(id) });
+        await syncOne(id, task, byTask.get(id) ?? null, marked.get(id) ?? [], userId, google, links, counts, { freshMarks: freshMarks(id), builder: opts.builder });
       }
     };
     await Promise.all(Array.from({ length: Math.min(concurrency, chunk.length) }, worker));
@@ -213,7 +232,7 @@ export async function syncUser(tasks: SyncTask[], userId: string, google: Google
  * oldest created) and delete the others, then make sure a link names the kept one. A new link gets a hash that never
  * matches, so the next sync rewrites the event once to the task's current content.
  */
-export async function repairDuplicates(google: GoogleApi, links: LinkStore): Promise<{ removed: number; failed: number; relinked: number }> {
+export async function repairDuplicates<B = EventBody>(google: CalendarApi<B>, links: LinkStore): Promise<{ removed: number; failed: number; relinked: number }> {
   const out = { removed: 0, failed: 0, relinked: 0 };
   const listed = await google.listMarked();
   if (!listed.ok) { out.failed++; return out; }

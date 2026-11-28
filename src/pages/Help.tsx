@@ -16,7 +16,7 @@ const Help = () => {
     },
     {
       question: "What integrations do you support?",
-      answer: "The Integration Hub lists the services you can connect today: Google Calendar, iCloud Calendar, Outlook 365, OneDrive, X (Twitter), LinkedIn, Facebook and Firecrawl for web scraping, plus HMRC from its own page. Connecting takes you to the service's own sign-in page. Other services are not available yet."
+      answer: "The Integration Hub lists the services you can connect today: Google Calendar, iCloud Calendar, Outlook 365, OneDrive and Firecrawl for web scraping, plus HMRC from its own page. Connecting takes you to the service's own sign-in page. X (Twitter), LinkedIn and Facebook aren't available for now. Other services are not available yet."
     },
     {
       question: "What does the CRM Marketing tab do?",

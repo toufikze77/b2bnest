@@ -43,12 +43,12 @@ export const STEP_DEFINITIONS: StepDefinition[] = [
   },
   {
     kind: 'x', nodeName: 'Twitter Post', label: 'Post on X (Twitter)', verified: false,
-    help: 'Needs your X account connected in Business tools → Integrations.',
+    help: 'Not available for now: X (Twitter) can\'t be connected in Business tools → Integrations at the moment.',
     fields: [{ key: 'text', label: 'Post text', multiline: true, required: true }],
   },
   {
     kind: 'linkedin', nodeName: 'LinkedIn Post', label: 'Post on LinkedIn', verified: false,
-    help: 'Needs your LinkedIn account connected in Business tools → Integrations.',
+    help: 'Not available for now: LinkedIn can\'t be connected in Business tools → Integrations at the moment.',
     fields: [{ key: 'text', label: 'Post text', multiline: true, required: true }],
   },
 ];

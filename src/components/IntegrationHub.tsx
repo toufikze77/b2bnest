@@ -7,9 +7,8 @@ import GoogleCalendarConnectCard from '@/components/integrations/GoogleCalendarC
 import ICloudCalendarConnectCard from '@/components/integrations/iCloudCalendarConnectCard';
 import OutlookCalendarConnectCard from '@/components/integrations/OutlookCalendarConnectCard';
 import OneDriveConnectCard from '@/components/integrations/OneDriveConnectCard';
-import TwitterConnectCard from '@/components/integrations/TwitterConnectCard';
-import LinkedInConnectCard from '@/components/integrations/LinkedInConnectCard';
-import FacebookConnectCard from '@/components/integrations/FacebookConnectCard';
+// X (Twitter), LinkedIn and Facebook are hidden for now (28 Nov 2026): their components, Edge Functions and workflow
+// steps stay in the repo, unchanged, and can be shown again by putting their cards back below.
 import { FirecrawlComponent } from '@/components/integrations/FirecrawlComponent';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Info } from 'lucide-react';
@@ -22,9 +21,6 @@ const IntegrationHub = () => {
   const icloudRef = useRef<HTMLDivElement>(null);
   const outlookRef = useRef<HTMLDivElement>(null);
   const onedriveRef = useRef<HTMLDivElement>(null);
-  const twitterRef = useRef<HTMLDivElement>(null);
-  const linkedinRef = useRef<HTMLDivElement>(null);
-  const facebookRef = useRef<HTMLDivElement>(null);
   const firecrawlRef = useRef<HTMLDivElement>(null);
   
   // Handle URL params to auto-scroll to specific integration
@@ -43,9 +39,6 @@ const IntegrationHub = () => {
       'outlook_calendar': outlookRef,
       'outlook': outlookRef,
       'onedrive': onedriveRef,
-      'twitter': twitterRef,
-      'linkedin': linkedinRef,
-      'facebook': facebookRef,
       'firecrawl': firecrawlRef,
     };
     
@@ -127,15 +120,6 @@ const IntegrationHub = () => {
               </div>
               <div ref={onedriveRef} className="transition-all duration-300">
                 <OneDriveConnectCard userId={user.id} />
-              </div>
-              <div ref={twitterRef} className="transition-all duration-300">
-                <TwitterConnectCard userId={user.id} />
-              </div>
-              <div ref={linkedinRef} className="transition-all duration-300">
-                <LinkedInConnectCard userId={user.id} />
-              </div>
-              <div ref={facebookRef} className="transition-all duration-300">
-                <FacebookConnectCard userId={user.id} />
               </div>
             </CardContent>
           </Card>

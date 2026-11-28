@@ -185,14 +185,14 @@ const IntegrationsGuide = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-muted-foreground">
-                You can connect X (Twitter), LinkedIn and Facebook accounts. Posting from B2BNEST is switched off for customers
-                until it has been verified, and there is no post scheduling yet.
+                Not available for now: X (Twitter), LinkedIn and Facebook can't be connected from the Integration Hub at the moment. Posting from
+                B2BNEST is switched off for customers until it has been verified, and there is no post scheduling yet.
               </p>
 
               <div>
                 <h3 className="font-semibold mb-2">Twitter/X Integration</h3>
                 <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-4">
-                  <li>Connect your X account</li>
+                  <li>Connecting your X account: not available for now</li>
                   <li>Posting from workflows: switched off until verified</li>
                 </ul>
               </div>
@@ -200,7 +200,7 @@ const IntegrationsGuide = () => {
               <div>
                 <h3 className="font-semibold mb-2">LinkedIn Integration</h3>
                 <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-4">
-                  <li>Connect your LinkedIn account</li>
+                  <li>Connecting your LinkedIn account: not available for now</li>
                   <li>Posting from workflows: switched off until verified</li>
                 </ul>
               </div>
@@ -208,7 +208,7 @@ const IntegrationsGuide = () => {
               <div>
                 <h3 className="font-semibold mb-2">Facebook Pages</h3>
                 <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-4">
-                  <li>Connect your Facebook account</li>
+                  <li>Connecting your Facebook account: not available for now</li>
                   <li>Posting: not available yet</li>
                 </ul>
               </div>

@@ -190,6 +190,11 @@ verify_jwt = false
 [functions.store-oauth-client]
 verify_jwt = false
 
+# Not yet deployed (28 Nov 2026): Outlook Calendar sync (docs/outlook-calendar-sync). Checks the caller's token itself
+# (auth.getUser); sync_all only with the x-calendar-sync-secret header (pg_cron), like google-calendar-sync.
+[functions.outlook-calendar-sync]
+verify_jwt = false
+
 [functions.trello-import]
 verify_jwt = false
 

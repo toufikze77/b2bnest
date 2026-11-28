@@ -31,7 +31,11 @@ export type RefreshOutcome =
 
 /** Google's answer to a refresh. Only a refresh token Google rejects means "reconnect"; our own misconfiguration
  *  (invalid_client: wrong GOOGLE_CLIENT_SECRET) or an outage never disconnects anyone. */
-export function refreshOutcome(status: number, body: Record<string, unknown> | null, now: number): RefreshOutcome {
+/** Google's refresh errors that mean "the refresh token is no longer good" (Outlook passes its own list). */
+export const GOOGLE_RECONNECT_ERRORS = ['invalid_grant', 'unauthorized_client'];
+
+export function refreshOutcome(status: number, body: Record<string, unknown> | null, now: number,
+  reconnectErrors: readonly string[] = GOOGLE_RECONNECT_ERRORS): RefreshOutcome {
   const token = body?.access_token;
   if (status >= 200 && status < 300 && typeof token === 'string' && token) {
     const secs = Number(body?.expires_in);
@@ -43,7 +47,7 @@ export function refreshOutcome(status: number, body: Record<string, unknown> | n
     };
   }
   const error = typeof body?.error === 'string' ? body.error : `http_${status}`;
-  if (error === 'invalid_grant' || error === 'unauthorized_client') return { kind: 'reconnect', error };
+  if (reconnectErrors.includes(error)) return { kind: 'reconnect', error };
   return { kind: 'failed', error };
 }
 
@@ -68,7 +72,27 @@ export interface TokenDeps {
   clientId: string | undefined;
   clientSecret: string | undefined;
   now?: () => number;
+  /** The provider's token endpoint and refresh rules (default: Google's). */
+  provider?: TokenProvider;
 }
+
+export interface TokenProvider {
+  /** For log lines and messages, e.g. "Google Calendar". */
+  label: string;
+  /** Function name for log lines. */
+  logPrefix: string;
+  tokenUrl: string;
+  /** Extra form fields on a refresh (Microsoft needs `scope`). */
+  extraParams?: Record<string, string>;
+  /** Refresh errors that mean the person must reconnect. */
+  reconnectErrors: readonly string[];
+  /** The env names of the client id and secret (for the log line when they are missing). */
+  secretNames: string;
+}
+export const GOOGLE_TOKENS: TokenProvider = {
+  label: 'Google Calendar', logPrefix: 'google-calendar-sync', tokenUrl: 'https://oauth2.googleapis.com/token',
+  reconnectErrors: GOOGLE_RECONNECT_ERRORS, secretNames: 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET',
+};
 
 export type Access =
   | { ok: true; token: string; refresh: () => Promise<string | null>; needsReconnect: () => boolean }
@@ -81,6 +105,7 @@ export type Access =
  */
 export async function googleAccess(userId: string, deps: TokenDeps): Promise<Access> {
   const now = deps.now ?? Date.now;
+  const p = deps.provider ?? GOOGLE_TOKENS;
   const row = await deps.readTokens(userId);
   let refreshToken = row?.refresh_token ?? null;
   let reconnect = false;
@@ -88,38 +113,38 @@ export async function googleAccess(userId: string, deps: TokenDeps): Promise<Acc
   const doRefresh = async (): Promise<string | null> => {
     if (!refreshToken) { reconnect = true; await deps.markDisconnected(userId); return null; }
     if (!deps.clientId || !deps.clientSecret) {
-      console.error('google-calendar-sync: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set; cannot refresh');
+      console.error(`${p.logPrefix}: ${p.secretNames} are not set; cannot refresh`);
       return null;
     }
     let status = 0; let body: Record<string, unknown> | null = null;
     try {
-      const res = await deps.fetchFn('https://oauth2.googleapis.com/token', {
+      const res = await deps.fetchFn(p.tokenUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ client_id: deps.clientId, client_secret: deps.clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' }),
+        body: new URLSearchParams({ client_id: deps.clientId, client_secret: deps.clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token', ...(p.extraParams ?? {}) }),
       });
       status = res.status;
       body = await res.json().catch(() => null);
     } catch {
       status = 0;
     }
-    const out = refreshOutcome(status, body, now());
+    const out = refreshOutcome(status, body, now(), p.reconnectErrors);
     if (out.kind === 'reconnect') {
       // Logged without any token: only Google's error code.
-      console.warn(`google-calendar-sync: Google refused the refresh (${out.error}); marking Google Calendar as needing reconnection`);
+      console.warn(`${p.logPrefix}: the refresh was refused (${out.error}); marking ${p.label} as needing reconnection`);
       reconnect = true;
       await deps.markDisconnected(userId);
       return null;
     }
     if (out.kind === 'failed') {
-      console.error(`google-calendar-sync: token refresh failed (${out.error})`);
+      console.error(`${p.logPrefix}: token refresh failed (${out.error})`);
       return null;
     }
     // Keep the old refresh token when Google sends none (store_integration_tokens would otherwise clear it).
     const keep = out.refreshToken ?? refreshToken;
     const metadata = mergeMetadata(await deps.readMetadata(userId), out.scope ? { scope: out.scope } : {});
     const saved = await deps.storeTokens(userId, { accessToken: out.accessToken, refreshToken: keep, expiresAt: out.expiresAt, metadata });
-    if (!saved) console.error('google-calendar-sync: refreshed token not saved (used for this run only)');
+    if (!saved) console.error(`${p.logPrefix}: refreshed token not saved (used for this run only)`);
     refreshToken = keep;
     return out.accessToken;
   };

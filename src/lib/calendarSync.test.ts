@@ -111,3 +111,30 @@ describe('disconnect', () => {
     expect(st.invoke).toHaveBeenCalledWith('google-calendar-sync', { body: { action: 'forget_links' } });
   });
 });
+
+describe('both calendars', () => {
+  it('a task change reaches every connected calendar (one RPC), and only those', async () => {
+    st.rpc.mockResolvedValueOnce({ data: [{ integration_name: 'google_calendar', is_connected: true }, { integration_name: 'outlook_calendar', is_connected: true }], error: null });
+    await syncTaskToCalendar('t1');
+    expect(st.invoke).toHaveBeenCalledWith('google-calendar-sync', { body: { action: 'sync_task', task_id: 't1' } });
+    expect(st.invoke).toHaveBeenCalledWith('outlook-calendar-sync', { body: { action: 'sync_task', task_id: 't1' } });
+    expect(st.rpc).toHaveBeenCalledTimes(1);
+    resetCalendarConnectionCache(); st.invoke.mockClear();
+    st.rpc.mockResolvedValueOnce({ data: [{ integration_name: 'outlook_calendar', is_connected: true }], error: null });
+    await syncTaskToCalendar('t2');
+    expect(st.invoke).toHaveBeenCalledTimes(1);
+    expect(st.invoke).toHaveBeenCalledWith('outlook-calendar-sync', { body: { action: 'sync_task', task_id: 't2' } });
+  });
+  it('Outlook: Sync now, Fix duplicates and Disconnect call outlook-calendar-sync and speak of Outlook', async () => {
+    st.invoke.mockResolvedValueOnce({ data: { success: true, created: 1, updated: 0, skipped: 0, deleted: 0, failed: 2, firstError: 'TooManyRequests' }, error: null } as never);
+    expect((await syncNow('outlook_calendar')).text).toBe('Synced 1, updated 0, removed 0. 2 failed (Outlook said: TooManyRequests). Wait a minute and press Sync now again.');
+    expect(st.invoke).toHaveBeenLastCalledWith('outlook-calendar-sync', { body: { action: 'sync_tasks' } });
+    st.invoke.mockResolvedValueOnce({ data: null, error: { message: 'x', context: { json: async () => ({ error: 'Outlook Calendar needs to be reconnected', reconnect: true }) } } } as never);
+    expect(await syncNow('outlook_calendar')).toEqual({ ok: false, text: 'Please reconnect Outlook Calendar', reconnect: true });
+    st.invoke.mockResolvedValueOnce({ data: { success: true, removed: 2, failed: 0 }, error: null } as never);
+    expect((await repairDuplicatesNow('outlook_calendar')).text).toBe('Removed 2 duplicate events');
+    expect(st.invoke).toHaveBeenLastCalledWith('outlook-calendar-sync', { body: { action: 'repair_duplicates' } });
+    await forgetCalendarLinks('outlook_calendar');
+    expect(st.invoke).toHaveBeenLastCalledWith('outlook-calendar-sync', { body: { action: 'forget_links' } });
+  });
+});

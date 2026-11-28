@@ -239,7 +239,8 @@ export const ProjectCalendarView: React.FC<ProjectCalendarViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-muted-foreground">Tasks follow the filters above; calendar events always show.</p>
               {/* Google Calendar: only when connected. Tasks with a due date also sync automatically. */}
-              <SyncToCalendarButton onlyWhenConnected />
+              <SyncToCalendarButton onlyWhenConnected label="Sync Google Calendar" />
+              <SyncToCalendarButton onlyWhenConnected provider="outlook_calendar" label="Sync Outlook" />
             </div>
           </div>
         </CardHeader>

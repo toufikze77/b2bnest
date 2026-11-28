@@ -65,7 +65,7 @@ const KnowledgeBase = () => {
         { title: 'iCloud Calendar Setup', description: 'Connect your Apple calendar to B2BNEST', readTime: '4 min' },
         { title: 'Outlook 365 Integration', description: 'Microsoft calendar and email integration', readTime: '6 min' },
         { title: 'OneDrive Connection', description: 'Access and manage your OneDrive files', readTime: '5 min' },
-        { title: 'X (Twitter) and LinkedIn accounts', description: 'Connect your accounts. Posting from workflows is switched off for now', readTime: '4 min' },
+        { title: 'X (Twitter) and LinkedIn accounts', description: 'Not available for now: these accounts can\'t be connected at the moment', readTime: '4 min' },
         { title: 'HMRC Integration Setup', description: 'Step-by-step guide to connect HMRC: obtain Client ID/Secret from HMRC Developer Hub, configure in Settings → HMRC tab, and start OAuth flow', readTime: '12 min' },
         { title: 'HMRC Client ID & Secret', description: 'How to register on HMRC Developer Hub, create an application, and obtain your API credentials for Making Tax Digital', readTime: '8 min' },
         { title: 'Email Notifications Setup', description: 'Configure notification preferences for tasks, projects, and team updates in Settings → Notifications', readTime: '4 min' }
