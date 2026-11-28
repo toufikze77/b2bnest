@@ -1,13 +1,13 @@
 // Google Calendar sync: carrying out the decisions (plan.ts) against Google and the link table. No Deno or network
 // imports: Google and the links are passed in, so the Edge Function uses the real ones and the Vitest uses fakes.
-import { buildEvent, decide, GONE_PREFIX, wantsEvent, type EventLink, type SyncTask } from './plan.ts';
+import { buildEvent, decide, GONE_PREFIX, wantsEvent, type EventBody, type EventLink, type SyncTask } from './plan.ts';
 import { GOOGLE_LIMITS } from './limits.ts';
 
 /** A Google answer: ok, or the HTTP status (0 for a network failure) and Google's reason when there was one. */
 export type GoogleResult<T = unknown> = { ok: true; value: T } | { ok: false; status: number; reason?: string };
 export interface GoogleApi {
-  insert(event: ReturnType<typeof buildEvent>): Promise<GoogleResult<string>>;
-  patch(eventId: string, event: ReturnType<typeof buildEvent>): Promise<GoogleResult>;
+  insert(event: EventBody): Promise<GoogleResult<string>>;
+  patch(eventId: string, event: EventBody): Promise<GoogleResult>;
   remove(eventId: string): Promise<GoogleResult>;
   /** This person's events carrying the marker of one task. */
   findByTask(taskId: string): Promise<GoogleResult<string[]>>;
@@ -96,11 +96,24 @@ export async function syncOne(taskId: string, task: SyncTask | null, link: Event
       return;
     }
     case 'update': {
-      const r = await google.patch(d.eventId, buildEvent(task as SyncTask, userId));
+      const r = await google.patch(d.eventId, buildEvent(task as SyncTask, userId, { forPatch: true }));
       if (!r.ok && gone(statusOf(r))) {
         // Deleted in Google: don't recreate it; skip this task until it changes (decide() reads the "gone:" hash).
         await saveLink(links, { task_id: taskId, external_event_id: d.eventId, content_hash: GONE_PREFIX + d.hash });
         counts.skipped++;
+        return;
+      }
+      if (!r.ok && statusOf(r) === 400) {
+        // Google refused to merge our body into the stored event (an event from the old sync code). Make a fresh all-day
+        // event first, and only then delete the old one, so a failure never leaves the task without an event.
+        const fresh = await google.insert(buildEvent(task as SyncTask, userId));
+        if (!fresh.ok) { counts.failed++; return; }
+        await saveLink(links, { task_id: taskId, external_event_id: fresh.value, content_hash: d.hash });
+        const old = await google.remove(d.eventId);
+        if (!old.ok && !gone(statusOf(old))) counts.failed++;
+        console.warn(`google-calendar-sync: patch refused (${reasonOf(r) ?? 'http_400'}); replaced with a new all-day event`);
+        counts.updated++;
+        await dropExtras(d.dropEventIds);
         return;
       }
       if (!r.ok) { counts.failed++; return; }
