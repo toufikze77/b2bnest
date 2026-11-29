@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useOAuthConnect } from '@/hooks/useOAuthConnect';
 import { toast } from 'sonner';
 import { IntegrationCard } from './IntegrationCard';
+import CalendarPrivacyNote from './CalendarPrivacyNote';
 import { SyncToCalendarButton } from '@/components/IntegrationButtons';
 import { connectedText, forgetCalendarLinks, OUTLOOK_CALENDAR_DESCRIPTION, OUTLOOK_CALENDAR_SCOPE, OUTLOOK_NOT_SET_UP, resetCalendarConnectionCache } from '@/lib/calendarSync';
 
@@ -131,6 +132,7 @@ const OutlookCalendarConnectCard = ({ userId }: Props) => {
         onDisconnect={handleDisconnect}
         docsUrl="https://learn.microsoft.com/graph/outlook-calendar-concept-overview"
         extra={<SyncToCalendarButton provider="outlook_calendar" onReconnectNeeded={() => { resetCalendarConnectionCache(); void fetchStatus(); }} />}
+        footer={<CalendarPrivacyNote />}
       />
 
     </>

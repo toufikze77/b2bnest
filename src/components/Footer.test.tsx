@@ -30,3 +30,13 @@ describe('Footer: Marketing Materials link', () => {
     expect(screen.getByRole('button', { name: 'Marketing Materials' })).toBeInTheDocument();
   });
 });
+
+describe('Footer: Privacy Policy and Terms are real links (Google OAuth verification)', () => {
+  it('links to /privacy and /terms with an href, and names B2BNEST', () => {
+    access = { state: 'unknown', loading: false };
+    const { container } = show();
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+    expect(container.textContent).toContain('B2BNEST');
+  });
+});

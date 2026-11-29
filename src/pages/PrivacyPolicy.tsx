@@ -1,16 +1,27 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 // HMRC P7d (9 Nov 2026): every statement here is backed by the code or the database (docs/hmrc-p7d/README.md and
 // docs/hmrc-p7/privacy-wording.md, which lists what was deliberately not published and why). No legal basis is named
 // where none is confirmed, and nothing about roles, archives or deletion timelines that isn't proven.
-export const PRIVACY_LAST_UPDATED = "9 November 2026";
+export const PRIVACY_LAST_UPDATED = "29 November 2026";
 export const PRIVACY_CONTACT = "info@b2bnest.online";
+/** Google's required statement (Google API Services User Data Policy, Limited Use), word for word. */
+export const GOOGLE_LIMITED_USE =
+  "B2BNEST's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.";
+export const GOOGLE_USER_DATA_POLICY_URL = "https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes";
 
 type Section = { id: string; title: string; intro?: string; items: React.ReactNode[] };
 
 const PrivacyPolicy = () => {
+  // Links such as /privacy#calendars (the calendar cards) open at that section.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    try { document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView(); } catch { /* not a valid id */ }
+  }, [hash]);
   const sections: Section[] = [
     {
       id: "collect",
@@ -40,9 +51,76 @@ const PrivacyPolicy = () => {
       items: [
         "We do not sell, trade or rent your personal information.",
         "We share information with service providers who help us run the platform, only as needed for the feature you use. Your database, sign-in and file storage are hosted by Supabase in London (UK). Payments go through Stripe.",
-        "Services you connect yourself (for example Google, Microsoft or Slack) receive data only when you connect them and use that feature.",
+        <>
+          Services you connect yourself (for example Google, Microsoft or Slack) receive data only when you connect them and use that
+          feature. For calendars, see <a href="#calendars" className="text-blue-700 underline">Google Calendar and other calendar connections</a> below.
+        </>,
         "When you use our HMRC features, we send information to HM Revenue & Customs (HMRC) for your business. See “Making Tax Digital and HMRC” below.",
         "We may disclose information if the law requires it.",
+      ],
+    },
+    {
+      // Google OAuth verification (29 Nov 2026). Each statement checked against google-calendar-sync (plan.ts, google.ts,
+      // index.ts forget_links), oauth-google-calendar, store_integration_tokens, the cards' Disconnect, data-rights
+      // (tokens left out of downloads; rows deleted with the account), outlook-calendar-sync and calendar-feed.
+      // Not claimed: that tokens are encrypted or kept out of the browser (they are only encoded, and the signed-in
+      // person can read their own).
+      id: "calendars",
+      title: "Google Calendar and other calendar connections",
+      intro:
+        "You can show your B2BNEST tasks in your own calendar. Nothing happens unless you choose to connect a calendar.",
+      items: [
+        <>
+          <strong>Google Calendar: what we access.</strong> Only if you press Connect on the Google Calendar card. We ask Google for one
+          permission: <code>https://www.googleapis.com/auth/calendar.events</code>. Google describes it as seeing and editing events in your
+          calendars. B2BNEST uses it only to create, change and delete the events it made for your tasks, in your primary calendar.
+        </>,
+        <>
+          <strong>What we read.</strong> Every event B2BNEST creates carries a hidden marker with your B2BNEST user ID and the task's ID. To
+          avoid duplicates, we ask Google only for events with that marker, and from them we use only the event's ID, status, creation
+          time and marker. We don't read, use or keep your other events.
+        </>,
+        <>
+          <strong>What we send.</strong> For each of your tasks that has a due date and isn't done or archived: the title (with 📋 in front),
+          the description (or &ldquo;Task from B2BNEST&rdquo;), the due date as an all-day event, a colour for the task's priority, and the
+          hidden marker. Nothing else. When a task is done, archived or deleted, we delete its event.
+        </>,
+        <>
+          <strong>What we keep.</strong> Your Google access and refresh tokens, when they expire, the permission Google granted, and your
+          Google email address, name and picture if Google gives them to us. For each task, a link record: which Google event belongs to
+          which task, and a short fingerprint of what we last sent. All of this is in our database, hosted by Supabase in London (UK).
+          &ldquo;Download my data&rdquo; leaves the tokens out.
+        </>,
+        <>
+          <strong>How we use it.</strong> Only to show your B2BNEST tasks in your calendar and keep them up to date. We don't use it for
+          advertising, we don't sell it, we don't use it to train AI models, and our AI features don't receive it. No one at B2BNEST looks
+          at it unless you ask us for help with it or the law requires it.
+        </>,
+        <>
+          <strong>Stop and delete.</strong> Choose Disconnect on the Google Calendar card (Business tools &gt; Integrations): we delete your
+          stored tokens at once, and ask our server to delete the link records. You can also remove B2BNEST's access at{" "}
+          <a href="https://myaccount.google.com/permissions" className="text-blue-700 underline" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>.
+          The events already in your Google Calendar stay there until you delete them. If you delete your B2BNEST account, your tokens and
+          link records are deleted with it.
+        </>,
+        <>
+          <strong>{GOOGLE_LIMITED_USE}</strong> See the{" "}
+          <a href={GOOGLE_USER_DATA_POLICY_URL} className="text-blue-700 underline" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>.
+        </>,
+        <>
+          <strong>Microsoft Outlook Calendar</strong> works the same way, in your default Outlook calendar. The permission is{" "}
+          <code>Calendars.ReadWrite</code>, plus Microsoft's sign-in permissions (<code>openid</code>, <code>profile</code>,{" "}
+          <code>email</code>, <code>offline_access</code>) so we can show which account is connected and keep it connected. We send the same
+          task details as for Google, without a colour, and read only the event's ID, creation time and marker. We keep the Microsoft tokens, the permission granted, and the email address and name from your
+          Microsoft sign-in. Disconnect works the same way, and you can also remove B2BNEST's access in your Microsoft account settings.
+        </>,
+        <>
+          <strong>Apple (iCloud) Calendar</strong> uses a private subscribe link instead of a sign-in. B2BNEST sends nothing to Apple: your
+          calendar app fetches the link itself. Anyone with the link can see the titles, descriptions and due dates of your tasks, so don't
+          share it. &ldquo;Regenerate link&rdquo; makes the old link stop working, and &ldquo;Turn off&rdquo; stops it. For the link we keep only
+          whether it is on, its version number, and when it was made or last regenerated.
+        </>,
+        <>Questions about your calendar data: email {PRIVACY_CONTACT}.</>,
       ],
     },
     {
@@ -120,7 +198,7 @@ const PrivacyPolicy = () => {
 
         <div className="space-y-8">
           {sections.map((section) => (
-            <Card key={section.id} className="bg-white shadow-lg" data-testid={`privacy-${section.id}`}>
+            <Card key={section.id} id={section.id} className="bg-white shadow-lg scroll-mt-24" data-testid={`privacy-${section.id}`}>
               <CardHeader>
                 <h2 className="text-2xl font-semibold leading-none tracking-tight text-gray-900">{section.title}</h2>
               </CardHeader>

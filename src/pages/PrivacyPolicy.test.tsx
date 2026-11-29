@@ -6,15 +6,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/Footer', () => ({ default: () => <footer /> }));
 
-import PrivacyPolicy, { PRIVACY_CONTACT, PRIVACY_LAST_UPDATED } from './PrivacyPolicy';
+import PrivacyPolicy, { GOOGLE_LIMITED_USE, PRIVACY_CONTACT, PRIVACY_LAST_UPDATED } from './PrivacyPolicy';
 
 const page = () => render(<MemoryRouter><PrivacyPolicy /></MemoryRouter>);
 
 describe('Privacy Policy (live page)', () => {
   it('last updated today, and the contact address is info@b2bnest.online', () => {
     page();
-    expect(screen.getByTestId('privacy-updated')).toHaveTextContent('Last updated: 9 November 2026');
-    expect(PRIVACY_LAST_UPDATED).toBe('9 November 2026');
+    expect(screen.getByTestId('privacy-updated')).toHaveTextContent('Last updated: 29 November 2026');
+    expect(PRIVACY_LAST_UPDATED).toBe('29 November 2026');
     expect(PRIVACY_CONTACT).toBe('info@b2bnest.online');
     expect(within(screen.getByTestId('privacy-contact')).getByText('Email: info@b2bnest.online')).toBeInTheDocument();
   });
@@ -48,6 +48,38 @@ describe('Privacy Policy (live page)', () => {
     for (const t of ['Download my data:', 'Download company data:', 'Close this company:', 'Delete my account:']) expect(d).toHaveTextContent(t);
     expect(d).toHaveTextContent('asks you to sign in again');
     expect(d).toHaveTextContent('email info@b2bnest.online');
+  });
+
+  it('Google OAuth verification: the calendars section, with the scope, Disconnect and the exact Limited Use statement', () => {
+    page();
+    const c = screen.getByTestId('privacy-calendars');
+    expect(c).toHaveAttribute('id', 'calendars');
+    expect(within(c).getByRole('heading', { name: 'Google Calendar and other calendar connections' })).toBeInTheDocument();
+    expect(c).toHaveTextContent('https://www.googleapis.com/auth/calendar.events');
+    expect(GOOGLE_LIMITED_USE).toBe("B2BNEST's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.");
+    expect(c).toHaveTextContent(GOOGLE_LIMITED_USE);
+    expect(within(c).getByRole('link', { name: 'Google API Services User Data Policy' }))
+      .toHaveAttribute('href', 'https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes');
+    expect(c).toHaveTextContent('Choose Disconnect on the Google Calendar card (Business tools > Integrations): we delete your stored tokens at once, and ask our server to delete the link records.');
+    expect(within(c).getByRole('link', { name: 'myaccount.google.com/permissions' })).toHaveAttribute('href', 'https://myaccount.google.com/permissions');
+    expect(c).toHaveTextContent('The events already in your Google Calendar stay there until you delete them.');
+    expect(c).toHaveTextContent("We don't read, use or keep your other events.");
+    expect(c).toHaveTextContent('Calendars.ReadWrite');
+    expect(c).toHaveTextContent('B2BNEST sends nothing to Apple');
+    expect(c).toHaveTextContent('email info@b2bnest.online');
+  });
+
+  it('the calendars section makes no unproven claim (tokens are only encoded, and the person can read their own)', () => {
+    page();
+    const text = screen.getByTestId('privacy-calendars').textContent ?? '';
+    for (const re of [/encrypt/i, /never sent to (your )?browser/i, /we do not store/i, /we don't store/i, /secure(ly)? stor/i])
+      expect(text).not.toMatch(re);
+  });
+
+  it('the sharing section links to the calendars section', () => {
+    page();
+    expect(within(screen.getByTestId('privacy-sharing')).getByRole('link', { name: 'Google Calendar and other calendar connections' }))
+      .toHaveAttribute('href', '#calendars');
   });
 
   it('none of the banned phrases', () => {

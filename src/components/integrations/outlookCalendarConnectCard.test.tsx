@@ -39,6 +39,13 @@ describe('OutlookCalendarConnectCard', () => {
     expect(st.invoke).toHaveBeenCalledWith('get-oauth-config', { body: { provider: 'outlook' } });
     expect(screen.queryByLabelText(/client secret/i)).toBeNull();
   });
+  it('next to Connect: the privacy notice with a link to the Privacy Policy calendar section', async () => {
+    st.connected = false;
+    render(<MemoryRouter><OutlookCalendarConnectCard userId="u1" /></MemoryRouter>);
+    await screen.findByRole('button', { name: 'Connect' });
+    expect(screen.getByTestId('calendar-privacy-note')).toHaveTextContent('B2BNEST creates and updates only the events it adds for your tasks. See our Privacy Policy.');
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy#calendars');
+  });
   it('no Microsoft app configured: a clear message, no redirect', async () => {
     st.connected = false; st.initiateOAuth.mockClear();
     st.invoke.mockResolvedValueOnce({ data: { google: 'x' }, error: null });
