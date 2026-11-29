@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { X, Link2, Flag, Calendar, User, Clock, Tag, MoreHorizontal, Star, Trash2, Archive, Copy, AlertCircle, CheckCircle2, Circle, Timer, MessageSquare, Paperclip, History, Share2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { X, Link2, Flag, Calendar, User, Clock, Tag, MoreHorizontal, Star, Trash2, Archive, Copy, AlertCircle, CheckCircle2, Circle, Timer, MessageSquare, Paperclip, History, Share2, Save, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -60,8 +60,85 @@ const JiraTaskView: React.FC<JiraTaskViewProps> = ({
   const [history, setHistory] = useState<any[]>([]);
   const [shareOpen, setShareOpen] = useState(false);
 
+  // Save state. Title and description are "pending" until saved (header Save, Ctrl+S, clicking away from the title,
+  // the description's own Save, or closing the window). Status, priority, assignee and due date save at once.
+  // savedRef holds what was last saved; it is set before the call (so a second save of the same text is skipped) and
+  // put back if the call fails, so the edits stay on screen and stay pending.
+  type TextFields = { title: string; description: string };
+  type HasText = { title?: string | null; description?: string | null } | null | undefined;
+  const textOf = (t: HasText): TextFields => ({ title: t?.title ?? '', description: t?.description ?? '' });
+  const savedRef = useRef<TextFields>(textOf(task));
+  const [saved, setSaved] = useState<TextFields>(textOf(task));
+  const [savingCount, setSavingCount] = useState(0);
+  const [saveError, setSaveError] = useState(false);
+  const setSavedText = (v: TextFields) => { savedRef.current = v; setSaved(v); };
+
+  const pendingFields = (t: HasText): Partial<TextFields> => {
+    const now = textOf(t);
+    const out: Partial<TextFields> = {};
+    if (now.title !== savedRef.current.title) out.title = now.title;
+    if (now.description !== savedRef.current.description) out.description = now.description;
+    return out;
+  };
+  const isDirty = textOf(localTask).title !== saved.title || textOf(localTask).description !== saved.description;
+  const saving = savingCount > 0;
+
+  /** One onUpdate call; the status text shows Saving..., then saved or the error. Returns whether it worked. */
+  const runUpdate = async (updates: Record<string, unknown>, text?: Partial<TextFields>): Promise<boolean> => {
+    const before = savedRef.current;
+    if (text) setSavedText({ ...before, ...text });
+    setSavingCount((n) => n + 1);
+    try {
+      await onUpdate(localTask.id, updates);
+      setSaveError(false);
+      return true;
+    } catch {
+      if (text) setSavedText({ ...savedRef.current, ...Object.fromEntries(Object.keys(text).map((k) => [k, before[k as keyof TextFields]])) });
+      setSaveError(true);
+      return false;
+    } finally {
+      setSavingCount((n) => n - 1);
+    }
+  };
+
+  /** Save every pending text field in one onUpdate call (nothing to do: true). */
+  const saveAll = async (): Promise<boolean> => {
+    const changed = pendingFields(localTask);
+    if (Object.keys(changed).length === 0) return true;
+    return runUpdate(changed, changed);
+  };
+  const saveAllRef = useRef(saveAll);
+  saveAllRef.current = saveAll;
+
+  /** Close: save pending edits first; if that fails, stay open with the error (never discard silently). */
+  const handleClose = async () => {
+    if (await saveAllRef.current()) onClose();
+  };
+
+  // Ctrl+S / Cmd+S saves while this window is open (and only then is the browser's save dialog prevented).
+  const onKey = useCallback((e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      void saveAllRef.current();
+    }
+  }, []);
   useEffect(() => {
-    setLocalTask(task);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onKey]);
+
+  const localTaskRef = useRef(localTask);
+  localTaskRef.current = localTask;
+  useEffect(() => {
+    // A refreshed task from the parent never wipes text the person hasn't saved yet.
+    const prev = localTaskRef.current;
+    if (!prev || prev.id !== task.id) {
+      setSavedText(textOf(task));
+      setSaveError(false);
+      setLocalTask(task);
+    } else {
+      setLocalTask({ ...task, ...pendingFields(prev) });
+    }
     setSubtasks(task.subtasks || []);
     loadTeamMembers();
   }, [task, organizationId]);
@@ -120,8 +197,18 @@ const JiraTaskView: React.FC<JiraTaskViewProps> = ({
   const handleFieldUpdate = async (field: string, value: any) => {
     const updates = { [field]: value };
     setLocalTask({ ...localTask, ...updates });
-    await onUpdate(localTask.id, updates);
+    if (field === 'title' || field === 'description') {
+      // Text: only when it differs from what was last saved (clicking away from an unchanged title saves nothing).
+      const v = value ?? '';
+      if (v === savedRef.current[field]) return;
+      await runUpdate(updates, { [field]: v });
+      return;
+    }
+    await runUpdate(updates);
   };
+
+  const statusText = saving ? 'Saving...' : saveError ? 'Could not save. Try again.' : isDirty ? 'Unsaved changes' : 'All changes saved';
+  const statusClass = saving ? 'text-gray-500' : saveError ? 'text-red-600' : isDirty ? 'text-amber-600' : 'text-green-700';
 
   const statusOptions = [
     { value: 'backlog', label: 'Backlog', icon: Circle, color: 'text-gray-500' },
@@ -163,6 +250,15 @@ const JiraTaskView: React.FC<JiraTaskViewProps> = ({
             <span className="text-sm text-gray-600">TASK-{localTask.id.slice(0, 8)}</span>
           </div>
           <div className="flex items-center gap-2">
+            <span className={`flex items-center gap-1 text-sm ${statusClass}`} aria-live="polite" data-testid="task-save-status">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                : !saveError && !isDirty ? <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                : saveError ? <AlertCircle className="w-4 h-4" aria-hidden="true" /> : null}
+              {statusText}
+            </span>
+            <Button size="sm" onClick={() => { void saveAll(); }} disabled={saving || !isDirty} aria-label="Save task" title="Save (Ctrl+S)">
+              <Save className="w-4 h-4 mr-1" aria-hidden="true" />Save
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)}>
               <Share2 className="w-4 h-4" />
             </Button>
@@ -194,8 +290,12 @@ const JiraTaskView: React.FC<JiraTaskViewProps> = ({
                     size="sm"
                     className="w-full justify-start"
                     onClick={() => {
-                      onArchive?.(localTask.id);
-                      onClose();
+                      void (async () => {
+                        // Archive keeps pending edits: save them first.
+                        if (!(await saveAllRef.current())) return;
+                        onArchive?.(localTask.id);
+                        onClose();
+                      })();
                     }}
                   >
                     <Archive className="w-4 h-4 mr-2" />
@@ -213,7 +313,7 @@ const JiraTaskView: React.FC<JiraTaskViewProps> = ({
                 </div>
               </PopoverContent>
             </Popover>
-            <Button variant="ghost" size="sm" onClick={onClose}>
+            <Button variant="ghost" size="sm" onClick={() => { void handleClose(); }} aria-label="Close">
               <X className="w-4 h-4" />
             </Button>
           </div>
@@ -273,7 +373,8 @@ const JiraTaskView: React.FC<JiraTaskViewProps> = ({
                       size="sm" 
                       variant="ghost"
                       onClick={() => {
-                        setLocalTask({ ...localTask, description: task.description });
+                        // Back to the last saved text (the task passed in may be older than a save made here).
+                        setLocalTask({ ...localTask, description: savedRef.current.description });
                         setIsEditing({ ...isEditing, description: false });
                       }}
                     >
