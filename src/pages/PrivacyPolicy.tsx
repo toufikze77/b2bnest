@@ -72,8 +72,8 @@ const PrivacyPolicy = () => {
       items: [
         <>
           <strong>Google Calendar: what we access.</strong> Only if you press Connect on the Google Calendar card. We ask Google for one
-          permission: <code>https://www.googleapis.com/auth/calendar.events</code>. Google describes it as seeing and editing events in your
-          calendars. B2BNEST uses it only to create, change and delete the events it made for your tasks, in your primary calendar.
+          permission: <code>https://www.googleapis.com/auth/calendar.events.owned</code>. Google describes it as seeing, creating, changing and deleting events on
+          Google calendars you own. B2BNEST uses it only to create, change and delete the events it made for your tasks, in your primary calendar.
         </>,
         <>
           <strong>What we read.</strong> Every event B2BNEST creates carries a hidden marker with your B2BNEST user ID and the task's ID. To

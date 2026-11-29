@@ -55,7 +55,8 @@ describe('Privacy Policy (live page)', () => {
     const c = screen.getByTestId('privacy-calendars');
     expect(c).toHaveAttribute('id', 'calendars');
     expect(within(c).getByRole('heading', { name: 'Google Calendar and other calendar connections' })).toBeInTheDocument();
-    expect(c).toHaveTextContent('https://www.googleapis.com/auth/calendar.events');
+    expect(c).toHaveTextContent('https://www.googleapis.com/auth/calendar.events.owned');
+    expect(c).not.toHaveTextContent(/auth\/calendar\.events(?!\.owned)/);
     expect(GOOGLE_LIMITED_USE).toBe("B2BNEST's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.");
     expect(c).toHaveTextContent(GOOGLE_LIMITED_USE);
     expect(within(c).getByRole('link', { name: 'Google API Services User Data Policy' }))

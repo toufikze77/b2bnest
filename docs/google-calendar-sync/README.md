@@ -120,7 +120,7 @@ The existing secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (B2BNEST's ow
 - **Which client refreshes:** B2BNEST's own Google app (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), the same app that issued the token.
   - **Connect** goes straight to Google using the client id from `get-oauth-config`. People no longer type a Client ID or Secret.
   - The callback exchanges the code with the platform client only, and no longer stores `client_id`.
-  - The scope is `https://www.googleapis.com/auth/calendar.events` (events only; no calendar settings).
+  - The scope is `https://www.googleapis.com/auth/calendar.events.owned` (since 29 Nov 2026; before that `calendar.events`). It is events on calendars the person owns only, the narrowest scope that allows list, insert, patch and delete on the primary calendar. Connections made earlier keep their broader grant until they reconnect, which still works.
 - **A refresh Google rejects** (`invalid_grant`, or `unauthorized_client` for a token issued to another client):
   - The connection is marked `is_connected = false` (that column only), so the card offers Connect again.
   - The function answers `{ "error": "Google Calendar needs to be reconnected", "reconnect": true }`, and "Sync now" shows "Please reconnect Google Calendar".
