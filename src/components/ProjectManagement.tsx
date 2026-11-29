@@ -2802,6 +2802,8 @@ const ProjectManagement = () => {
                 description: "Failed to update task",
                 variant: "destructive"
               });
+              // The task window keeps the edits and shows "Could not save. Try again." (it catches this).
+              throw new Error('Failed to update task');
             }
           }}
           onDelete={handleTaskDelete}
