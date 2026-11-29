@@ -100,8 +100,8 @@ describe('Sync now', () => {
     st.invoke.mockResolvedValueOnce({ data: null, error: { message: 'boom' } } as never);
     expect((await repairDuplicatesNow()).ok).toBe(false);
   });
-  it('the Google scope is calendar events only', () => {
-    expect(GOOGLE_CALENDAR_SCOPE).toBe('https://www.googleapis.com/auth/calendar.events');
+  it('the Google scope is the narrowest one: events on calendars the person owns', () => {
+    expect(GOOGLE_CALENDAR_SCOPE).toBe('https://www.googleapis.com/auth/calendar.events.owned');
   });
 });
 

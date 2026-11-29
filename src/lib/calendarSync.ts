@@ -87,10 +87,11 @@ export const CONNECTED_TEXT = connectedText('google_calendar');
 export const partialSummary = (c: CalendarCounts, remaining: number) =>
   `Synced ${c.created} so far, ${remaining} remain – press Sync now again`;
 
-/** Only events: create, change and delete the events made for tasks, and find them again by their private marker. */
-export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+/** The narrowest scope that works: events on calendars the person owns (B2BNEST only uses the primary calendar, which is
+ *  always theirs). Google accepts it for events.list, insert, patch and delete (API reference, checked 29 Nov 2026). */
+export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.owned';
 export const GOOGLE_CALENDAR_DESCRIPTION =
-  'Adds your tasks with a due date to your Google Calendar: Google lets B2BNEST see and edit events in your calendars, and B2BNEST only creates, updates and removes the events for your tasks.';
+  'Adds your tasks with a due date to your Google Calendar: Google lets B2BNEST see, create, change and delete events on calendars you own, and B2BNEST only creates, updates and removes the events for your tasks.';
 export const GOOGLE_NOT_SET_UP = "Google Calendar can't be connected yet: B2BNEST's Google sign-in isn't set up. Please tell us at info@b2bnest.online.";
 
 /** Outlook: calendar events, a refresh token, and the email and name from the sign-in (no Graph profile permission).
