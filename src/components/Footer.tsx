@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import ShareButton from "./ShareButton";
 import { useAccess } from "@/hooks/useAccess";
 
@@ -92,20 +92,15 @@ const Footer = () => {
                 </button>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/privacy')}
-                  className="hover:text-white transition-colors"
-                >
+                {/* Real links (not buttons), so Google's verification check and crawlers can follow them. */}
+                <Link to="/privacy" className="hover:text-white transition-colors">
                   Privacy Policy
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/terms')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/terms" className="hover:text-white transition-colors">
                   Terms of Service
-                </button>
+                </Link>
               </li>
               <li>
                 <button 

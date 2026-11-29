@@ -34,4 +34,10 @@ describe('GoogleCalendarConnectCard after Google', () => {
     expect(st.toastSuccess).not.toHaveBeenCalled();
     expect(screen.getByTestId('loc').textContent).toBe('?tool=integrations');
   });
+  it('shows the privacy notice with a link to the Privacy Policy calendar section (Google OAuth verification)', async () => {
+    render(<MemoryRouter><GoogleCalendarConnectCard userId="u1" /></MemoryRouter>);
+    await screen.findByText('Connected');
+    expect(screen.getByTestId('calendar-privacy-note')).toHaveTextContent('B2BNEST creates and updates only the events it adds for your tasks. See our Privacy Policy.');
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy#calendars');
+  });
 });

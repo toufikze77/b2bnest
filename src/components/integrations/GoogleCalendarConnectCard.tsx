@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useOAuthConnect } from '@/hooks/useOAuthConnect';
 import { toast } from 'sonner';
 import { IntegrationCard } from './IntegrationCard';
+import CalendarPrivacyNote from './CalendarPrivacyNote';
 import { SyncToCalendarButton } from '@/components/IntegrationButtons';
 import { CONNECTED_TEXT, forgetCalendarLinks, GOOGLE_CALENDAR_DESCRIPTION, GOOGLE_CALENDAR_SCOPE, GOOGLE_NOT_SET_UP, resetCalendarConnectionCache } from '@/lib/calendarSync';
 
@@ -132,6 +133,7 @@ const GoogleCalendarConnectCard = ({ userId }: Props) => {
         onDisconnect={handleDisconnect}
         docsUrl="https://developers.google.com/calendar"
         extra={<SyncToCalendarButton onReconnectNeeded={() => { resetCalendarConnectionCache(); void fetchStatus(); }} />}
+        footer={<CalendarPrivacyNote />}
       />
 
     </>
