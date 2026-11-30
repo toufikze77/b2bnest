@@ -13,8 +13,8 @@ const page = () => render(<MemoryRouter><PrivacyPolicy /></MemoryRouter>);
 describe('Privacy Policy (live page)', () => {
   it('last updated today, and the contact address is info@b2bnest.online', () => {
     page();
-    expect(screen.getByTestId('privacy-updated')).toHaveTextContent('Last updated: 29 November 2026');
-    expect(PRIVACY_LAST_UPDATED).toBe('29 November 2026');
+    expect(screen.getByTestId('privacy-updated')).toHaveTextContent('Last updated: 30 November 2026');
+    expect(PRIVACY_LAST_UPDATED).toBe('30 November 2026');
     expect(PRIVACY_CONTACT).toBe('info@b2bnest.online');
     expect(within(screen.getByTestId('privacy-contact')).getByText('Email: info@b2bnest.online')).toBeInTheDocument();
   });

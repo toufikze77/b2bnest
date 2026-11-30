@@ -12,10 +12,10 @@ export const SITE_URL = "https://www.b2bnest.online";
 
 /** Registered details, as on the Privacy Policy and Terms pages (src/pages/PrivacyPolicy.tsx). Owner: confirm before sending. */
 export const COMPANY = {
-  legalName: "Edeals Master Ltd",
-  companyNumber: "15242148",
+  legalName: "NG TELECOM LTD",
+  companyNumber: "11626188",
   tradingAs: "B2BNEST",
-  registeredOffice: "6a-6b Calvert Road, Hastings, England, TN34 3NG",
+  registeredOffice: "1 St. Katharines Way, London, England, E1W 1UN",
   contactEmail: "support@b2bnest.online",
 } as const;
 

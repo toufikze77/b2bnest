@@ -60,7 +60,7 @@ const TermsOfService = () => {
         <Card className="bg-white shadow-lg mb-8">
           <CardContent className="p-8">
             <p className="text-lg text-gray-700 mb-6">
-              These Terms of Service ("Terms") govern your use of the B2BNEST platform and services operated by Edeals Master Ltd (Company No. 15242148). 
+              These Terms of Service ("Terms") govern your use of the B2BNEST platform and services operated by NG TELECOM LTD (Company No. 11626188). 
               Please read these Terms carefully before using our service.
             </p>
             <p className="text-gray-700">
@@ -91,10 +91,10 @@ const TermsOfService = () => {
               If you have any questions about these Terms of Service, please contact us:
             </p>
             <div className="space-y-2 text-gray-700">
-              <p><strong>Edeals Master Ltd</strong> (Company No. 15242148) trading as B2BNEST</p>
-              <p>Incorporated in England & Wales on 27 October 2023</p>
-              <p>Email: admin@b2bnest.online</p>
-              <p>Registered office: 6a-6b Calvert Road, Hastings, England, TN34 3NG</p>
+              <p><strong>NG TELECOM LTD</strong> (Company No. 11626188) trading as B2BNEST</p>
+              <p>Registered in England & Wales</p>
+              <p>Email: info@b2bnest.online</p>
+              <p>Registered office: 1 St. Katharines Way, London, England, E1W 1UN</p>
             </div>
           </CardContent>
         </Card>
