@@ -53,7 +53,7 @@ Deno.test("both emails say B2BNEST, keep the code and the 5-minute expiry, and c
     assert(html.includes("The B2BNEST Team"), type);
     assert(html.includes(CODE), type);
     assert(html.includes("This code will expire in 5 minutes."), type);
-    assert(html.includes("B2BNEST is a brand of Edeals Master Ltd (Company No. 15242148). This is an automated message about your B2BNEST account, so please don't reply to it."), type);
+    assert(html.includes("B2BNEST is a brand of NG TELECOM LTD (Company No. 11626188). This is an automated message about your B2BNEST account, so please don't reply to it."), type);
     assertEquals(subject, type === "verification" ? "Verify your email address" : "Your login verification code");
   }
   assert(codeEmail("verification", CODE).html.includes("Welcome to B2BNEST!"));

@@ -17,7 +17,7 @@ export interface Mailer {
 export const maskEmail = (email: string) => `${email.substring(0, 3)}***@${email.split("@")[1]}`;
 
 const FOOTER = `
-          <p style="border-top: 1px solid #e3e8f0; padding-top: 16px; margin-top: 24px; font-size: 12px; line-height: 18px; color: #7a8497;">B2BNEST is a brand of Edeals Master Ltd (Company No. 15242148). This is an automated message about your B2BNEST account, so please don't reply to it.</p>`;
+          <p style="border-top: 1px solid #e3e8f0; padding-top: 16px; margin-top: 24px; font-size: 12px; line-height: 18px; color: #7a8497;">B2BNEST is a brand of NG TELECOM LTD (Company No. 11626188). This is an automated message about your B2BNEST account, so please don't reply to it.</p>`;
 
 export function codeEmail(type: CodeType, code: string, name?: string): { subject: string; html: string } {
   const subject = type === "verification"
