@@ -71,7 +71,18 @@ export const ISSUE_REASONS: Record<string, string> = {
   category_account_missing: "Its category's ledger account was deleted.",
   category_account_inactive: "Its category's ledger account is inactive.",
 };
-export const issueReason = (code: string) => ISSUE_REASONS[code] ?? 'Needs checking.';
+/** docs/region-followup/proposal.sql's reason (kept apart: ISSUE_REASONS mirrors the earlier ledger proposals). */
+export const REGION_ISSUE_REASONS: Record<string, string> = {
+  sales_tax_not_vat: "Its tax is sales tax, not UK VAT, so it isn't posted to the VAT account. Post it by hand with a journal to your own sales tax account.",
+};
+
+/**
+ * docs/region-followup: shown on the Ledger's automatic postings to a US or other-country company. True once
+ * docs/region-followup/proposal.sql is applied (the PR says to apply it before deploying this screen).
+ */
+export const AUTO_SALES_TAX_NOTE =
+  "Your company isn't in the UK, so an invoice with sales tax is not posted automatically: its tax would otherwise land in the UK VAT account. It is listed under Needs attention so you can post it by hand to your own sales tax account. Invoices with no tax post as usual.";
+export const issueReason = (code: string) => ISSUE_REASONS[code] ?? REGION_ISSUE_REASONS[code] ?? 'Needs checking.';
 export const ISSUE_KIND_LABELS: Record<string, string> = {
   invoice_issued: 'Invoice', invoice_paid: 'Payment', bill_received: 'Bill', bill_paid: 'Bill payment', expense: 'Expense:',
 };
@@ -91,7 +102,7 @@ export type PostingLine = { account: 'debtors' | 'sales' | 'vat_control' | 'bank
  * The issue journal for an invoice (accrual): Dr Debtors = total; Cr Sales = subtotal; Cr VAT control = VAT (no line
  * when the VAT is zero). Or the reason it can't post. Dates and locks are checked by the database.
  */
-export function invoicePosting(i: InvoiceAmounts): { lines: PostingLine[] } | { reason: string } | { none: true } {
+export function invoicePosting(i: InvoiceAmounts, country: 'GB' | 'US' | 'OTHER' = 'GB'): { lines: PostingLine[] } | { reason: string } | { none: true } {
   const status = (i.status ?? '').trim().toLowerCase();
   if (!['sent', 'overdue', 'paid'].includes(status)) return { none: true };
   if ((i.currency ?? '').trim().toUpperCase() !== 'GBP') return { reason: 'currency_not_gbp' };
@@ -101,6 +112,8 @@ export function invoicePosting(i: InvoiceAmounts): { lines: PostingLine[] } | { 
   if (sub < 0 || tax < 0 || total < 0) return { reason: 'negative_amount' };
   if (total === 0) return { reason: 'zero_total' };
   if (sub + tax !== total) return { reason: 'amounts_do_not_add_up' };
+  // docs/region-followup: a non-UK company's tax is never posted to VAT (the database leaves it for a manual journal).
+  if (tax > 0 && country !== 'GB') return { reason: 'sales_tax_not_vat' };
   const lines: PostingLine[] = [{ account: 'debtors', debit: total, credit: 0 }, { account: 'sales', debit: 0, credit: sub }];
   if (tax > 0) lines.push({ account: 'vat_control', debit: 0, credit: tax });
   return { lines };

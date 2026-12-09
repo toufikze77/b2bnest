@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ErrorState, LoadingRows } from '@/components/ui/states';
 import { useAccountCurrency } from '@/hooks/useAccountCurrency';
+import { useRegion } from '@/hooks/useRegion';
+import { storedExpensesNote } from '@/lib/region';
 import { CurrencyTotals } from '@/lib/dashboardWidgets';
 import { isoDay } from '@/lib/dashboardData';
 import { excludedDocsNote, FinDoc, FinExpense, financeReportCsvFor, financeSummary, moneyInMinusOut, paidWithoutDateNote, quoteStatus, statusCounts } from '@/lib/financeSummary';
@@ -32,6 +34,7 @@ const cell = (t: CurrencyTotals, c: string) => t.find((x) => x.currency === c);
 /** Reports: real figures per currency, the rough money-in-minus-money-out line, and a CSV per currency. */
 export function FinanceReports({ quotes, invoices, expenses, loading, error, onRetry }: Props) {
   const account = useAccountCurrency();
+  const expensesNote = storedExpensesNote(useRegion(), account);
   const today = isoDay(new Date());
   const s = useMemo(() => financeSummary(invoices, quotes, expenses), [invoices, quotes, expenses]);
   const mm = useMemo(() => moneyInMinusOut(invoices, expenses, account, today), [invoices, expenses, account, today]);
@@ -141,6 +144,7 @@ export function FinanceReports({ quotes, invoices, expenses, loading, error, onR
             This is not an accounting profit: no tax, no accruals, no unpaid bills, and nothing in other currencies.
             {mm && mm.excluded.length > 0 && <> {excludedDocsNote(mm.excluded, 'paid invoice')}</>}
           </p>
+          {expensesNote && <p className="mt-2 text-small text-muted-foreground" data-testid="stored-expenses-note">{expensesNote}</p>}
         </section>
 
         <section aria-labelledby="fin-counts" className="rounded-card border border-border bg-card p-5">

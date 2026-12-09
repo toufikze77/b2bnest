@@ -8,7 +8,8 @@ import { toast } from '@/hooks/use-toast';
 import { topupLine, topupOf } from '@/lib/aiCredits';
 import {
   CHOOSE_PLAN_FIRST, COMPANY_TOPUP_TEXT, packTitle, PAYMENT_ARRIVED, PAYMENT_CANCELLED, PAYMENT_RECEIVED, PAYMENT_STILL_WAITING,
-  perCreditLabel, poundsLabel, RETURN_POLL, TOPUP_FALLBACK_ERROR, TOPUP_PACKS, TOPUP_RULES, type TopupOffer,
+  perCreditLabel, poundsLabel, RETURN_POLL, TOPUP_FALLBACK_ERROR, TOPUP_NOT_AVAILABLE_LABEL, TOPUP_NOT_AVAILABLE_LINE, TOPUP_PACKS,
+  TOPUP_RULES, topupAvailability, type TopupAvailability, type TopupOffer,
 } from '@/lib/aiTopups';
 import { functionErrorText, readFunctionError } from '@/lib/billingErrors';
 
@@ -32,6 +33,22 @@ export default function AiTopupCard({ offer }: { offer: TopupOffer }) {
   const sessionId = params.get('session_id');
   const [phase, setPhase] = useState<ReturnPhase>(returned === 'success' ? 'waiting' : returned === 'cancelled' ? 'cancelled' : 'none');
   const [buying, setBuying] = useState<string | null>(null);
+  const [availability, setAvailability] = useState<TopupAvailability>('unknown');
+
+  // docs/region-followup: ask (read-only) whether top-ups can be bought, so the packs aren't live buttons that fail.
+  useEffect(() => {
+    if (offer !== 'buy') return;
+    let live = true;
+    void (async () => {
+      try {
+        const res = await supabase.functions.invoke('create-ai-topup-checkout', { body: { mode: 'status' } });
+        const body = res?.error ? await readFunctionError(res.error) : null;
+        if (live) setAvailability(topupAvailability(res?.data, body));
+      } catch { /* unclear: leave the packs as they are */ }
+    })();
+    return () => { live = false; };
+  }, [offer]);
+  const unavailable = availability === 'unavailable';
 
   // Back from Stripe: look for the purchase a few times (the webhook usually lands within seconds).
   useEffect(() => {
@@ -97,6 +114,9 @@ export default function AiTopupCard({ offer }: { offer: TopupOffer }) {
         <p role="status" className="mt-3 rounded-md border border-border bg-muted/40 p-3 text-sm" data-testid="topup-cancelled">{PAYMENT_CANCELLED}</p>
       )}
 
+      {offer === 'buy' && unavailable && (
+        <p className="mt-3 text-sm text-muted-foreground" data-testid="topup-not-available">{TOPUP_NOT_AVAILABLE_LINE}</p>
+      )}
       {offer === 'buy' && (
         <ul className="mt-3 grid gap-3 sm:grid-cols-3">
           {TOPUP_PACKS.map((p) => (
@@ -104,9 +124,9 @@ export default function AiTopupCard({ offer }: { offer: TopupOffer }) {
               <span className="text-sm font-semibold">{packTitle(p)}</span>
               <span className="text-lg font-semibold">{poundsLabel(p.amountPence)}</span>
               <span className="text-xs text-muted-foreground">{perCreditLabel(p)}</span>
-              <Button type="button" size="sm" className="mt-2" disabled={buying !== null} onClick={() => void buy(p.id)}
-                aria-label={`Buy ${packTitle(p)} for ${poundsLabel(p.amountPence)}`}>
-                {buying === p.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}Buy
+              <Button type="button" size="sm" className="mt-2" disabled={unavailable || buying !== null} onClick={() => void buy(p.id)}
+                aria-label={unavailable ? `${packTitle(p)}: ${TOPUP_NOT_AVAILABLE_LABEL}` : `Buy ${packTitle(p)} for ${poundsLabel(p.amountPence)}`}>
+                {unavailable ? TOPUP_NOT_AVAILABLE_LABEL : <>{buying === p.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}Buy</>}
               </Button>
             </li>
           ))}

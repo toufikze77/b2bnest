@@ -257,7 +257,7 @@ function TimeZonePicker({ value, onChange }: { value: string; onChange: (v: stri
           </Command>
         </PopoverContent>
       </Popover>
-      {invalid && <p className="text-xs text-destructive">The saved value "{value}" isn't a recognised time zone. Choose one from the list (for the UK: Europe/London) and save.</p>}
+      {invalid && <p className="text-xs text-destructive">The saved value "{value}" isn't a recognised time zone. Choose one from the list (for example Europe/London or America/New_York) and save.</p>}
       {!invalid && value && <p className="text-xs text-muted-foreground">Daylight saving is applied automatically.</p>}
     </div>
   );

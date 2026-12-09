@@ -2,6 +2,8 @@ import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { useAccountCurrency } from '@/hooks/useAccountCurrency';
+import { useRegion } from '@/hooks/useRegion';
+import { storedExpensesNote } from '@/lib/region';
 import { formatDueDate } from '@/lib/dashboardData';
 import {
   CUSTOM_CATEGORY, CUSTOM_CATEGORY_MAX, EXPENSE_STATUSES, expenseCategoryOptions, filteredTotal, labelOf, resolveCustomCategory, supplierOptions, withStored,
@@ -47,6 +49,7 @@ export function ExpensesTab({ rows, suppliers, loading, error, onRetry, api, onC
   vatRegistration?: VatRegistrationLookup;
 }) {
   const currency = useAccountCurrency();
+  const expensesNote = storedExpensesNote(useRegion(), currency);
   const money = (n: number) => formatMoney(n, currency, { cents: true });
   // Business headings plus any category already used on this user's expenses (legacy or typed).
   const categories = expenseCategoryOptions(rows.map((r) => r.category));
@@ -96,7 +99,7 @@ export function ExpensesTab({ rows, suppliers, loading, error, onRetry, api, onC
     <>
       <ExpensesTable
         id="expenses" title="Expenses" noun="expense" nounPlural="expenses"
-        description={`Track and categorise what your business spends. Amounts are ${currencyNote}.`}
+        description={`Track and categorise what your business spends. Amounts are ${currencyNote}.${expensesNote ? ` ${expensesNote}` : ''}`}
         rows={rows} loading={loading} error={error} onRetry={onRetry}
         searchLabel="Search description, category or supplier"
         searchText={(r) => `${r.description} ${labelOf(categories, r.category)} ${supplierName(r.supplier_id)}`}

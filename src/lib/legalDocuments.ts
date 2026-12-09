@@ -118,7 +118,8 @@ export function generateErrorFrom(status: number | null, body: Record<string, un
   return { kind: 'other', message: text(GENERIC) };
 }
 
-export interface GenerateRequest { kind: DocKind; docType: string; jurisdiction: Jurisdiction; fields: Partial<Record<FieldId, string>> }
+/** `organizationId` (docs/region-followup): the server reads that company's country as the caller, for the currency line. */
+export interface GenerateRequest { kind: DocKind; docType: string; jurisdiction: Jurisdiction; fields: Partial<Record<FieldId, string>>; organizationId?: string }
 
 export async function invokeGenerateLegalDocument(request: GenerateRequest): Promise<GenerateResult> {
   try {

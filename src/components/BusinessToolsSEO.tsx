@@ -30,7 +30,7 @@ const BusinessToolsSEO = () => {
     <SEOHead
       title="Business Tools | B2BNEST"
       description="QR codes, currency converter, time tracker, ROI calculator and more, inside B2BNEST. Every new account gets a 14-day free trial of all features; after 14 days you choose a plan."
-      keywords="business tools, QR code generator, currency converter, time tracker, ROI calculator, contract generator, cash flow tracker, small business tools UK"
+      keywords="business tools, QR code generator, currency converter, time tracker, ROI calculator, contract generator, cash flow tracker, small business tools"
       schemaMarkup={schemaMarkup}
       canonicalUrl="https://b2bnest.online/business-tools"
       ogTitle="Business Tools | B2BNEST"

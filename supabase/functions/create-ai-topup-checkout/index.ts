@@ -5,7 +5,7 @@ import { guardedServe } from '../_shared/demo-guard.ts';
 const serve = guardedServe(stdServe, { headersFor: (req) => corsFor(req) });
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { type BeginResult, startTopupCheckout } from "./handler.ts";
+import { type BeginResult, startTopupCheckout, topupStatus } from "./handler.ts";
 
 const jsonWith = (cors: Record<string, string>) => (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -28,6 +28,11 @@ serve(async (req) => {
 
     const enabled = Deno.env.get("AI_TOPUPS_ENABLED") === "true";
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
+    // docs/region-followup: read-only availability check (no database or Stripe call).
+    if (payload && (payload as Record<string, unknown>).mode === "status") {
+      const s = topupStatus(enabled, !!stripeKey);
+      return json(s.body, s.status);
+    }
     if (enabled && !stripeKey) return json({ error: "Billing is not configured" }, 503);
     const stripe = stripeKey ? new Stripe(stripeKey, { apiVersion: "2023-10-16" }) : null;
 

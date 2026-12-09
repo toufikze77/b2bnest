@@ -13,6 +13,7 @@ import { PLANS, type Plan, limitText, aiCreditsText, SEAT_LIMITS_NOTE } from '@/
 import { TOPUP_FAQ_ANSWER, TOPUP_FAQ_QUESTION } from '@/lib/aiTopups';
 import { useBillingStatus, poundsText } from '@/hooks/useBillingStatus';
 import { BILLING_LINK_ERROR, functionErrorText, isBillingLinkError } from '@/lib/billingErrors';
+import GbpBillingNote from '@/components/billing/GbpBillingNote';
 
 /** Phase 19: the same answer as the Help FAQ "Which plans include workflows?" (shortened). */
 export const WORKFLOWS_FAQ_ANSWER = "Business and Scale include Workflow Studio. Solo doesn't. Every new account can use workflows during the 14-day trial.";
@@ -200,6 +201,7 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
               Annual
             </span>
           </div>
+          <GbpBillingNote className="-mt-4 mb-8 text-center" />
         </div>
 
         {/* Pricing Cards */}

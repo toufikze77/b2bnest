@@ -6,6 +6,9 @@ B2BNest replaces several separate subscriptions with one workspace that supports
 
 ## Pricing (GBP)
 
+Plans are billed in GBP (£) wherever the company is based.
+
+
 - Solo: £19/month or £190/year — 1 user (the admin), 250 AI credits/month
 - Business: £59/month or £590/year — 50 users, up to 5 admins, 1,000 AI credits/month
 - Scale: £89/month or £890/year — 100 users, up to 10 admins, 5,000 AI credits/month
@@ -38,7 +41,7 @@ B2BNest replaces several separate subscriptions with one workspace that supports
 - [Getting Started](/knowledge-base/getting-started): New user onboarding guide
 - [Business Tools Guide](/knowledge-base/business-tools): How to use the business tools suite
 - [Integrations Guide](/knowledge-base/integrations): Connecting external services
-- [Financial Tools Guide](/knowledge-base/financial-tools): Using invoicing, quotes, and HMRC tools
+- [Financial Tools Guide](/knowledge-base/financial-tools): Using invoicing, quotes, US sales tax estimates and the UK HMRC tools
 - [Workflows Guide](/knowledge-base/workflows): Building automation workflows
 - [Security Guide](/knowledge-base/security): Security and 2FA setup
 

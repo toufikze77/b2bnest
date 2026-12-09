@@ -27,6 +27,7 @@ import SubscriptionUpgrade from '@/components/SubscriptionUpgrade';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useRegion } from '@/hooks/useRegion';
 
 interface Block {
   id: string;
@@ -45,6 +46,7 @@ interface Workspace {
 }
 
 const AIWorkspace = () => {
+  const region = useRegion();
   const { isPremium, loading } = useSubscription();
   const updateCredits = useAiCreditsUpdater();
   const { user } = useAuth();
@@ -270,6 +272,8 @@ const AIWorkspace = () => {
         body: { 
           message: `Generate content for a workspace document based on this prompt: ${prompt}. Format it as structured content with headings, paragraphs, and lists. Use markdown formatting with # for headings and - for lists.`,
           conversationType: 'document_assistant',
+          // docs/region-followup: only the company id; the server reads its country as the caller.
+          ...(region.organizationId ? { organizationId: region.organizationId } : {}),
           userIndustry: 'General',
           businessStage: 'startup'
         }

@@ -101,3 +101,7 @@ export const useUserSettings = () => {
   }
   return context;
 };
+
+/** docs/region-followup: the same settings, or undefined outside a UserSettingsProvider (never throws). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useOptionalUserSettings = () => useContext(UserSettingsContext);

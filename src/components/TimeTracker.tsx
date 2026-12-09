@@ -1,3 +1,5 @@
+import { useRegion } from '@/hooks/useRegion';
+import { useCompanyCurrencyOptional } from '@/hooks/useAccountCurrency';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Clock, Download, Pause, Pencil, Play, Plus, RefreshCw, Square, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,7 +10,7 @@ import { ChartCard, ColumnChart, StatTile } from '@/components/charts';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveOrganization } from '@/contexts/OrganizationContext';
 import {
-  customRange, dateInput, DESCRIPTION_MAX, entriesCsv, entryValue, errorText, formatClock, formatDate, formatDay, formatDuration, formatPence,
+  customRange, dateInput, DESCRIPTION_MAX, entriesCsv, entryValue, errorText, formatClock, formatDate, formatDay, formatDuration, formatPence, rateLabel, rateRangeText, rateSymbol,
   formatTime, isMissingFeature, localDateTime, manualEntryError, NOT_AVAILABLE, OLD_TRACKER_NOTE, OVERLAP_TEXT, overlappingIds, parseDuration,
   parseRate, parseSummary, projectLabel, rangeFor, rateInput, rangeLabel, timeInput, timerState, workedSeconds,
   type ProjectOption, type Range, type RangeKind, type TimeEntry, type TimeSummary,
@@ -42,6 +44,12 @@ interface EditorState {
  * survives a refresh, a closed tab and another device; only one runs at a time (the database enforces it).
  */
 export default function TimeTracker() {
+  // docs/region-followup: a UK company (or none) keeps pounds exactly as before; another company sees its own
+  // currency symbol. Rates have no currency column, so the stored numbers are unchanged and never converted.
+  const region = useRegion();
+  const account = useCompanyCurrencyOptional();
+  const tc = region.organizationId && !region.isUK ? account : 'GBP';
+  const sym = rateSymbol(tc);
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const { organizationId } = useActiveOrganization();
@@ -115,11 +123,11 @@ export default function TimeTracker() {
     setBusy(true); setMessage(null);
     try {
       const { data, error } = await fn();
-      if (error) { setMessage(errorText(error)); return { ok: false, data: null }; }
+      if (error) { setMessage(errorText(error, tc)); return { ok: false, data: null }; }
       if (said) setAnnounce(said);
       return { ok: true, data };
     } catch {
-      setMessage(errorText(null));
+      setMessage(errorText(null, tc));
       return { ok: false, data: null };
     } finally {
       setBusy(false);
@@ -128,8 +136,8 @@ export default function TimeTracker() {
 
   const start = async (e: FormEvent) => {
     e.preventDefault();
-    const rate = parseRate(form.rate);
-    if (rate === 'invalid') { setMessage('Enter an hourly rate between £0 and £10,000, for example 45 or 45.50.'); return; }
+    const rate = parseRate(form.rate, sym);
+    if (rate === 'invalid') { setMessage(`${rateRangeText(tc).replace(/\.$/, '')}, for example 45 or 45.50.`); return; }
     if (!form.projectId && !form.description.trim()) { setMessage('Choose a project or describe the task.'); return; }
     const data = await run(() => api.timeStart({
       projectId: form.projectId || null, description: form.description.trim(), billable: form.billable, ratePence: rate, companyId: organizationId ?? null,
@@ -196,8 +204,8 @@ export default function TimeTracker() {
     const err = manualEntryError(start, end, Date.now());
     if (err) { setEditorError(err); return; }
     if (!editor.projectId && !editor.description.trim()) { setEditorError('Choose a project or describe the task.'); return; }
-    const rate = parseRate(editor.rate);
-    if (rate === 'invalid') { setEditorError('Enter an hourly rate between £0 and £10,000, for example 45 or 45.50.'); return; }
+    const rate = parseRate(editor.rate, sym);
+    if (rate === 'invalid') { setEditorError(`${rateRangeText(tc).replace(/\.$/, '')}, for example 45 or 45.50.`); return; }
     const fields: api.EntryFields = {
       project_id: editor.projectId || null, description: editor.description.trim() || null, start_time: start!.toISOString(), end_time: end!.toISOString(),
       is_billable: editor.billable, hourly_rate_pence: rate,
@@ -206,7 +214,7 @@ export default function TimeTracker() {
     const { error } = editor.id
       ? await api.updateEntry(editor.id, editor.timesChanged ? { ...fields, paused_seconds: 0 } : { ...fields, start_time: undefined, end_time: undefined })
       : await api.createEntry(user.id, organizationId ?? null, fields);
-    if (error) { setEditorError(errorText(error)); return; }
+    if (error) { setEditorError(errorText(error, tc)); return; }
     setAnnounce(editor.id ? 'Entry updated' : 'Entry added');
     setEditor(null);
     refresh();
@@ -219,14 +227,14 @@ export default function TimeTracker() {
   const saveSettings = async (ev: FormEvent) => {
     ev.preventDefault();
     if (!user) return;
-    const rate = parseRate(settingsForm.rate);
-    if (rate === 'invalid') { setMessage('Enter a default rate between £0 and £10,000.'); return; }
+    const rate = parseRate(settingsForm.rate, sym);
+    if (rate === 'invalid') { setMessage(rateRangeText(tc, 'a default rate')); return; }
     const r = await run(() => api.saveSettings(user.id, rate, settingsForm.billable), 'Defaults saved');
     if (r.ok) { setDefaults({ rate, billable: settingsForm.billable }); setForm((f) => ({ ...f, rate: rateInput(rate), billable: settingsForm.billable })); setSettingsOpen(false); }
   };
   const exportCsv = () => {
     if (typeof range === 'string') return;
-    const blob = new Blob([entriesCsv(entries, projectNames, Date.now())], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([entriesCsv(entries, projectNames, Date.now(), tc)], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `time-${dateInput(range.from)}-to-${dateInput(new Date(range.to.getTime() - 1))}.csv`;
@@ -318,7 +326,7 @@ export default function TimeTracker() {
             <div><Label htmlFor="tt-description">What are you working on?</Label>
               <Input id="tt-description" value={form.description} maxLength={DESCRIPTION_MAX} placeholder="Describe the task" onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
-            <div><Label htmlFor="tt-rate">Rate (£ an hour)</Label>
+            <div><Label htmlFor="tt-rate">{rateLabel(tc)}</Label>
               <Input id="tt-rate" inputMode="decimal" className="w-28" value={form.rate} placeholder="None" onChange={(e) => setForm({ ...form, rate: e.target.value })} />
             </div>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={form.billable} onChange={(e) => setForm({ ...form, billable: e.target.checked })} />Billable</label>
@@ -353,7 +361,7 @@ export default function TimeTracker() {
 
         {settingsOpen && (
           <form onSubmit={(e) => void saveSettings(e)} className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3" aria-label="Defaults">
-            <div><Label htmlFor="set-rate">Default rate (£ an hour)</Label><Input id="set-rate" inputMode="decimal" className="w-32" value={settingsForm.rate} placeholder="None" onChange={(e) => setSettingsForm({ ...settingsForm, rate: e.target.value })} /></div>
+            <div><Label htmlFor="set-rate">{rateLabel(tc, 'Default rate')}</Label><Input id="set-rate" inputMode="decimal" className="w-32" value={settingsForm.rate} placeholder="None" onChange={(e) => setSettingsForm({ ...settingsForm, rate: e.target.value })} /></div>
             <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={settingsForm.billable} onChange={(e) => setSettingsForm({ ...settingsForm, billable: e.target.checked })} />New entries are billable</label>
             <Button type="submit" size="sm" disabled={busy}>Save defaults</Button>
           </form>
@@ -381,7 +389,7 @@ export default function TimeTracker() {
               </select>
             </div>
             <div className="sm:col-span-2"><Label htmlFor="ed-description">Description</Label><Input id="ed-description" maxLength={DESCRIPTION_MAX} value={editor.description} onChange={(e) => setEditor({ ...editor, description: e.target.value })} /></div>
-            <div><Label htmlFor="ed-rate">Rate (£ an hour)</Label><Input id="ed-rate" inputMode="decimal" value={editor.rate} placeholder="None" onChange={(e) => setEditor({ ...editor, rate: e.target.value })} /></div>
+            <div><Label htmlFor="ed-rate">{rateLabel(tc)}</Label><Input id="ed-rate" inputMode="decimal" value={editor.rate} placeholder="None" onChange={(e) => setEditor({ ...editor, rate: e.target.value })} /></div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={editor.billable} onChange={(e) => setEditor({ ...editor, billable: e.target.checked })} />Billable</label>
             {editorError && <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-4">{editorError}</p>}
             <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
@@ -400,7 +408,7 @@ export default function TimeTracker() {
             <div className="grid gap-3 sm:grid-cols-3">
               <StatTile label="Hours" value={summary ? formatDuration(summary.total_seconds) : null} loading={listState === 'loading'} hint={summary ? `${summary.entries} ${summary.entries === 1 ? 'entry' : 'entries'}` : undefined} />
               <StatTile label="Billable hours" value={summary ? formatDuration(summary.billable_seconds) : null} loading={listState === 'loading'} />
-              <StatTile label="Billable value" value={summary ? formatPence(summary.billable_value_pence) : null} loading={listState === 'loading'}
+              <StatTile label="Billable value" value={summary ? formatPence(summary.billable_value_pence, tc) : null} loading={listState === 'loading'}
                 hint={unrated > 0 ? `${formatDuration(unrated)} billable with no rate, not valued` : 'Billable hours x your rate'} />
             </div>
 
@@ -410,7 +418,7 @@ export default function TimeTracker() {
               empty={{ message: 'No time recorded in this range yet.' }}
               summary={summary ? `Hours per day: ${formatDuration(summary.total_seconds)} in total over ${summary.by_day.length} days.` : 'Hours per day.'}
               table={summary ? { caption: 'Hours per day', columns: ['Day', 'Hours', 'Billable hours', 'Billable value'],
-                rows: summary.by_day.map((d) => [formatDay(d.day), formatDuration(d.seconds), formatDuration(d.billable_seconds), formatPence(d.value_pence)]) } : undefined}
+                rows: summary.by_day.map((d) => [formatDay(d.day), formatDuration(d.seconds), formatDuration(d.billable_seconds), formatPence(d.value_pence, tc)]) } : undefined}
             >
               <ColumnChart data={(summary?.by_day ?? []).map((d) => ({ label: formatDay(d.day).replace(/ \d{4}$/, ''), value: Math.round((d.seconds / 3600) * 100) / 100 }))}
                 seriesLabel="Hours" format={(h) => formatDuration(h * 3600)} axisTitle="Hours" />
@@ -429,7 +437,7 @@ export default function TimeTracker() {
                         <td className="py-2 pr-2">{projectLabel(p.project_id, p.project_name)}</td>
                         <td className="py-2 pr-2 text-right tabular-nums">{formatDuration(p.seconds)}</td>
                         <td className="py-2 pr-2 text-right tabular-nums">{formatDuration(p.billable_seconds)}</td>
-                        <td className="py-2 text-right tabular-nums">{formatPence(p.value_pence)}</td>
+                        <td className="py-2 text-right tabular-nums">{formatPence(p.value_pence, tc)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -460,7 +468,7 @@ export default function TimeTracker() {
                         <div className="flex items-center gap-3">
                           <div className="text-right">
                             <p className="text-sm font-semibold tabular-nums">{formatDuration(secs)}</p>
-                            <p className="text-xs text-muted-foreground tabular-nums">{!e.is_billable ? '' : value === null ? 'No rate' : formatPence(value)}</p>
+                            <p className="text-xs text-muted-foreground tabular-nums">{!e.is_billable ? '' : value === null ? 'No rate' : formatPence(value, tc)}</p>
                           </div>
                           <Button type="button" size="icon" variant="ghost" aria-label={`Edit entry: ${label}`} onClick={() => openEditor(e)}><Pencil className="h-4 w-4" aria-hidden /></Button>
                           {confirmDelete === e.id ? (

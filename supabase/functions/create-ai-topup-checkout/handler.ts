@@ -38,6 +38,16 @@ export function returnOrigin(origin: string | null): string {
   return ALLOWED_ORIGINS[0];
 }
 
+/**
+ * docs/region-followup: `{ mode: "status" }` only says whether top-ups can be bought right now, so Settings → Billing
+ * can show the packs as "Not available yet" instead of Buy buttons that fail. Read-only: no database call, no Stripe
+ * call, nothing logged about the person. Same rule as a real checkout: the flag on AND a Stripe key set.
+ */
+export function topupStatus(enabled: boolean, hasStripeKey: boolean): Result {
+  const available = enabled && hasStripeKey;
+  return { status: 200, body: available ? { available: true } : { available: false, error: "topups_disabled", message: TOPUPS_UNAVAILABLE } };
+}
+
 export async function startTopupCheckout(user: { id: string; email: string }, payload: Record<string, unknown> | null, origin: string | null, deps: TopupCheckoutDeps): Promise<Result> {
   const log = deps.log ?? (() => {});
   if (!deps.enabled) return { status: 503, body: { error: "topups_disabled", message: TOPUPS_UNAVAILABLE } };

@@ -11,11 +11,14 @@ import {
 import { Link } from 'react-router-dom';
 import SEOHead from '@/components/SEOHead';
 import { guideLink, KB_WORKFLOW_ARTICLES } from '@/lib/workflowGuide';
+import { useRegion } from '@/hooks/useRegion';
+import { kbForRegion } from '@/lib/regionFaqs';
 
 const KnowledgeBase = () => {
+  const region = useRegion();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const categories = [
+  const allCategories = [
     {
       id: 'getting-started',
       title: 'Getting Started',
@@ -107,7 +110,7 @@ const KnowledgeBase = () => {
     }
   ];
 
-  const popularArticles = [
+  const allPopularArticles = [
     { title: 'Lead Generation: Step-by-Step Guide', category: 'Lead Generation', link: '/knowledge-base/lead-generation' },
     { title: 'How to Connect Google Calendar', category: 'Integrations', link: '/knowledge-base/integrations' },
     { title: 'Creating Professional Invoices', category: 'Business Tools', link: '/knowledge-base/business-tools' },
@@ -117,6 +120,8 @@ const KnowledgeBase = () => {
     { title: 'Notification Preferences Setup', category: 'Getting Started', link: '/knowledge-base/getting-started' }
   ];
 
+  // docs/region-followup: unchanged for UK companies; HMRC and UK payroll articles hidden for US and Other companies.
+  const { categories, popularArticles } = kbForRegion(allCategories, allPopularArticles, region);
   const filteredCategories = categories.map(category => ({
     ...category,
     articles: category.articles.filter(article =>

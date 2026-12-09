@@ -199,7 +199,7 @@ const GettingStarted = () => {
                   <Link to="/knowledge-base">
                     <div className="text-left">
                       <div className="font-semibold">Integrations</div>
-                      <div className="text-sm text-muted-foreground">Connect Google, HMRC, and more</div>
+                      <div className="text-sm text-muted-foreground">Connect Google, Outlook, HMRC (UK) and more</div>
                     </div>
                   </Link>
                 </Button>

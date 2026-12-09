@@ -8,6 +8,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { checkAccess } from '../_shared/access.ts';
 import { makeHandler } from './handler.ts';
 import { ledgerRpcs } from '../_shared/ai-ledger.ts';
+import { readRegion } from '../_shared/region.ts';
 
 // Phase 20: request handling, the credit reserve/refund and the platform knowledge live in handler.ts / knowledge.ts.
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -24,6 +25,11 @@ serve(makeHandler({
   // Phase 12: asked as the caller (their JWT), so the database decides.
   checkAccess: (authHeader) =>
     checkAccess(createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } })),
+  // docs/region-followup: the country is read as the caller, so organization_region_get checks they belong to the company.
+  readRegion: (authHeader, organizationId) => {
+    const asCaller = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+    return readRegion((fn, args) => asCaller.rpc(fn, args), organizationId);
+  },
   deduct: (userId, ref) => ledger.deduct(userId, 1, ref),
   refund: (userId, ref) => ledger.refund(userId, 1, ref),
   recordUsage: ledger.recordUsage,

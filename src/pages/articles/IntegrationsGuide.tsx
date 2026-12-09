@@ -9,7 +9,7 @@ const IntegrationsGuide = () => {
     <>
       <SEOHead 
         title="Integrations Guide | B2BNEST"
-        description="Learn how to integrate B2BNEST with Google Calendar, HMRC, social media platforms, and more"
+        description="Learn how to integrate B2BNEST with Google Calendar, Outlook, Apple Calendar, HMRC (UK) and more"
       />
       
       <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
@@ -201,7 +201,7 @@ const IntegrationsGuide = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-primary" />
-                HMRC Integration
+                HMRC Integration (UK)
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">

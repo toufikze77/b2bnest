@@ -126,3 +126,12 @@ Deno.test("return address: only our own sites", () => {
   assertEquals(returnOrigin("https://evil.example"), ORIGIN);
   assertEquals(returnOrigin(null), ORIGIN);
 });
+
+// docs/region-followup: the read-only availability check.
+Deno.test("topupStatus: available only with the flag on and a Stripe key; otherwise the same 'not available yet' words", async () => {
+  const { topupStatus, TOPUPS_UNAVAILABLE } = await import("./handler.ts");
+  assertEquals(topupStatus(true, true), { status: 200, body: { available: true } });
+  for (const [on, key] of [[false, true], [true, false], [false, false]] as const) {
+    assertEquals(topupStatus(on, key), { status: 200, body: { available: false, error: "topups_disabled", message: TOPUPS_UNAVAILABLE } });
+  }
+});
