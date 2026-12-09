@@ -2,6 +2,7 @@
 // public.project_time_entries (docs/phase31/proposal.sql); the server clock sets every timer timestamp, so elapsed
 // time is always computed from the stored times and the clock, never from a counter in the browser.
 import { tableToCsv, type Cell, type Column } from '@/lib/adminMetricsCore';
+import { currencySymbol, getMoneyLocale, normalizeCurrency } from '@/lib/money';
 
 export interface TimeEntry {
   id: string;
@@ -69,8 +70,34 @@ export function formatTime(d: Date | string): string {
 }
 
 const GBP = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
-/** "£1,234.56". */
-export const formatPence = (pence: number) => GBP.format((Number.isFinite(pence) ? pence : 0) / 100);
+/**
+ * "£1,234.56". docs/region-followup: a non-UK company passes its currency ("$1,234.56"); the stored number is the
+ * same (rates have no currency column, nothing is converted). No currency, or GBP, prints exactly as before.
+ */
+export function formatPence(pence: number, currency = 'GBP'): string {
+  const n = (Number.isFinite(pence) ? pence : 0) / 100;
+  const code = normalizeCurrency(currency);
+  if (!code) return new Intl.NumberFormat(getMoneyLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  if (code === 'GBP') return GBP.format(n);
+  try { return new Intl.NumberFormat(getMoneyLocale(), { style: 'currency', currency: code }).format(n); }
+  catch { return `${n.toFixed(2)} ${code}`; }
+}
+/** The symbol for rate labels ("£", "$"); GBP is "£" as before; no currency set is '' (plain numbers). */
+export const rateSymbol = (currency = 'GBP') => {
+  const code = normalizeCurrency(currency);
+  if (!code) return '';
+  return code === 'GBP' ? '£' : currencySymbol(code) || code;
+};
+/** "Rate (£ an hour)"; with no currency set, "Rate per hour". */
+export const rateLabel = (currency = 'GBP', what = 'Rate') => {
+  const s = rateSymbol(currency);
+  return s ? `${what} (${s} an hour)` : `${what} per hour`;
+};
+/** "Enter an hourly rate between £0 and £10,000." in the company's symbol. */
+export const rateRangeText = (currency = 'GBP', what = 'an hourly rate') => {
+  const s = rateSymbol(currency);
+  return `Enter ${what} between ${s}0 and ${s}10,000.`;
+};
 
 /** Value of billable time: hours x rate, rounded to the penny. Null when there is no rate (never guessed). */
 export function valuePence(seconds: number, ratePence: number | null | undefined): number | null {
@@ -83,8 +110,10 @@ export const MAX_RATE_PENCE = 1_000_000; // £10,000 an hour (the database cap)
 export const DESCRIPTION_MAX = 500;
 
 /** "45" or "45.50" → 4550. Empty → null (no rate). Anything else → 'invalid'. */
-export function parseRate(input: string): number | null | 'invalid' {
-  const t = input.trim().replace(/^£/, '').replace(/,/g, '');
+export function parseRate(input: string, symbol = '£'): number | null | 'invalid' {
+  let t = input.trim();
+  if (symbol && t.startsWith(symbol)) t = t.slice(symbol.length);
+  t = t.trim().replace(/,/g, '');
   if (!t) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return 'invalid';
   const pence = Math.round(Number(t) * 100);
@@ -188,7 +217,14 @@ export const CSV_COLUMNS: Column[] = [
   { key: 'project', label: 'Project' }, { key: 'description', label: 'Description' }, { key: 'billable', label: 'Billable' },
   { key: 'rate', label: 'Hourly rate (GBP)', numeric: true }, { key: 'value', label: 'Value (GBP)', numeric: true },
 ];
-export function entriesCsv(entries: TimeEntry[], projects: Map<string, string>, nowMs: number): string {
+/** docs/region-followup: the same columns, the money ones labelled with the company currency (GBP: unchanged). */
+export function csvColumns(currency = 'GBP'): Column[] {
+  const code = normalizeCurrency(currency);
+  if (code === 'GBP') return CSV_COLUMNS;
+  const tag = code ? ` (${code})` : '';
+  return CSV_COLUMNS.map((c) => (c.key === 'rate' ? { ...c, label: `Hourly rate${tag}` } : c.key === 'value' ? { ...c, label: `Value${tag}` } : c));
+}
+export function entriesCsv(entries: TimeEntry[], projects: Map<string, string>, nowMs: number, currency = 'GBP'): string {
   const rows: Record<string, Cell>[] = [...entries].sort((a, b) => ms(a.start_time) - ms(b.start_time)).map((e) => {
     const secs = workedSeconds(e, nowMs);
     const value = entryValue(e, nowMs);
@@ -200,7 +236,7 @@ export function entriesCsv(entries: TimeEntry[], projects: Map<string, string>, 
       rate: e.hourly_rate_pence === null ? null : e.hourly_rate_pence / 100, value: value === null ? null : value / 100,
     };
   });
-  return tableToCsv(CSV_COLUMNS, rows);
+  return tableToCsv(csvColumns(currency), rows);
 }
 
 /** Server error codes (docs/phase31/proposal.sql) in plain words. */
@@ -235,9 +271,9 @@ export const isMissingFeature = (e: { code?: string; message?: string } | null |
   !!e && (e.code === 'PGRST202' || e.code === '42883' || e.code === 'PGRST204' || e.code === '42703'
     || /could not find the (function|.*column)|does not exist/i.test(e.message ?? ''));
 
-export function errorText(e: { message?: string; details?: string } | null | undefined): string {
+export function errorText(e: { message?: string; details?: string } | null | undefined, currency = 'GBP'): string {
   const text = `${e?.message ?? ''} ${e?.details ?? ''}`;
-  for (const [code, msg] of Object.entries(MESSAGES)) if (text.includes(code)) return msg;
+  for (const [code, msg] of Object.entries(MESSAGES)) if (text.includes(code)) return code === 'pte_rate_range' || code === 'TIME_RATE_OUT_OF_RANGE' ? rateRangeText(currency) : msg;
   return SAVE_ERROR;
 }
 

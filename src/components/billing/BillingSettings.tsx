@@ -18,6 +18,7 @@ import { topupOffer } from '@/lib/aiTopups';
 import { trialBannerText } from '@/lib/access';
 import { billingKind, NO_PAID_PLAN, PORTAL_UNAVAILABLE, TRIAL_ENDED_TEXT } from '@/lib/billingView';
 import { functionErrorStatus, functionErrorText, isNoCustomer, NO_BILLING_ACCOUNT, readFunctionError } from '@/lib/billingErrors';
+import GbpBillingNote from '@/components/billing/GbpBillingNote';
 
 
 
@@ -145,6 +146,7 @@ const BillingSettings = () => {
               Your price: <span className="font-medium text-foreground">{poundsText(status.currentPrice)} per {status.currentInterval}</span>
               {status.currentLegacy && ' (an earlier price you keep while you stay on this plan and billing period)'}
             </p>
+            <GbpBillingNote />
             {status.currentLimits && <p>Plan limits: {limitText({ users: status.currentLimits.members, admins: status.currentLimits.admins })}. {SEAT_LIMITS_NOTE}</p>}
           </div>
         )}

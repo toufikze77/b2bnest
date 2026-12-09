@@ -7,9 +7,12 @@ import { Link } from 'react-router-dom';
 import SEOHead from '@/components/SEOHead';
 import { GUIDE_PATH, WORKFLOW_FAQS } from '@/lib/workflowGuide';
 import { TOOL_FAQS } from '@/lib/helpFaqs';
+import { faqsForRegion } from '@/lib/regionFaqs';
+import { useRegion } from '@/hooks/useRegion';
 
 const Help = () => {
-  const faqs = [
+  const region = useRegion();
+  const allFaqs = [
     {
       question: "How do I get started with B2BNEST?",
       answer: "Create an account to start your 14-day free trial of all features. No card is needed to try it. After the trial you choose a plan to keep using B2BNEST."
@@ -67,6 +70,9 @@ const Help = () => {
     // Phase 30b: tools, documents, two-step sign-in and sign-in (src/lib/helpFaqs.ts).
     ...TOOL_FAQS,
   ];
+  // docs/region-followup: UK companies see this list unchanged; HMRC answers are hidden outside the UK, and the US
+  // answers are added for US companies and signed-out visitors.
+  const faqs = faqsForRegion(allFaqs, region);
 
   const resources = [
     {

@@ -16,6 +16,7 @@ import type { AccessCheck } from "../_shared/access.ts";
 import { type LedgerRef, newRequestId, readUsage, recordUsageBestEffort, refundWithRetry, type Usage, type UsageRow } from "../_shared/ai-ledger.ts";
 import { AI_CONTEXT_FIELD_MAX_LENGTH, AI_QUESTION_MAX_LENGTH } from "../_shared/ai-limits.ts";
 import { platformKnowledge } from "./knowledge.ts";
+import { GB_REGION, type Region } from "../_shared/region.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -48,6 +49,11 @@ export interface Deps {
   /** Saves the conversation (best effort; a failure never changes the answer or the credit). */
   save: (row: { userId: string; conversationId: string | null; conversationType: string; message: string; answer: string; context: Record<string, unknown> }) => Promise<void>;
   timeoutMs?: number;
+  /**
+   * docs/region-followup: the company's country, read AS THE CALLER (their JWT) with organization_region_get for the
+   * company id the browser sends. Missing, or anything unexpected: GB (the knowledge is then exactly as before).
+   */
+  readRegion?: (authHeader: string, organizationId: unknown) => Promise<Region>;
 }
 
 const CONVERSATION_TYPES = ["business_advisor", "document_assistant", "cost_forecasting", "general"] as const;
@@ -65,8 +71,8 @@ const json = (status: number, body: Record<string, unknown>) =>
 
 const clean = (v: unknown) => (typeof v === "string" ? v.replace(/[\r\n]+/g, " ").trim().slice(0, AI_CONTEXT_FIELD_MAX_LENGTH) : "");
 
-export function systemPrompt(type: ConversationType, industry: string, stage: string): string {
-  const knowledge = platformKnowledge();
+export function systemPrompt(type: ConversationType, industry: string, stage: string, region: Region = GB_REGION): string {
+  const knowledge = platformKnowledge(region);
   const ind = industry || "any", st = stage || "any";
   switch (type) {
     case "document_assistant":
@@ -76,7 +82,7 @@ export function systemPrompt(type: ConversationType, industry: string, stage: st
     case "cost_forecasting":
       return `You are a financial analyst specializing in business cost forecasting for B2BNest users. Analyze patterns and provide predictions based on the figures the user gives you and industry trends for ${ind}. Help users leverage B2BNest's financial tools for accurate forecasting.\n\n${knowledge}`;
     default:
-      return `You are B2BNest AI Assistant, a helpful AI assistant for business operations and management. You have comprehensive knowledge of all B2BNest features including Project Management, Integration Hub, HMRC, Workflow Studio, CRM, Payroll, Financial Tools, and more. Help users understand and make the most of the platform.\n\n${knowledge}\n\nWhen users ask about features:\n- Explain how to access and use them\n- Provide step-by-step guidance\n- Suggest best practices\n- Offer tips for optimization\n- Help troubleshoot issues\n\nBe friendly, professional, and concise. Always prioritize user success.`;
+      return `You are B2BNest AI Assistant, a helpful AI assistant for business operations and management. You have comprehensive knowledge of all B2BNest features including Project Management, Integration Hub, ${region.country === "GB" ? "HMRC, " : ""}Workflow Studio, CRM, Payroll, Financial Tools, and more. Help users understand and make the most of the platform.\n\n${knowledge}\n\nWhen users ask about features:\n- Explain how to access and use them\n- Provide step-by-step guidance\n- Suggest best practices\n- Offer tips for optimization\n- Help troubleshoot issues\n\nBe friendly, professional, and concise. Always prioritize user success.`;
   }
 }
 
@@ -119,6 +125,9 @@ export function makeHandler(deps: Deps) {
     const access = await deps.checkAccess(auth);
     if (!access.ok) return json(access.status, access.body);
 
+    // The company's country (never taken from the browser: only its company id is, and the database checks membership).
+    const region = deps.readRegion ? await deps.readRegion(auth, body.organizationId).catch(() => GB_REGION) : GB_REGION;
+
     // Reserve one credit (atomic, row-locked), recorded in the ledger under this request id.
     const ref: LedgerRef = { feature: FEATURE, requestId: (deps.newRequestId ?? newRequestId)() };
     const { data: credit, error: creditError } = await deps.deduct(userId, ref).catch((e) => ({ data: null, error: e }));
@@ -141,7 +150,7 @@ export function makeHandler(deps: Deps) {
     try {
       const res = await deps.openai({
         model: MODEL,
-        messages: [{ role: "system", content: systemPrompt(conversationType, industry, stage) }, { role: "user", content: message }],
+        messages: [{ role: "system", content: systemPrompt(conversationType, industry, stage, region) }, { role: "user", content: message }],
         temperature: 0.7, max_tokens: MAX_TOKENS,
       }, ctl.signal);
       status = res.status;

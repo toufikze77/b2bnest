@@ -7,6 +7,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { checkAccess } from "../_shared/access.ts";
 import { makeHandler } from "./handler.ts";
 import { ledgerRpcs } from "../_shared/ai-ledger.ts";
+import { readRegion } from "../_shared/region.ts";
 
 // Phase 30. verify_jwt = true (supabase/config.toml). Not deployed by this change: the owner deploys it after review
 // (`node scripts/flatten-function.mjs generate-legal-document` for the flattened files). Needs OPENAI_API_KEY and the
@@ -25,6 +26,11 @@ serve(makeHandler({
   // Phase 12: asked as the caller (their JWT), so the database decides.
   checkAccess: (authHeader) =>
     checkAccess(createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } })),
+  // docs/region-followup: the company's country, read as the caller (organization_region_get checks membership).
+  readRegion: (authHeader, organizationId) => {
+    const asCaller = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
+    return readRegion((fn, args) => asCaller.rpc(fn, args), organizationId);
+  },
   deduct: (userId, credits, ref) => ledger.deduct(userId, credits, ref),
   refund: (userId, credits, ref) => ledger.refund(userId, credits, ref),
   recordUsage: ledger.recordUsage,

@@ -19,6 +19,7 @@ import { deleteHistory, type HistoryEntry, loadHistory, newHistoryId, saveHistor
 import { placeholdersIn } from '@/lib/legalMarkdown';
 import { useAiCredits, useAiCreditsUpdater } from '@/hooks/useAiCredits';
 import { resetLine } from '@/lib/aiCredits';
+import { useRegion } from '@/hooks/useRegion';
 
 interface Props { kind: DocKind; title: string; intro: string }
 
@@ -29,6 +30,7 @@ const control = 'w-full rounded-md border border-input bg-background p-2 text-sm
  * (generate-legal-document) drafts with AI for CREDITS_PER_DOCUMENT credits; drafts are kept in this browser only.
  */
 export default function LegalDocumentGenerator({ kind, title, intro }: Props) {
+  const region = useRegion();
   const groups = useMemo(() => groupedDocTypes(kind), [kind]);
   const [docTypeId, setDocTypeId] = useState(groups[0]?.types[0]?.id ?? '');
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>(DEFAULT_JURISDICTION);
@@ -56,7 +58,7 @@ export default function LegalDocumentGenerator({ kind, title, intro }: Props) {
     setError(null);
     if (built.missing.length) return;
     setRunning(true);
-    const r = await invokeGenerateLegalDocument({ kind, docType: doc.id, jurisdiction, fields: built.fields });
+    const r = await invokeGenerateLegalDocument({ kind, docType: doc.id, jurisdiction, fields: built.fields, ...(region.organizationId ? { organizationId: region.organizationId } : {}) });
     setRunning(false);
     if (!r.ok) { setError((r as Extract<typeof r, { ok: false }>).error); updateCredits(null); return; }
     const data = (r as Extract<typeof r, { ok: true }>).data;
@@ -133,6 +135,11 @@ export default function LegalDocumentGenerator({ kind, title, intro }: Props) {
                 onChange={(e) => setJurisdiction(e.target.value as Jurisdiction)}>
                 {JURISDICTIONS.map((j) => <option key={j.id} value={j.id}>{j.label}</option>)}
               </select>
+              {!region.showUkContent && (
+                <p className="text-small text-muted-foreground" data-testid="uk-law-only">
+                  These documents are drafted under UK law only. They are not written for the law of a US state or another country; ask a local lawyer.
+                </p>
+              )}
             </div>
           </div>
 

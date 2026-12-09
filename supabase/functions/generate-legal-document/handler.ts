@@ -19,6 +19,7 @@ import {
   type DocKind, type DocType, type FieldId, type Jurisdiction,
 } from "./catalogue.ts";
 import { withNarrowCors } from "../_shared/cors.ts";
+import { GB_REGION, type Region } from "../_shared/region.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -76,19 +77,21 @@ export interface Deps {
   openai: (body: Record<string, unknown>, signal: AbortSignal) => Promise<Response>;
   timeoutMs?: number;
   log?: (level: "info" | "error", message: string, meta?: Record<string, unknown>) => void;
+  /** docs/region-followup: the company's country, read as the caller for the company id sent. GB when missing. */
+  readRegion?: (authHeader: string, organizationId: unknown) => Promise<Region>;
 }
 
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const bad = (message: string, error = "invalid_request") => json(400, { error, message });
 
-export interface ValidRequest { kind: DocKind; doc: DocType; jurisdiction: Jurisdiction; fields: Partial<Record<FieldId, string>> }
+export interface ValidRequest { kind: DocKind; doc: DocType; jurisdiction: Jurisdiction; fields: Partial<Record<FieldId, string>>; organizationId?: string }
 
 /** Strict validation. Returns the request or a plain message. */
 export function validate(body: unknown): ValidRequest | { error: string; message: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_request", message: "Invalid request." };
   const b = body as Record<string, unknown>;
-  const extra = Object.keys(b).filter((k) => !["kind", "docType", "jurisdiction", "fields"].includes(k));
+  const extra = Object.keys(b).filter((k) => !["kind", "docType", "jurisdiction", "fields", "organizationId"].includes(k));
   if (extra.length) return { error: "invalid_request", message: `Unknown request keys: ${extra.join(", ")}.` };
   if (b.kind !== "contract" && b.kind !== "legal_notice") return { error: "invalid_request", message: "kind must be contract or legal_notice." };
   const doc = typeof b.docType === "string" ? docTypeById(b.docType) : undefined;
@@ -114,14 +117,28 @@ export function validate(body: unknown): ValidRequest | { error: string; message
   for (const req of doc.fields.filter((x) => x.required)) {
     if (!fields[req.id]) return { error: "missing_field", message: `"${fieldLabel(doc, req.id)}" is required.` };
   }
-  return { kind: b.kind, doc, jurisdiction, fields };
+  // docs/region-followup: optional company id (its country is read server-side as the caller); never trusted further.
+  if (b.organizationId !== undefined && (typeof b.organizationId !== "string" || !/^[0-9a-f-]{36}$/i.test(b.organizationId))) {
+    return { error: "invalid_request", message: "Invalid company." };
+  }
+  return { kind: b.kind, doc, jurisdiction, fields, ...(typeof b.organizationId === "string" ? { organizationId: b.organizationId } : {}) };
 }
 
 /**
  * Built only from the catalogue and the jurisdiction: nothing the user typed goes in here. Phase 30d: the role, every
  * required clause for this type (catalogue requiredClauses) and a word target (minWords), on top of the safety rules.
  */
-export function systemPrompt(doc: DocType, jurisdiction: Jurisdiction): string {
+/**
+ * docs/region-followup: the only line that follows the company's country. The law is always the UK jurisdiction the
+ * user chose (this generator drafts under UK law only); GB keeps the line exactly as before.
+ */
+export function currencyLine(region: Region = GB_REGION): string {
+  if (region.country === "US") return "- Use US dollars (USD, $) unless the facts give another currency. Write dates in UK format (1 November 2026).";
+  if (region.country === "OTHER") return "- Use the currency the facts give. If they give none, write amounts as placeholders with the currency to confirm, for example [Fee and currency]. Never assume pounds sterling. Write dates in UK format (1 November 2026).";
+  return "- Use pounds sterling (£, GBP) unless the facts give another currency. Never use $ unless the currency is USD. Write dates in UK format (1 November 2026).";
+}
+
+export function systemPrompt(doc: DocType, jurisdiction: Jurisdiction, region: Region = GB_REGION): string {
   const j = JURISDICTIONS.find((x) => x.id === jurisdiction)!;
   const isNotice = doc.kind === "legal_notice";
   const words = doc.minWords.toLocaleString("en-GB");
@@ -152,7 +169,7 @@ export function systemPrompt(doc: DocType, jurisdiction: Jurisdiction): string {
     `- The governing law and the courts are ${j.law} and ${j.courts}.`,
     "- Refer to current UK law only where it applies, for example: Late Payment of Commercial Debts (Interest) Act 1998 (business payments), Consumer Rights Act 2015 (only if consumers are involved), Employment Rights Act 1996 section 1 written statement items (employment), UK GDPR, Data Protection Act 2018, the Privacy and Electronic Communications Regulations (PECR), ICO registration, Companies Act 2006 (company details).",
     "- Never cite US law or US concepts.",
-    "- Use pounds sterling (£, GBP) unless the facts give another currency. Never use $ unless the currency is USD. Write dates in UK format (1 November 2026).",
+    currencyLine(region),
     "",
     "FACTS:",
     "- Never invent facts. Anything not given (company number, address, VAT number, ICO number, amounts, dates, names) must be a visible placeholder in square brackets, for example [Company number], [Registered address], [Fee].",
@@ -228,6 +245,8 @@ function makeInnerHandler(deps: Deps) {
     const access = await deps.checkAccess(auth);
     if (!access.ok) return json(access.status, access.body);
 
+    const region = deps.readRegion && v.organizationId ? await deps.readRegion(auth, v.organizationId).catch(() => GB_REGION) : GB_REGION;
+
     const ref: LedgerRef = { feature: FEATURE, requestId: (deps.newRequestId ?? newRequestId)() };
     const { data: credit, error: creditError } = await deps.deduct(userId, CREDITS_PER_DOCUMENT, ref).catch((e) => ({ data: null, error: e }));
     if (creditError || !credit) {
@@ -249,7 +268,7 @@ function makeInnerHandler(deps: Deps) {
     try {
       const res = await deps.openai({
         model: MODEL,
-        messages: [{ role: "system", content: systemPrompt(v.doc, v.jurisdiction) }, { role: "user", content: userMessage(v) }],
+        messages: [{ role: "system", content: systemPrompt(v.doc, v.jurisdiction, region) }, { role: "user", content: userMessage(v) }],
         temperature: TEMPERATURE, max_tokens: MAX_TOKENS,
       }, ctl.signal);
       status = res.status;

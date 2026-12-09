@@ -10,8 +10,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { AI_QUESTION_MAX_LENGTH, BUSINESS_STAGES, INDUSTRIES, aiErrorMessage, creditsLeftText } from "@/lib/aiStudio";
 import AICreditsDisplay from "@/components/AICreditsDisplay";
 import { useAiCreditsUpdater } from "@/hooks/useAiCredits";
+import { useRegion } from '@/hooks/useRegion';
 
 const AIBusinessAdvisor = () => {
+  const region = useRegion();
   const [question, setQuestion] = useState('');
   const [industry, setIndustry] = useState('');
   const [businessStage, setBusinessStage] = useState('');
@@ -62,6 +64,8 @@ const AIBusinessAdvisor = () => {
         body: {
           message: question,
           conversationType: 'business_advisor',
+          // docs/region-followup: only the company id; the server reads its country as the caller.
+          ...(region.organizationId ? { organizationId: region.organizationId } : {}),
           userIndustry: industry,
           businessStage: businessStage,
           context: {

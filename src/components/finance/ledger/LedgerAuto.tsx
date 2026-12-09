@@ -9,10 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { AssuranceContext } from '@/hooks/useAssurance';
+import { useRegion } from '@/hooks/useRegion';
 import { formatPence, LEDGER_POSTED_WARNING, ledgerMessage } from '@/lib/ledger';
 import { codeOf, type LedgerApi, type Result } from '@/lib/ledgerApi';
 import {
-  AUTO_MFA_MESSAGE, AUTO_NOT_AVAILABLE, AUTO_OFF_CONFIRM, AUTO_OFF_DONE, AUTO_ON_DONE, AUTO_SWITCH_LABEL, AUTO_VAT_SCHEME_NOTE, autoStateText, invoicePosting, ISSUE_KIND_LABELS, issueReason, SOURCE_LINKS, sourceOfKind,
+  AUTO_MFA_MESSAGE, AUTO_NOT_AVAILABLE, AUTO_OFF_CONFIRM, AUTO_OFF_DONE, AUTO_ON_DONE, AUTO_SALES_TAX_NOTE, AUTO_SWITCH_LABEL, AUTO_VAT_SCHEME_NOTE, autoStateText, invoicePosting, ISSUE_KIND_LABELS, issueReason, SOURCE_LINKS, sourceOfKind,
   type AutoPreview, type AutoStatus, type PostingIssue,
 } from '@/lib/ledgerAuto';
 
@@ -33,6 +34,8 @@ type State =
 export function LedgerAuto({ api, organizationId, onPosted, refreshKey = 0 }: {
   api: LedgerApi; organizationId: string; onPosted: () => void; refreshKey?: number;
 }) {
+  const region = useRegion();
+  const nonUk = !!region.organizationId && !region.isUK;
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -119,6 +122,7 @@ export function LedgerAuto({ api, organizationId, onPosted, refreshKey = 0 }: {
             is reversed and the new version is posted; nothing is edited or deleted. Switching this off stops new postings and keeps every journal.
           </p>
           <p className="text-muted-foreground">{AUTO_VAT_SCHEME_NOTE}</p>
+          {nonUk && <p className="text-muted-foreground" data-testid="auto-sales-tax-note">{AUTO_SALES_TAX_NOTE}</p>}
           {!status.can_manage && <p className="text-muted-foreground">Only an owner or admin of this company can change this.</p>}
           {status.waiting > 0 && (
             <div className="flex flex-wrap items-center gap-2">

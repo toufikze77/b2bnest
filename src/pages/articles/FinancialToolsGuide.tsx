@@ -3,13 +3,14 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, DollarSign, TrendingUp, Receipt, FileText, Users2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import SEOHead from '@/components/SEOHead';
+import { US_SALES_TAX_DISCLAIMER } from '@/lib/usSalesTax';
 
 const FinancialToolsGuide = () => {
   return (
     <>
       <SEOHead 
         title="Financial Tools Guide | B2BNEST"
-        description="Master B2BNEST financial tools including cash flow tracking, expense management, VAT returns, and payroll"
+        description="Master B2BNEST financial tools including cash flow tracking, expense management, US sales tax estimates, and UK VAT returns and payroll"
       />
       
       <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
@@ -169,7 +170,7 @@ const FinancialToolsGuide = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-primary" />
-                HMRC VAT Returns
+                HMRC VAT Returns (UK)
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -277,10 +278,26 @@ const FinancialToolsGuide = () => {
             </CardContent>
           </Card>
 
+          {/* docs/region-followup: US sales tax (estimate) */}
+          <Card className="mb-6" data-testid="guide-us-sales-tax">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-primary" />
+                Sales tax (US)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground">
+                For a company set to the United States in Settings → Country &amp; tax, invoices and quotes show an estimated sales tax: your state&apos;s general rate from B2BNEST&apos;s table, plus any local rate you type in. You can change the rate on a document or a single line. B2BNEST does not file or register anything and does not give tax advice.
+              </p>
+              <p className="text-sm text-muted-foreground">{US_SALES_TAX_DISCLAIMER}</p>
+            </CardContent>
+          </Card>
+
           {/* Tax Compliance Tips */}
           <Card className="bg-primary/5 border-primary/20">
             <CardHeader>
-              <CardTitle>Tax Compliance Tips</CardTitle>
+              <CardTitle>Tax Compliance Tips (UK)</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <ul className="space-y-3 text-muted-foreground">

@@ -49,3 +49,19 @@ export const RETURN_POLL = { tries: 5, everyMs: 3000 } as const;
 /** Pricing and Help: "Can I buy more AI credits?" (built from the catalogue). */
 export const TOPUP_FAQ_QUESTION = 'Can I buy more AI credits?';
 export const TOPUP_FAQ_ANSWER = `Yes, if you subscribe on your own plan: top-ups in Settings → Billing are ${TOPUP_PACKS.map((p) => `${packTitle(p)} for ${poundsLabel(p.amountPence)}`).join(', ')}, as one-off payments. Prices as shown. Top-up credits last ${TOPUP_VALID_MONTHS} months and are used after your monthly credits. Monthly credits don't roll over. Top-ups aren't available during the free trial or to company members whose company pays.`;
+
+/**
+ * docs/region-followup: the read-only availability check (`{ mode: 'status' }` on create-ai-topup-checkout). Only a
+ * clear "no" disables the packs; anything unclear (network error, an unexpected answer) leaves them as they are today,
+ * and the server still refuses a checkout that can't go ahead.
+ */
+export type TopupAvailability = 'unknown' | 'available' | 'unavailable';
+export const TOPUP_NOT_AVAILABLE_LABEL = 'Not available yet';
+export const TOPUP_NOT_AVAILABLE_LINE = "Top-ups aren't available yet, so you can't buy extra credits here for now. Your monthly credits still work as usual.";
+export function topupAvailability(data: unknown, errorBody: { error?: unknown } | null | undefined): TopupAvailability {
+  if (errorBody?.error === 'topups_disabled') return 'unavailable';
+  const available = (data as { available?: unknown } | null | undefined)?.available;
+  if (available === true) return 'available';
+  if (available === false) return 'unavailable';
+  return 'unknown';
+}

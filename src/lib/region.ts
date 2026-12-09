@@ -84,3 +84,27 @@ export function toolShownForRegion(id: string, region: { showUkContent: boolean;
   if (id === 'setup-checklist') return region.isUS;
   return true;
 }
+
+/**
+ * docs/region-followup: the currency reports, expenses, dashboard widgets and CSVs use. A UK company, or no company,
+ * keeps today's account currency (Settings) unchanged. A US company is always USD. An other-country company uses the
+ * account currency it chose, else its region default (none: plain numbers). Amounts are never converted.
+ */
+export function companyCurrency(region: { organizationId: string | null; isUS: boolean; isOther: boolean; defaultCurrency: string }, accountCurrency: string): string {
+  const account = (accountCurrency || '').trim().toUpperCase();
+  if (!region.organizationId) return account;
+  if (region.isUS) return 'USD';
+  if (region.isOther) return account || (region.defaultCurrency || '').trim().toUpperCase();
+  return account;
+}
+
+/**
+ * docs/region-followup: expenses have no currency column, so an expense typed in while the account was in GBP is now
+ * shown as the same number in the company currency. Shown only to a non-UK company whose currency isn't GBP.
+ */
+export function storedExpensesNote(region: { organizationId: string | null; isUS: boolean; isOther: boolean }, currency: string): string | null {
+  if (!region.organizationId || !(region.isUS || region.isOther)) return null;
+  const cur = (currency || '').trim().toUpperCase();
+  if (!cur || cur === 'GBP') return null;
+  return `Expenses don't store a currency. Any expense entered while your currency was pounds (GBP) is shown as the same number in ${cur}; nothing is converted. Edit it if the amount needs changing.`;
+}
