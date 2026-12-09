@@ -47,6 +47,8 @@ interface Props<D extends TableDoc> {
   onEmail?: (d: D) => void;
   /** HMRC P4: bump to show only invoices that need VAT details (from the Finance page's VAT panel). */
   vatFilterRequest?: number;
+  /** docs/us-region: false for a US or other-country company: no "VAT not recorded" / "not GBP" tags or filter. */
+  ukVat?: boolean;
   /** HMRC P4b: the company a document belongs to ("No company" when none); undefined hides the column. */
   companyOf?: (d: D) => string;
 }
@@ -55,7 +57,7 @@ const PHONE_PAGE = 25;
 const date = (d?: string | null) => (d ? formatDueDate(d) : '—');
 
 /** Quotes or invoices: search, status chips, row count, row actions, phone cards with 44px targets. */
-export function DocumentsTable<D extends TableDoc>({ kind, docs, numberOf, loading, error, onRetry, onNew, onView, onEdit, onDownload, onStatus, onArchive, onRestore, onDeleteForever, busyId, view: viewProp, onViewChange, emailFor, onEmail, vatFilterRequest, companyOf }: Props<D>) {
+export function DocumentsTable<D extends TableDoc>({ kind, docs, numberOf, loading, error, onRetry, onNew, onView, onEdit, onDownload, onStatus, onArchive, onRestore, onDeleteForever, busyId, view: viewProp, onViewChange, emailFor, onEmail, vatFilterRequest, companyOf, ukVat = true }: Props<D>) {
   const phone = usePhone();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
@@ -71,7 +73,7 @@ export function DocumentsTable<D extends TableDoc>({ kind, docs, numberOf, loadi
   const Noun = kind === 'quote' ? 'Quote' : 'Invoice';
   const chipOf = (d: D) => (kind === 'invoice' ? invoiceStatus(d) : quoteStatus(d));
   // HMRC P4: issued invoices without a VAT breakdown ("VAT not recorded"), for the filter chip and the tag.
-  const needsVat = (d: D) => kind === 'invoice' && invoiceNeedsVat(d as unknown as Parameters<typeof invoiceNeedsVat>[0]);
+  const needsVat = (d: D) => ukVat && kind === 'invoice' && invoiceNeedsVat(d as unknown as Parameters<typeof invoiceNeedsVat>[0]);
   useEffect(() => { if (vatFilterRequest) { setOwnView('active'); setStatus('vat_missing'); } }, [vatFilterRequest]);
 
   const counts = useMemo(() => {
@@ -94,7 +96,7 @@ export function DocumentsTable<D extends TableDoc>({ kind, docs, numberOf, loadi
   const clear = () => { setQuery(''); setStatus('all'); setShown(PHONE_PAGE); };
   const amount = (d: D) => formatMoney(Number(d.total_amount) || 0, d.currency, { cents: true });
   const chip = (d: D) => (kind === 'invoice'
-    ? <span className="inline-flex flex-wrap items-center gap-1"><InvoiceStatusChip doc={d} />{needsVat(d) && <VatNotRecordedBadge />}{!isGbp(d.currency) && <NotGbpBadge currency={d.currency} />}</span>
+    ? <span className="inline-flex flex-wrap items-center gap-1"><InvoiceStatusChip doc={d} />{needsVat(d) && <VatNotRecordedBadge />}{ukVat && !isGbp(d.currency) && <NotGbpBadge currency={d.currency} />}</span>
     : <QuoteStatusChip doc={d} />);
   const secondDate = (d: D) => (kind === 'invoice' ? d.due_date : d.valid_until);
   const secondLabel = kind === 'invoice' ? 'Due' : 'Valid until';

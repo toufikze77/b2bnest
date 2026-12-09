@@ -103,6 +103,10 @@ export interface RenderableDocument {
   tax_point_date?: string | null;
   /** The company logo (a public image URL), drawn at the top left when it can be loaded. */
   logo_url?: string | null;
+  /** docs/us-region: the tax line's name when there is no VAT breakdown ("Sales tax (estimate)" for a US company). Default "Tax". */
+  tax_label?: string | null;
+  /** docs/us-region: a short note printed under the totals (the US sales tax disclaimer). */
+  tax_note?: string | null;
 }
 
 const PAGE_W = 210;
@@ -350,8 +354,10 @@ export function drawDocumentPdf(
     pdf.text('VAT total', totalsLeft, y);
     pdf.text(money(doc.tax_amount ?? 0), right, y, { align: 'right' });
     y += 6;
-  } else if (Number(doc.tax_rate) > 0) {
-    pdf.text(`Tax (${Number(doc.tax_rate)}%)`, totalsLeft, y);
+  } else if (Number(doc.tax_rate) > 0 || Number(doc.tax_amount) > 0) {
+    // docs/us-region: lines with their own rate make the document "mixed rates".
+    const mixed = parseItems(doc.items).some((it) => typeof it?.tax_rate === 'number');
+    pdf.text(`${doc.tax_label || 'Tax'} (${mixed ? 'mixed rates' : `${Number(doc.tax_rate)}%`})`, totalsLeft, y);
     pdf.text(money(doc.tax_amount ?? 0), right, y, { align: 'right' });
     y += 6;
   }
@@ -372,6 +378,13 @@ export function drawDocumentPdf(
   pdf.setFontSize(12);
   pdf.text('TOTAL', totalsLeft, y);
   pdf.text(money(doc.total_amount ?? 0), right - 3, y, { align: 'right' });
+  if (doc.tax_note) {
+    y += 8;
+    pdf.setFont(t.font, 'normal');
+    pdf.setFontSize(7.5);
+    pdf.setTextColor(130, 130, 130);
+    pdf.text(pdf.splitTextToSize(String(doc.tax_note), right - left), left, y);
+  }
 
   // ---------- Notes ----------
   if (doc.notes) {

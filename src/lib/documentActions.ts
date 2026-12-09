@@ -64,12 +64,15 @@ export function archivedMessage(kind: DocKind, number: string, doc: Doc): string
   return `${kind === 'quote' ? 'Quote' : 'Invoice'} ${number} archived.`;
 }
 
-/** "Delete forever" (Archive view only): names the document, says it can't be undone. */
-export function deleteForeverWording(kind: DocKind, number: string): DeleteWording {
+/**
+ * "Delete forever" (Archive view only): names the document, says it can't be undone. The record-keeping sentence names
+ * the UK for a UK company (the default); other companies get the general sentence (docs/us-region).
+ */
+export function deleteForeverWording(kind: DocKind, number: string, ukCompany = true): DeleteWording {
   return {
     title: `Delete ${kind} ${number} forever?`,
     description: kind === 'invoice'
-      ? 'This permanently deletes the invoice. It can’t be undone. UK businesses normally keep invoices for several years for their records.'
+      ? `This permanently deletes the invoice. It can’t be undone. ${ukCompany ? 'UK businesses' : 'Businesses'} normally keep invoices for several years for their records.`
       : 'This permanently deletes the quote. It can’t be undone.',
     confirmLabel: 'Delete forever',
     strong: kind === 'invoice',

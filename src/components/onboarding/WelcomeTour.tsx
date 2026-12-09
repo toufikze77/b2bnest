@@ -17,6 +17,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/hooks/useAuth';
+import { useRegion } from '@/hooks/useRegion';
 
 export const TOUR_EVENT = 'b2bnest:start-tour';
 const storageKey = (userId: string) => `b2bnest_welcome_tour_${userId}`;
@@ -97,8 +98,14 @@ const STEPS: TourStep[] = [
   },
 ];
 
+/** The payroll step is UK content (docs/us-region/README.md): hidden for companies set to US or Other. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const tourSteps = (showUkContent: boolean) => (showUkContent ? STEPS : STEPS.filter((s) => !s.title.startsWith('UK payroll')));
+
 const WelcomeTour = () => {
   const { user } = useAuth();
+  const { showUkContent } = useRegion();
+  const STEPS = tourSteps(showUkContent);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
