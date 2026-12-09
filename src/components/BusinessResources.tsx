@@ -49,6 +49,33 @@ export const GUIDANCE: GuidanceSection[] = [
   },
 ];
 
+/**
+ * docs/us-region: the in-app Resources tab shows these to a company set to the US instead of the GOV.UK list. Official
+ * IRS and SBA pages only; general guidance for a sole proprietor or an LLC, not legal or tax advice.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const US_GUIDANCE: GuidanceSection[] = [
+  {
+    id: 'us-starting', title: 'Starting a business', icon: Landmark, links: [
+      { title: 'Launch your business', url: 'https://www.sba.gov/counseling/launch-your-business/', summary: 'SBA: structure, name, registration, tax IDs and a bank account.' },
+      { title: 'Choose a business structure', url: 'https://www.irs.gov/pub/irs-pdf/p5868.pdf', summary: 'IRS: how a sole proprietorship, partnership, LLC or corporation is taxed.' },
+      { title: 'Single-member limited liability companies', url: 'https://www.irs.gov/businesses/small-businesses-self-employed/single-member-limited-liability-companies', summary: 'IRS: how a one-owner LLC is treated for federal tax.' },
+    ],
+  },
+  {
+    id: 'us-tax', title: 'Federal tax and the IRS', icon: Receipt, links: [
+      { title: 'Get an employer identification number (EIN)', url: 'https://www.irs.gov/businesses/small-businesses-self-employed/get-an-employer-identification-number', summary: 'Free from the IRS.' },
+      { title: 'Self-employment tax', url: 'https://www.irs.gov/taxtopics/tc554', summary: 'IRS Topic 554: Social Security and Medicare tax for the self-employed.' },
+    ],
+  },
+  {
+    id: 'us-records', title: 'Keeping records', icon: ShieldCheck, links: [
+      { title: 'Starting a business and keeping records', url: 'https://www.irs.gov/publications/p583', summary: 'IRS Publication 583.' },
+      { title: 'How long should I keep records?', url: 'https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records', summary: 'IRS: how long to keep records that back up your return.' },
+    ],
+  },
+];
+
 // Owner to confirm both referral programmes are active and that these links are allowed to be published.
 // Phase 39: banking and finance partners (Revolut Business) come from the grouped list in src/data/freeToolsPromos.ts
 // and show in the ReferralSlot above these cards; this list keeps the other partner offers.
@@ -62,10 +89,44 @@ export const REFERRALS: ReferralLink[] = [
 
 const linkClass = 'inline-flex items-start gap-1.5 font-semibold text-brand-blue underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring rounded-sm';
 
-/** `headingLevel` h1 on the public /business-resources page; h2 inside the /business-tools tab. */
-const BusinessResources = ({ headingLevel = 'h2' }: { headingLevel?: 'h1' | 'h2' }) => {
+/**
+ * `headingLevel` h1 on the public /business-resources page; h2 inside the /business-tools tab. `country` 'US' (a company
+ * set to the US, in-app only) shows the IRS and SBA list without partner offers; the public page is always the UK list.
+ */
+const BusinessResources = ({ headingLevel = 'h2', country = 'GB' }: { headingLevel?: 'h1' | 'h2'; country?: 'GB' | 'US' }) => {
   const Heading = headingLevel;
   const Sub = headingLevel === 'h1' ? 'h2' : 'h3';
+  if (country === 'US') {
+    return (
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-12" data-testid="us-resources">
+        <header className="max-w-3xl">
+          <Heading className="text-3xl font-bold text-brand-navy dark:text-foreground sm:text-4xl">Free resources for US small businesses</Heading>
+          <p className="mt-4 text-lg text-muted-foreground">Official IRS and SBA guidance for a sole proprietor or an LLC. Free to read.</p>
+          <p className="mt-2 text-sm text-muted-foreground">General guidance, not legal or tax advice. B2BNEST does not file anything with the IRS or your state for you.</p>
+        </header>
+        <div className="mt-8 grid gap-6 md:grid-cols-2">
+          {US_GUIDANCE.map(({ id, title, icon: Icon, links }) => (
+            <section key={id} aria-labelledby={`res-${id}`} className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <Sub id={`res-${id}`} className="flex items-center gap-2 text-xl font-semibold text-foreground">
+                <Icon className="h-5 w-5 text-brand-blue" aria-hidden="true" />{title}
+              </Sub>
+              <ul className="mt-4 space-y-4">
+                {links.map((l) => (
+                  <li key={l.url}>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                      <span>{l.title}</span><ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="sr-only"> (official US government site, opens in a new tab)</span>
+                    </a>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{l.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
       <header className="max-w-3xl">

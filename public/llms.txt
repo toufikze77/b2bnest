@@ -2,7 +2,7 @@
 
 > B2BNest is a SaaS business software platform for entrepreneurs and small businesses: business tools in one place, including CRM, projects and tasks, invoicing, expenses, finance tools, AI document generation and an AI business advisor.
 
-B2BNest replaces several separate subscriptions with one workspace that supports multiple companies per account. Every new account gets a 14-day free trial of all features. No card is needed. After 14 days you choose a plan to continue. The Business Resources page (official GOV.UK and HMRC guidance links) is free to read without an account.
+B2BNest replaces several separate subscriptions with one workspace that supports multiple companies per account. Every new account gets a 14-day free trial of all features. No card is needed. After 14 days you choose a plan to continue. The Business Resources page (official GOV.UK and HMRC guidance links for UK businesses) is free to read without an account. Each company chooses its country (UK, US or other) in Settings: UK companies get VAT and the HMRC test-environment tools; US companies get a sales tax estimate from a table of state rates; other countries enter a tax rate by hand.
 
 ## Pricing (GBP)
 

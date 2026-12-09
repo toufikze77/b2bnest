@@ -13,14 +13,16 @@ import YourData from '@/components/settings/YourData';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { User, Bell, Building2, CreditCard, ShieldCheck, ArrowRight, Lock, Users, FileLock2, Database } from 'lucide-react';
+import { User, Bell, Building2, CreditCard, ShieldCheck, ArrowRight, Lock, Users, FileLock2, Database, Globe2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { PageContainer } from '@/components/ui/page-container';
 import { useDemoMode } from '@/contexts/demoModeState';
 import { DemoReadonlyNote } from '@/components/demo/DemoBanner';
 import { useHmrcCustomerAccess } from '@/lib/hmrcAccess';
+import { useRegion } from '@/hooks/useRegion';
+import RegionSettings from '@/components/settings/RegionSettings';
 
-const TABS = ['account', 'security', 'billing', 'notifications', 'hmrc', 'members', 'company-security', 'companies', 'data'] as const;
+const TABS = ['account', 'security', 'billing', 'notifications', 'region', 'hmrc', 'members', 'company-security', 'companies', 'data'] as const;
 
 const Settings = () => {
   const { isDemo } = useDemoMode();
@@ -28,7 +30,10 @@ const Settings = () => {
   const requested = params.get('tab');
   // HMRC hide switch: the HMRC tab is gone while HMRC is hidden from this person (tab=hmrc then opens Account).
   const hmrc = useHmrcCustomerAccess();
-  const tabs = TABS.filter((t) => t !== 'hmrc' || hmrc.canUse);
+  // docs/us-region: HMRC is UK only, so the tab is shown to UK companies only. "Country & tax" needs a company.
+  const region = useRegion();
+  const showHmrc = hmrc.canUse && region.isUK;
+  const tabs = TABS.filter((t) => (t !== 'hmrc' || showHmrc) && (t !== 'region' || !!region.organizationId));
   const tab = tabs.includes(requested as typeof TABS[number]) ? requested! : 'account';
 
   const onTabChange = (value: string) => {
@@ -52,7 +57,8 @@ const Settings = () => {
           <TabsTrigger value="security" className="gap-2"><Lock className="h-4 w-4" />Security</TabsTrigger>
           <TabsTrigger value="billing" className="gap-2"><CreditCard className="h-4 w-4" />Billing</TabsTrigger>
           <TabsTrigger value="notifications" className="gap-2"><Bell className="h-4 w-4" />Notifications</TabsTrigger>
-          {hmrc.canUse && <TabsTrigger value="hmrc" className="gap-2"><Building2 className="h-4 w-4" />HMRC</TabsTrigger>}
+          {region.organizationId && <TabsTrigger value="region" className="gap-2"><Globe2 className="h-4 w-4" />Country &amp; tax</TabsTrigger>}
+          {showHmrc && <TabsTrigger value="hmrc" className="gap-2"><Building2 className="h-4 w-4" />HMRC</TabsTrigger>}
           <TabsTrigger value="members" className="gap-2"><Users className="h-4 w-4" />Members &amp; roles</TabsTrigger>
           <TabsTrigger value="company-security" className="gap-2"><FileLock2 className="h-4 w-4" />Company security</TabsTrigger>
           <TabsTrigger value="companies" className="gap-2"><ShieldCheck className="h-4 w-4" />Company data</TabsTrigger>
@@ -70,7 +76,8 @@ const Settings = () => {
           ) : <BillingSettings />}
         </TabsContent>
         <TabsContent value="notifications" className="space-y-4"><InAppNotificationPreferences /><NotificationPreferences /><MarketingConsentSwitch /></TabsContent>
-        {hmrc.canUse && <TabsContent value="hmrc"><HMRCSettings /></TabsContent>}
+        {region.organizationId && <TabsContent value="region"><RegionSettings /></TabsContent>}
+        {showHmrc && <TabsContent value="hmrc"><HMRCSettings /></TabsContent>}
         <TabsContent value="data"><YourData /></TabsContent>
         <TabsContent value="companies">
           <Card>

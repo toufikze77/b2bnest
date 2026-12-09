@@ -38,6 +38,9 @@ import { FinanceAssistantPromo } from '@/components/freeTools/Promos';
 import { TrialEndedNote } from '@/components/freeTools/FreeToolAccount';
 import { useAccess } from '@/hooks/useAccess';
 import { HMRC_COMING_SOON, useHmrcCustomerAccess } from '@/lib/hmrcAccess';
+import UsBusinessSetupChecklist from '@/components/UsBusinessSetupChecklist';
+import { useRegion } from '@/hooks/useRegion';
+import { toolShownForRegion } from '@/lib/region';
 
 type ToolType = 'overview' | 'notepro' | 'cost-calculator' | 'setup-checklist' | 'compliance' | 'best-practices' | 'integrations' | 'business-resources' | 'project-management' | 'crm' | 'todo-list' | 'qr-code-generator' | 'coupon-generator' | 'time-tracker' | 'cash-flow-tracker' | 'goal-tracker' | 'roi-calculator' | 'contract-generator' | 'privacy-policy-generator' | 'customer-survey-builder' | 'business-finance-assistant' | 'currency-converter' | 'hmrc-integration' | 'workflow-studio' | 'lead-generation' | 'employee-rota';
 
@@ -45,6 +48,7 @@ type FilterType = 'all' | 'premium' | 'favorites' | 'free' | 'finance';
 
 /** Phase 29: money tools, shown under the Finance filter (the Cash Flow Tracker is in the Money menu group too). */
 const FINANCE_TOOLS = ['business-finance-assistant', 'cash-flow-tracker', 'currency-converter', 'cost-calculator', 'roi-calculator', 'hmrc-integration'];
+
 
 const BusinessTools = () => {
   // Phase 29: the address bar (React Router) is the single source of truth for which tool is open.
@@ -64,6 +68,7 @@ const BusinessTools = () => {
   // HMRC hide switch: read only for the tools list, where the HMRC card's wording depends on it.
   const hmrcAccess = useHmrcCustomerAccess(currentTool === 'overview' && !!user && !access.suspended);
   const { favorites, toggleFavorite, isFavorited } = useFavoriteTools();
+  const region = useRegion();
 
   // Phase 29: a normal React Router push (no hand-made history entries), so Back and Forward stay inside the app.
   const setCurrentTool = (tool: ToolType) => {
@@ -233,24 +238,24 @@ const BusinessTools = () => {
     },
     {
       id: 'cost-calculator' as ToolType,
-      title: 'Cost Calculator',
-      description: 'Calculate setup costs for your business structure',
+      title: 'Cost Calculator (UK)',
+      description: 'Calculate setup costs for your business structure in the UK',
       icon: Calculator,
       color: 'bg-blue-500',
       benefits: ['Accurate cost estimates', 'Compare business structures', 'Plan your budget']
     },
     {
       id: 'setup-checklist' as ToolType,
-      title: 'Business Setup Checklist',
-      description: 'Step-by-step guide to starting your business',
+      title: region.showUkContent ? 'Business Setup Checklist (UK)' : 'Business Setup Checklist (US)',
+      description: region.showUkContent ? 'Step-by-step guide to starting your business in the UK' : 'Step-by-step guide for a US sole proprietor or LLC',
       icon: CheckSquare,
       color: 'bg-green-500',
       benefits: ['Never miss important steps', 'Track your progress', 'Organized workflow']
     },
     {
       id: 'compliance' as ToolType,
-      title: 'Compliance Checker',
-      description: 'Ensure your business meets all requirements',
+      title: 'Compliance Checker (UK)',
+      description: 'Check the usual UK requirements for your business',
       icon: Shield,
       color: 'bg-red-500',
       benefits: ['Avoid penalties', 'Stay compliant', 'Industry-specific guidance']
@@ -297,7 +302,7 @@ const BusinessTools = () => {
     }
   ];
   // Phase 38: free or not comes from one list (src/lib/freeTools.ts), so badges, filters and gates follow it.
-  const tools = toolList.map((t) => ({ ...t, isPremium: !isFreeTool(t.id) }));
+  const tools = toolList.filter((t) => toolShownForRegion(t.id, region)).map((t) => ({ ...t, isPremium: !isFreeTool(t.id) }));
 
 
   const filteredTools = tools.filter(tool => {
@@ -309,6 +314,14 @@ const BusinessTools = () => {
   });
 
   const renderTool = () => {
+    // A direct link to a UK-only tool from a company set to US or Other gets a short note instead of the tool.
+    if (currentTool !== 'overview' && !toolShownForRegion(currentTool, region)) {
+      return (
+        <div className="mx-auto max-w-2xl p-6" data-testid="uk-only-tool">
+          <p className="text-muted-foreground">This tool is UK content. Your company is set to {region.isUS ? 'the US' : 'a country outside the UK and US'} in Settings, Country &amp; tax.</p>
+        </div>
+      );
+    }
     // Check if user is trying to access a premium tool
     const currentToolData = tools.find(tool => tool.id === currentTool);
     if (currentToolData?.isPremium) {
@@ -389,7 +402,7 @@ const BusinessTools = () => {
       case 'cost-calculator':
         return <CostCalculator />;
       case 'setup-checklist':
-        return <BusinessSetupChecklist />;
+        return region.isUS ? <UsBusinessSetupChecklist stateCode={region.usState} /> : <BusinessSetupChecklist />;
       case 'compliance':
         return <ComplianceChecker />;
       case 'best-practices':
@@ -397,7 +410,7 @@ const BusinessTools = () => {
       case 'integrations':
         return <IntegrationHub />;
       case 'business-resources':
-        return <BusinessResources headingLevel="h2" />;
+        return <BusinessResources headingLevel="h2" country={region.isUS ? 'US' : 'GB'} />;
       case 'project-management':
         navigate('/project-management');
         return null;

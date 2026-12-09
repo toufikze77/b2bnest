@@ -22,6 +22,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { toNumber, toDate, type ImportField } from '@/lib/csvImport';
 import { useActiveOrganization } from '@/contexts/OrganizationContext';
 import { assertActiveOrganization } from '@/lib/activeOrganization';
+import { useRegion } from '@/hooks/useRegion';
+import RegionSettings from '@/components/settings/RegionSettings';
 
 const CONTACT_FIELDS: ImportField[] = [
   { key: 'name', label: 'Name', required: true, match: ['name', 'full name', 'contact'] },
@@ -62,6 +64,7 @@ type Step = { key: string; label: string; description: string; to: string; done:
 const Onboarding = () => {
   const { user } = useAuth();
   const { organizationId, organization } = useActiveOrganization();
+  const region = useRegion();
   const [steps, setSteps] = useState<Step[]>([]);
   const [loadingSteps, setLoadingSteps] = useState(true);
   const [help, setHelp] = useState({ title: '', description: '' });
@@ -86,6 +89,13 @@ const Onboarding = () => {
         count('invoices'),
       ]);
       setSteps([
+        {
+          key: 'country',
+          label: 'Choose where your company is based',
+          description: 'United Kingdom, United States or another country. It decides which tax tools you see.',
+          to: '/settings?tab=region',
+          done: false,
+        },
         {
           key: 'profile',
           label: 'Complete your business profile',
@@ -246,8 +256,12 @@ const Onboarding = () => {
     toast.success('Request sent — our team will get back to you by email.');
   };
 
-  const completed = steps.filter((s) => s.done).length;
-  const pct = steps.length ? Math.round((completed / steps.length) * 100) : 0;
+  // The country step follows the saved answer (and is left out without a company or before the SQL is applied).
+  const shownSteps = steps
+    .filter((s) => s.key !== 'country' || (!!region.organizationId && region.available))
+    .map((s) => (s.key === 'country' ? { ...s, done: region.isSet } : s));
+  const completed = shownSteps.filter((s) => s.done).length;
+  const pct = shownSteps.length ? Math.round((completed / shownSteps.length) * 100) : 0;
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'overview';
 
@@ -256,7 +270,9 @@ const Onboarding = () => {
     { icon: Bell, title: 'Notifications', text: 'Choose which task, project and billing alerts reach your inbox.', to: '/settings' },
     { icon: Plug, title: 'Integrations', text: 'Connect Gmail, Google Calendar, Outlook, WhatsApp and more.', to: '/business-tools' },
     { icon: CreditCard, title: 'Plan & billing', text: 'Compare plans, AI credits and team seats.', to: '/pricing' },
-    { icon: ShieldCheck, title: 'Security & HMRC', text: 'Password, sessions and your HMRC connection settings.', to: '/settings' },
+    region.showUkContent
+      ? { icon: ShieldCheck, title: 'Security & HMRC', text: 'Password, sessions and your HMRC connection settings.', to: '/settings' }
+      : { icon: ShieldCheck, title: 'Security', text: 'Password and sessions.', to: '/settings' },
     { icon: Users, title: 'Team & permissions', text: 'Invite colleagues and set their access level.', to: '/dashboard' },
   ];
 
@@ -298,17 +314,19 @@ const Onboarding = () => {
             </TabsList>
 
             <TabsContent value="overview" className="space-y-6">
+              {/* docs/us-region: the company's country decides its tax tools (UK VAT, US sales tax estimate, or a manual rate). */}
+              {region.organizationId && !region.isSet && region.available && <RegionSettings compact />}
               <Card>
                 <CardHeader>
                   <CardTitle>Your setup progress</CardTitle>
                   <CardDescription>
-                    {user ? `${completed} of ${steps.length} steps complete` : 'Sign in to track your migration progress.'}
+                    {user ? `${completed} of ${shownSteps.length} steps complete` : 'Sign in to track your migration progress.'}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <Progress value={pct} />
                   {loadingSteps && user && <p className="text-sm text-muted-foreground">Checking your workspace…</p>}
-                  {steps.map((s) => (
+                  {shownSteps.map((s) => (
                     <div key={s.key} className="flex items-start justify-between gap-4 rounded-lg border border-border p-4">
                       <div className="flex items-start gap-3">
                         {s.done ? (
@@ -486,7 +504,7 @@ const Onboarding = () => {
                 <CardHeader>
                   <CardTitle>Configuration assistance</CardTitle>
                   <CardDescription>
-                    Need a hand with integrations, HMRC, templates or team permissions? Send us the details.
+                    Need a hand with integrations, {region.showUkContent ? 'HMRC, ' : ''}templates or team permissions? Send us the details.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">

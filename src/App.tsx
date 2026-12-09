@@ -11,6 +11,7 @@ import TwoStepGate from "@/components/twoStep/TwoStepGate";
 import LegacyTwoStepPrompt from "@/components/twoStep/LegacyTwoStepPrompt";
 import { UserSettingsProvider } from "@/hooks/useUserSettings";
 import { OrganizationProvider } from "@/contexts/OrganizationContext";
+import { RegionProvider } from "@/hooks/useRegion";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
@@ -118,6 +119,8 @@ function App() {
         <DemoModeProvider>
         <AssuranceProvider>
         <OrganizationProvider>
+        {/* docs/us-region: the active company's country (UK, US or other); money is formatted en-US for a US company. */}
+        <RegionProvider>
         <UserSettingsProvider>
           <ThemeProvider>
           <Router>
@@ -248,6 +251,7 @@ function App() {
           </Router>
           </ThemeProvider>
         </UserSettingsProvider>
+        </RegionProvider>
         </OrganizationProvider>
         </AssuranceProvider>
         </DemoModeProvider>

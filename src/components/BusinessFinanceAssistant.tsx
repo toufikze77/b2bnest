@@ -43,6 +43,9 @@ import { Tables } from '@/integrations/supabase/types';
 import { LedgerTab } from '@/components/finance/ledger/LedgerTab';
 import { runLedgerAutoSoon, withLedgerAutoRun } from '@/lib/ledgerAutoRun';
 import { useVatRegistration } from '@/hooks/useVatRegistration';
+import { useRegion } from '@/hooks/useRegion';
+import { US_SALES_TAX_DISCLAIMER } from '@/lib/usSalesTax';
+import { SalesTaxSummary } from '@/components/finance/SalesTaxSummary';
 // Type definitions
 type Quote = Tables<'quotes'>;
 type Invoice = Tables<'invoices'>;
@@ -80,6 +83,10 @@ const BusinessFinanceAssistant = () => {
   const { user } = useAuth();
   // Account currency: '' when not set, and then amounts print as plain numbers (never "$").
   const accountCurrency = useAccountCurrency();
+  // docs/us-region: VAT, HMRC and UK payroll are for UK companies only.
+  const region = useRegion();
+  // A US or other-country company is never UK VAT registered: its expenses are saved without VAT questions.
+  const notVatRegistered = () => ({ vat_registered: false, vat_registered_from: null });
   const { organization, organizationId = null, memberships = [] } = useActiveOrganization();
   // Finance phase 3b follow-up 2: which companies are VAT registered (the expense form skips VAT questions for the others).
   const vatRegistration = useVatRegistration([organizationId, ...memberships.map((m) => m.organizationId)]);
@@ -405,6 +412,8 @@ const BusinessFinanceAssistant = () => {
         notes: doc.notes,
         // The company logo, as in the preview. Also used for the emailed PDF (pdfBytes).
         logo_url: doc.logo_url,
+        // docs/us-region: a US company's tax line is "Sales tax (estimate)" with the short disclaimer under the totals.
+        ...(region.isUS ? { tax_label: 'Sales tax (estimate)', tax_note: US_SALES_TAX_DISCLAIMER } : {}),
         // HMRC P4: a recorded invoice prints its VAT per treatment (the lines in items carry each line's VAT). A quote or
         // an invoice that is not recorded has neither, and keeps the single tax line.
         ...(docType === 'invoice' ? {
@@ -528,7 +537,7 @@ const BusinessFinanceAssistant = () => {
     return null;
   };
   const archiveText = archivingDoc ? archiveWording(kindOf(archivingDoc), numberOf(archivingDoc)) : null;
-  const deleteText = deletingDoc ? deleteForeverWording(kindOf(deletingDoc), numberOf(deletingDoc)) : null;
+  const deleteText = deletingDoc ? deleteForeverWording(kindOf(deletingDoc), numberOf(deletingDoc), region.isUK) : null;
   // Email to customer (send-document-email). Available only when the server says sending is switched on;
   // until then the action explains it isn't available yet and nothing is called beyond that check.
   const emailApi = documentEmailApi(supabase as unknown as Parameters<typeof documentEmailApi>[0]);
@@ -624,7 +633,7 @@ const BusinessFinanceAssistant = () => {
     { label: 'Overview', tabs: [{ value: 'dashboard', label: 'Overview' }, { value: 'create', label: 'Create' }] },
     { label: 'Sales', tabs: [{ value: 'quotes', label: 'Quotes' }, { value: 'invoices', label: 'Invoices' }, { value: 'templates', label: 'Templates' }] },
     { label: 'Money out', tabs: [{ value: 'expenses', label: 'Expenses' }, { value: 'outgoings', label: 'Outgoings' }, { value: 'suppliers', label: 'Suppliers' }, { value: 'products', label: 'Products' }] },
-    { label: 'Banking and payroll', tabs: [{ value: 'banking', label: 'Banking' }, { value: 'payroll', label: 'Payroll (UK)' }] },
+    { label: region.isUK ? 'Banking and payroll' : 'Banking', tabs: [{ value: 'banking', label: 'Banking' }, ...(region.isUK ? [{ value: 'payroll' as FinanceTab, label: 'Payroll (UK)' }] : [])] },
     { label: 'Insight', tabs: [{ value: 'reports', label: 'Reports' }, { value: 'analytics', label: 'Analytics' }, { value: 'company-records', label: 'Company records' }] },
     // Finance phase 2 (docs/ledger): plan-gated and decided by the database; the tab itself always shows.
     { label: 'Bookkeeping', tabs: [{ value: 'ledger', label: 'Ledger' }] },
@@ -670,10 +679,10 @@ const BusinessFinanceAssistant = () => {
         ) : (<>
 
         {/* HMRC P4: records without VAT details (left out of VAT figures until fixed). Shown on every tab. */}
-        <VatAttentionPanel invoices={activeInvoices} expenses={expenses} organizationId={organizationId} companyName={organization?.name}
+        {region.isUK && <VatAttentionPanel invoices={activeInvoices} expenses={expenses} organizationId={organizationId} companyName={organization?.name}
           onOpenCompanyRecords={() => changeTab('company-records')}
           onOpenInvoices={() => { changeArchiveView('invoices', 'active'); changeTab('invoices'); setVatFocus((n) => ({ ...n, invoices: n.invoices + 1 })); }}
-          onOpenExpenses={() => { changeTab('expenses'); setVatFocus((n) => ({ ...n, expenses: n.expenses + 1 })); }} />
+          onOpenExpenses={() => { changeTab('expenses'); setVatFocus((n) => ({ ...n, expenses: n.expenses + 1 })); }} />}
 
         <TabsContent value="dashboard" className="mt-0">
           <FinanceOverview quotes={activeQuotes} invoices={activeInvoices} expenses={expenses} {...docState}
@@ -716,7 +725,7 @@ const BusinessFinanceAssistant = () => {
         </TabsContent>
 
         <TabsContent value="invoices" className="mt-0">
-          <DocumentsTable kind="invoice" docs={invoices} numberOf={numberOf} {...docState} onNew={() => startNew('invoice')}
+          <DocumentsTable kind="invoice" ukVat={region.isUK} docs={invoices} numberOf={numberOf} {...docState} onNew={() => startNew('invoice')}
             onView={handleViewDocument} onEdit={handleEditDocument} onDownload={handleDownloadDocument}
             onStatus={(d: Invoice, to) => { void handleStatusChange(d, to); }} onArchive={(d: Invoice) => setArchivingDoc(d)} onRestore={(d: Invoice) => { void handleRestore(d); }} onDeleteForever={(d: Invoice) => setDeletingDoc(d)} busyId={statusBusy}
             view={archiveViews.invoices ? 'archive' : 'active'} onViewChange={(v) => changeArchiveView('invoices', v)}
@@ -734,7 +743,7 @@ const BusinessFinanceAssistant = () => {
 
         <TabsContent value="expenses" className="mt-0">
           <ExpensesTab key={`expenses-${vatFocus.expenses}`} initialFilter={vatFocus.expenses ? 'vat_missing' : undefined} rows={expenses} suppliers={suppliers} {...moneyOutState('expenses', loadExpenses)} api={withLedgerAutoRun(moneyOut('expenses'), (id) => expenses.find((e) => e.id === id)?.organization_id)} onChanged={() => { void loadExpenses(); }} onDownload={downloadExpenses}
-            companies={memberships} organizationId={organizationId} vatRegistration={vatRegistration} />
+            companies={memberships} organizationId={organizationId} vatRegistration={region.isUK ? vatRegistration : notVatRegistered} />
         </TabsContent>
 
         <TabsContent value="outgoings" className="mt-0">
@@ -810,6 +819,7 @@ const BusinessFinanceAssistant = () => {
         </TabsContent>
 
         <TabsContent value="reports" className="mt-0">
+          {region.isUS && <div className="mb-6"><SalesTaxSummary invoices={activeInvoices} /></div>}
           <FinanceReports quotes={activeQuotes} invoices={activeInvoices} expenses={expenses} {...docState} />
         </TabsContent>
 
@@ -818,7 +828,7 @@ const BusinessFinanceAssistant = () => {
         </TabsContent>
 
         <TabsContent value="payroll" className="mt-0">
-          <PayrollUK />
+          {region.isUK ? <PayrollUK /> : <p className="text-sm text-muted-foreground" data-testid="payroll-uk-only">Payroll is a UK tool (PAYE and National Insurance). It is shown to UK companies only.</p>}
         </TabsContent>
 
         <TabsContent value="company-records" className="mt-0">
@@ -948,7 +958,7 @@ const BusinessFinanceAssistant = () => {
                     </div>
                     {Number(selectedDocument.tax_rate) > 0 && (
                       <div className="flex justify-between">
-                        <span>Tax ({selectedDocument.tax_rate}%):</span>
+                        <span>{region.isUS ? 'Sales tax (estimate)' : 'Tax'} ({selectedDocument.tax_rate}%):</span>
                         <span>{formatMoney(Number(selectedDocument.tax_amount) || 0, selectedDocument.currency, { cents: true })}</span>
                       </div>
                     )}

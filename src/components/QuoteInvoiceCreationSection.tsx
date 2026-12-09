@@ -23,8 +23,11 @@ import {
   DEFAULT_TREATMENT, fromPence, INVOICE_VAT_KEYS, isGbp, isMissingColumnError, isRecordedInvoice, isVatTreatment, lineNetPence, sumLines,
   treatmentsIn, VAT_RATES, VAT_SCHEME, VAT_TREATMENT_LABELS, VAT_TREATMENT_SHORT, VAT_TREATMENTS, type VatTreatment,
 } from '@/lib/vat';
+import { useRegion } from '@/hooks/useRegion';
+import { calculateSalesTax, US_SALES_TAX_DISCLAIMER } from '@/lib/usSalesTax';
 
-type DocItem = { id: string; description: string; quantity: number; rate: number; amount: number; vat_treatment: VatTreatment | '' };
+// tax_rate: docs/us-region, US and other-country documents only: this line's own tax rate ('' = the document rate).
+type DocItem = { id: string; description: string; quantity: number; rate: number; amount: number; vat_treatment: VatTreatment | ''; tax_rate: string };
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 interface QuoteInvoiceCreationSectionProps {
@@ -53,6 +56,10 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
   const { user } = useAuth();
   // New documents use the account currency (sent explicitly, never the database default of USD).
   const accountCurrency = useAccountCurrency();
+  // docs/us-region: UK companies keep VAT (per line on invoices) exactly as before. US and other-country companies get
+  // one tax rate per document with an optional rate per line; US calls it "Sales tax" and shows it as an estimate.
+  const region = useRegion();
+  const salesTaxMode = !region.isUK;
   const [isLoading, setIsLoading] = useState(false);
   const [saveAsDraft, setSaveAsDraft] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
@@ -80,11 +87,13 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
   });
 
   const [items, setItems] = useState<DocItem[]>([
-    { id: '1', description: '', quantity: 1, rate: 0, amount: 0, vat_treatment: DEFAULT_TREATMENT }
+    { id: '1', description: '', quantity: 1, rate: 0, amount: 0, vat_treatment: DEFAULT_TREATMENT, tax_rate: '' }
   ]);
   // HMRC P4 (invoices only): the tax point, the date VAT is counted (standard scheme: the invoice date).
   const [taxPointDate, setTaxPointDate] = useState(todayIso());
   const isInvoice = documentType === 'invoice';
+  // HMRC P4 VAT per line: UK invoices only.
+  const vatMode = isInvoice && !salesTaxMode;
   // HMRC P4b: an invoice belongs to a company (organization_id). A new one starts with the active company; an older one
   // with no company must have one chosen before its VAT is recorded. Quotes have no company link.
   const org = useOptionalActiveOrganization();
@@ -176,6 +185,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
           amount: item.amount || 0,
           // An older invoice has no VAT treatment on its lines: the owner chooses one (nothing is guessed).
           vat_treatment: isVatTreatment(item.vat_treatment) ? item.vat_treatment : '',
+          tax_rate: typeof item.tax_rate === 'number' && Number.isFinite(item.tax_rate) ? String(item.tax_rate) : '',
         })));
       }
       // The tax point: as saved, or for an older invoice the date it was created in B2BNEST (shown, editable).
@@ -201,7 +211,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       logo_url: '',
       currency: ''
     });
-    setItems([{ id: '1', description: '', quantity: 1, rate: 0, amount: 0, vat_treatment: DEFAULT_TREATMENT }]);
+    setItems([{ id: '1', description: '', quantity: 1, rate: 0, amount: 0, vat_treatment: DEFAULT_TREATMENT, tax_rate: '' }]);
     setTaxPointDate(todayIso());
     setSaveAsDraft(true);
     setLogoUrl('');
@@ -236,7 +246,8 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       quantity: 1,
       rate: 0,
       amount: 0,
-      vat_treatment: DEFAULT_TREATMENT
+      vat_treatment: DEFAULT_TREATMENT,
+      tax_rate: ''
     }]);
   };
 
@@ -248,7 +259,8 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       quantity: 1,
       rate: product.price,
       amount: calculateItemAmount(1, product.price),
-      vat_treatment: DEFAULT_TREATMENT
+      vat_treatment: DEFAULT_TREATMENT,
+      tax_rate: ''
     }]);
   };
 
@@ -261,7 +273,12 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
   // Quotes keep one tax rate for the document, as before. Invoices (HMRC P4): VAT per line, rounded per line, summed.
   const vatLines = items.map((item) => ({ treatment: (item.vat_treatment || DEFAULT_TREATMENT) as VatTreatment, netPence: lineNetPence(item.quantity, item.rate) || 0 }));
   const vatTotals = sumLines(vatLines);
+  const salesTax = calculateSalesTax(
+    items.map((i) => ({ quantity: i.quantity, rate: i.rate, taxRate: i.tax_rate.trim() === '' ? null : Number(i.tax_rate) })),
+    Number(formData.tax_rate) || 0,
+  );
   const calculateTotals = () => {
+    if (salesTaxMode) return { subtotal: salesTax.subtotal, taxAmount: salesTax.tax, total: salesTax.total };
     if (isInvoice) return { subtotal: fromPence(vatTotals.net), taxAmount: fromPence(vatTotals.vat), total: fromPence(vatTotals.gross) };
     const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
     const taxAmount = (subtotal * Number(formData.tax_rate)) / 100;
@@ -272,11 +289,20 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
 
   const { subtotal, taxAmount, total } = calculateTotals();
   const lineTreatments = Array.from(new Set(items.map((i) => i.vat_treatment)));
-  const mixedRates = isInvoice && lineTreatments.length === 1 && lineTreatments[0] ? false : isInvoice;
-  const wasNotRecorded = isInvoice && !!editingDocument && !isRecordedInvoice(editingDocument);
-  const currency = formData.currency || (editingDocument ? normalizeCurrency(editingDocument.currency) : accountCurrency);
+  const mixedRates = vatMode && lineTreatments.length === 1 && lineTreatments[0] ? false : vatMode;
+  const wasNotRecorded = vatMode && !!editingDocument && !isRecordedInvoice(editingDocument);
+  // A new document in a US company defaults to US dollars; elsewhere to the account currency.
+  const newDocumentCurrency = region.isUS ? 'USD' : accountCurrency;
+  const currency = formData.currency || (editingDocument ? normalizeCurrency(editingDocument.currency) : newDocumentCurrency);
   const fmt = (n: number) => formatMoney(n, currency, { cents: true });
   const currencyOptions = Array.from(new Set([...(accountCurrency ? [accountCurrency] : []), ...Object.keys(CURRENCIES), ...(currency ? [currency] : [])]));
+  const badLineRate = salesTaxMode && items.some((i) => i.tax_rate.trim() !== '' && !(Number(i.tax_rate) >= 0 && Number(i.tax_rate) <= 100));
+
+  // A new US document starts with the company's state + local rate when "apply to new invoices and quotes" is on.
+  useEffect(() => {
+    if (editingDocument || !region.isUS || !region.salesTaxDefault || !region.salesTaxRate) return;
+    setFormData((prev) => (prev.tax_rate === '0' || prev.tax_rate === '' ? { ...prev, tax_rate: String(region.salesTaxRate) } : prev));
+  }, [editingDocument, region.isUS, region.salesTaxDefault, region.salesTaxRate, resetCount]);
 
   const handleSubmit = async () => {
     if (!user) return;
@@ -300,7 +326,11 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       return;
     }
     
-    if (isInvoice && items.some((item) => !item.vat_treatment)) {
+    if (badLineRate) {
+      toast({ title: "Validation Error", description: "A line tax rate must be a number from 0 to 100, or left empty.", variant: "destructive" });
+      return;
+    }
+    if (vatMode && items.some((item) => !item.vat_treatment)) {
       toast({ title: "Validation Error", description: "Choose a VAT treatment for every line.", variant: "destructive" });
       return;
     }
@@ -308,7 +338,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       toast({ title: "Validation Error", description: "Choose the company this invoice belongs to.", variant: "destructive" });
       return;
     }
-    if (isInvoice && !/^\d{4}-\d{2}-\d{2}$/.test(taxPointDate)) {
+    if (vatMode && !/^\d{4}-\d{2}-\d{2}$/.test(taxPointDate)) {
       toast({ title: "Validation Error", description: "Enter the tax point date (the date VAT is counted).", variant: "destructive" });
       return;
     }
@@ -325,6 +355,10 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
           net: fromPence(line.net), vat: fromPence(line.vat), gross: fromPence(line.gross) };
       });
       const singleTreatment = lineTreatments.length === 1 && isVatTreatment(lineTreatments[0]) ? lineTreatments[0] : null;
+      // docs/us-region: US / other-country lines keep their own rate (when set) and tax; no VAT fields at all.
+      const salesTaxItems = items.map(({ vat_treatment: _t, tax_rate: lineRate, ...rest }, i) => ({
+        ...rest, amount: salesTax.lines[i].net, ...(lineRate.trim() !== '' ? { tax_rate: Number(lineRate) } : {}), tax: salesTax.lines[i].tax,
+      }));
       const documentData = {
         user_id: user.id,
         client_name: formData.client_name,
@@ -332,9 +366,9 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
         client_address: formData.client_address,
         company_name: formData.company_name,
         company_address: formData.company_address,
-        items: isInvoice ? invoiceItems : items.map(({ vat_treatment: _t, ...rest }) => rest),
+        items: salesTaxMode ? salesTaxItems : isInvoice ? invoiceItems : items.map(({ vat_treatment: _t, tax_rate: _r, ...rest }) => rest),
         subtotal: subtotal,
-        tax_rate: isInvoice ? (singleTreatment ? VAT_RATES[singleTreatment] : 0) : Number(formData.tax_rate),
+        tax_rate: vatMode ? (singleTreatment ? VAT_RATES[singleTreatment] : 0) : Number(formData.tax_rate) || 0,
         tax_amount: taxAmount,
         total_amount: total,
         notes: formData.notes,
@@ -349,9 +383,8 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
         ...(documentType === 'invoice' && {
           due_date: formData.due_date || null,
           invoice_number: editingDocument?.invoice_number || `INV-${Date.now()}`,
-          tax_point_date: taxPointDate,
-          vat_scheme: VAT_SCHEME,
-          vat_status: 'recorded',
+          // UK: VAT recorded (HMRC P4). US / other: no VAT is recorded, so it never reaches a VAT return.
+          ...(vatMode ? { tax_point_date: taxPointDate, vat_scheme: VAT_SCHEME, vat_status: 'recorded' } : { vat_status: 'not_recorded' }),
           ...(askCompany && companyId ? { organization_id: companyId } : {}),
         })
       };
@@ -550,8 +583,8 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                 rows={3}
               />
             </div>
-            {!isInvoice && <div>
-              <Label htmlFor="tax_rate">Tax Rate (%)</Label>
+            {(!isInvoice || salesTaxMode) && <div>
+              <Label htmlFor="tax_rate">{region.isUS ? 'Sales tax rate (%)' : 'Tax Rate (%)'}</Label>
               <Input
                 id="tax_rate"
                 type="number"
@@ -562,6 +595,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                 onChange={(e) => setFormData(prev => ({ ...prev, tax_rate: e.target.value }))}
                 placeholder="0"
               />
+              {region.isUS && <p className="mt-1 text-small text-muted-foreground" data-testid="doc-sales-tax-note">An estimate from your state and local rate (Settings, Country &amp; tax). {US_SALES_TAX_DISCLAIMER}</p>}
             </div>}
           </div>
         </div>
@@ -588,7 +622,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
               </SelectContent>
             </Select>
             <p id="doc_currency_help" className="mt-1 text-small text-muted-foreground">
-              {editingDocument ? 'This document keeps the currency it was saved in unless you change it.' : 'Defaults to your account currency. Change it for this document only.'}
+              {editingDocument ? 'This document keeps the currency it was saved in unless you change it.' : region.isUS ? 'Defaults to US dollars for a US company. Change it for this document only.' : 'Defaults to your account currency. Change it for this document only.'}
             </p>
           </div>
           {documentType === 'invoice' && (
@@ -610,10 +644,10 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                 <option value="" disabled>Choose a company</option>
                 {companies.map((c) => <option key={c.organizationId} value={c.organizationId}>{c.name}</option>)}
               </select>
-              <p id="invoice_company_help" className="mt-1 text-small text-muted-foreground">{editingDocument ? 'This invoice has no company yet. Choose the one it belongs to: its VAT is recorded for that company.' : 'The company this invoice belongs to.'}</p>
+              <p id="invoice_company_help" className="mt-1 text-small text-muted-foreground">{editingDocument ? `This invoice has no company yet. Choose the one it belongs to${vatMode ? ': its VAT is recorded for that company' : ''}.` : 'The company this invoice belongs to.'}</p>
             </div>
           )}
-          {isInvoice && (
+          {vatMode && (
             <div>
               <Label htmlFor="tax_point_date">Tax point date (VAT) *</Label>
               <Input id="tax_point_date" type="date" value={taxPointDate} onChange={(e) => setTaxPointDate(e.target.value)} aria-describedby="tax_point_help" required />
@@ -621,12 +655,12 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
             </div>
           )}
         </div>
-        {isInvoice && wasNotRecorded && (
+        {vatMode && wasNotRecorded && (
           <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-50" data-testid="invoice-vat-not-recorded">
             This invoice was saved before VAT was recorded per line. Check the tax point date and choose a VAT treatment for each line, then save to record its VAT.
           </p>
         )}
-        {isInvoice && currency && !isGbp(currency) && (
+        {vatMode && currency && !isGbp(currency) && (
           <p className="text-sm text-muted-foreground" data-testid="invoice-not-gbp">This invoice is in {currency}. Its VAT is kept as entered, but invoices not in GBP are left out of VAT returns until currency conversion exists.</p>
         )}
 
@@ -698,7 +732,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
           <div className="space-y-3">
             {items.map((item) => (
               <div key={item.id} className="grid grid-cols-12 gap-3 items-end">
-                <div className={isInvoice ? 'col-span-12 md:col-span-3' : 'col-span-5'}>
+                <div className={isInvoice || salesTaxMode ? 'col-span-12 md:col-span-3' : 'col-span-5'}>
                   <Label htmlFor={`desc-${item.id}`}>Description *</Label>
                   <Input
                     id={`desc-${item.id}`}
@@ -729,7 +763,15 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                     onChange={(e) => updateItem(item.id, 'rate', Number(e.target.value))}
                   />
                 </div>
-                {isInvoice && (
+                {salesTaxMode && (
+                  <div className="col-span-6 md:col-span-2">
+                    <Label htmlFor={`linetax-${item.id}`}>{region.isUS ? 'Sales tax %' : 'Tax %'}</Label>
+                    <Input id={`linetax-${item.id}`} inputMode="decimal" value={item.tax_rate} placeholder={formData.tax_rate || '0'}
+                      aria-label={`Tax rate for this line (empty = ${formData.tax_rate || 0}%)`}
+                      onChange={(e) => updateItem(item.id, 'tax_rate', e.target.value)} />
+                  </div>
+                )}
+                {vatMode && (
                   <div className="col-span-6 md:col-span-2">
                     <Label htmlFor={`vat-${item.id}`}>VAT *</Label>
                     <select id={`vat-${item.id}`} value={item.vat_treatment} onChange={(e) => updateItem(item.id, 'vat_treatment', e.target.value)}
@@ -740,7 +782,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                   </div>
                 )}
                 <div className="col-span-2">
-                  <Label htmlFor={`amount-${item.id}`}>{isInvoice ? 'Net' : 'Amount'}</Label>
+                  <Label htmlFor={`amount-${item.id}`}>{vatMode ? 'Net' : 'Amount'}</Label>
                   <Input
                     id={`amount-${item.id}`}
                     value={fmt(item.amount)}
@@ -766,10 +808,10 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
         {/* Totals */}
         <div className="space-y-2 pt-4 border-t">
           <div className="flex justify-between text-sm">
-            <span>{isInvoice ? 'Net total:' : 'Subtotal:'}</span>
+            <span>{vatMode ? 'Net total:' : 'Subtotal:'}</span>
             <span>{fmt(subtotal)}</span>
           </div>
-          {isInvoice && (
+          {vatMode && (
             <div className="space-y-1" data-testid="invoice-vat-groups">
               {treatmentsIn(vatTotals).map((t) => {
                 const g = vatTotals.byTreatment[t]!;
@@ -786,7 +828,16 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
               </div>
             </div>
           )}
-          {!isInvoice && Number(formData.tax_rate) > 0 && (
+          {salesTaxMode && (
+            <div className="space-y-1" data-testid="doc-sales-tax-total">
+              <div className="flex justify-between text-sm">
+                <span>{region.isUS ? 'Sales tax (estimate)' : 'Tax'} ({salesTax.mode === 'mixed' ? 'mixed rates' : `${Number(formData.tax_rate) || 0}%`}):</span>
+                <span>{fmt(taxAmount)}</span>
+              </div>
+              {region.isUS && <p className="text-small text-muted-foreground">{US_SALES_TAX_DISCLAIMER}</p>}
+            </div>
+          )}
+          {!salesTaxMode && !isInvoice && Number(formData.tax_rate) > 0 && (
             <div className="flex justify-between text-sm">
               <span>Tax ({formData.tax_rate}%):</span>
               <span>{fmt(taxAmount)}</span>
