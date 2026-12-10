@@ -94,6 +94,8 @@ const PRODUCTION_VERIFY_JWT_FALSE = [
   // Added 28 Nov 2026, not yet deployed: the Apple Calendar feed (public, checked by its link token) and its manager
   // (checks the caller itself).
   'calendar-feed', 'calendar-feed-manage',
+  // Added 10 Dec 2026, not yet deployed: AI answers for signed-out visitors (docs/public-ai-help); public by design.
+  'public-help-ai',
 ];
 /** verify_jwt per [functions.<name>] section (undefined when the function has no entry or no verify_jwt line). */
 function verifyJwtSettings(toml: string): Map<string, boolean> {

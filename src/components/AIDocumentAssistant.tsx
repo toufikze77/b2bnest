@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { HelpCircle, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import ChatInput from './assistant/ChatInput';
 import ChatMessage from './assistant/ChatMessage';
-import { answerQuestion, HELP_LINK, CONTACT_LINK, HELP_TOPICS, type HelpLink } from '@/lib/helpAssistant';
+import { answerQuestion, HELP_LINK, CONTACT_LINK, HELP_TOPICS, UNKNOWN_ANSWER, type HelpLink } from '@/lib/helpAssistant';
+import {
+  AI_ANSWER_LINKS, AI_LIMITED_LINKS, AI_PRIVACY_NOTE, askPublicAi, publicAiAvailable, THINKING_TEXT, type PublicAiResult,
+} from '@/lib/publicHelpAi';
 
 interface Message {
   id: string;
@@ -11,6 +15,8 @@ interface Message {
   links?: HelpLink[];
   quickActions?: string[];
   timestamp: Date;
+  ai?: boolean;
+  pending?: boolean;
 }
 
 interface AIDocumentAssistantProps {
@@ -29,28 +35,70 @@ const WELCOME: Message = {
   timestamp: new Date(),
 };
 
-/** Homepage help assistant: a keyword-based helper (not an AI). Answers come from src/lib/helpAssistant.ts. */
+const unknownMessage = (id: string): Message => ({
+  id, type: 'assistant', content: UNKNOWN_ANSWER.text, links: UNKNOWN_ANSWER.links, quickActions: UNKNOWN_ANSWER.suggestions, timestamp: new Date(),
+});
+
+/** What the widget shows for an AI result (docs/public-ai-help). Off or failed: the usual "I don't know" answer. */
+function aiMessage(id: string, r: PublicAiResult): Message {
+  switch (r.kind) {
+    case 'answer': return { id, type: 'assistant', content: r.text, links: AI_ANSWER_LINKS, ai: true, timestamp: new Date() };
+    case 'limited': return { id, type: 'assistant', content: r.text, links: AI_LIMITED_LINKS, timestamp: new Date() };
+    case 'wait': case 'too_long': return { id, type: 'assistant', content: r.text, timestamp: new Date() };
+    default: return unknownMessage(id);
+  }
+}
+
+/**
+ * Homepage help assistant. Fixed answers first (src/lib/helpAssistant.ts: no AI call, no cost). docs/public-ai-help:
+ * when the public-help-ai function says AI mode is on and nobody is signed in, questions the fixed answers don't
+ * recognise go to the AI, labelled "AI answer. May be wrong.". Until that answer arrives (or when it is off), the
+ * assistant behaves exactly as before.
+ */
 const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([WELCOME]);
   const [inputValue, setInputValue] = useState('');
+  const [aiOn, setAiOn] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [messages]);
 
+  // Ask once per opening whether AI mode is on (read-only, no cost). Anything unclear keeps it off.
+  useEffect(() => {
+    if (!isOpen) return;
+    let live = true;
+    void publicAiAvailable().then((on) => { if (live) setAiOn(on); });
+    return () => { live = false; };
+  }, [isOpen]);
+
   const ask = (messageText?: string) => {
     const text = (messageText ?? inputValue).trim();
-    if (!text) return;
+    if (!text || waiting) return;
     const answer = answerQuestion(text);
     const now = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      { id: `${now}_user`, type: 'user', content: text, timestamp: new Date() },
-      { id: `${now}_assistant`, type: 'assistant', content: answer.text, links: answer.links, quickActions: answer.suggestions, timestamp: new Date() },
-    ]);
+    const user: Message = { id: `${now}_user`, type: 'user', content: text, timestamp: new Date() };
     setInputValue('');
+    if (answer !== UNKNOWN_ANSWER || !aiOn) {
+      setMessages((prev) => [
+        ...prev,
+        user,
+        { id: `${now}_assistant`, type: 'assistant', content: answer.text, links: answer.links, quickActions: answer.suggestions, timestamp: new Date() },
+      ]);
+      return;
+    }
+    // Not a fixed answer, and AI mode is on: "Thinking…" in the same bubble the answer replaces (no layout jump).
+    const id = `${now}_assistant`;
+    setMessages((prev) => [...prev, user, { id, type: 'assistant', content: THINKING_TEXT, pending: true, ai: true, timestamp: new Date() }]);
+    setWaiting(true);
+    void askPublicAi(text, honeypot).then((r) => {
+      if (r.kind === 'off') setAiOn(false);
+      setMessages((prev) => prev.map((m) => (m.id === id ? aiMessage(id, r) : m)));
+    }).finally(() => setWaiting(false));
   };
 
   if (!isOpen) {
@@ -81,7 +129,7 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
               </div>
               <div>
                 <h2 className="text-lg font-semibold">Help assistant</h2>
-                <p className="text-sm text-blue-100">Answers to common questions. Not an AI.</p>
+                <p className="text-sm text-blue-100">{aiOn ? 'Fixed answers to common questions, AI answers for the rest.' : 'Answers to common questions. Not an AI.'}</p>
               </div>
             </div>
             <button
@@ -103,7 +151,14 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
         </div>
 
         <div className="flex-shrink-0 border-t border-border">
-          <ChatInput value={inputValue} onChange={setInputValue} onSend={() => ask()} />
+          {/* Honeypot: people never see or fill this; a bot that fills every field gets no AI answer. */}
+          <input
+            type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-px w-px opacity-0" data-testid="assistant-hp"
+          />
+          <ChatInput value={inputValue} onChange={setInputValue} onSend={() => ask()} busy={waiting} {...(aiOn ? {
+            footer: <>{AI_PRIVACY_NOTE} <Link to="/privacy#help-assistant-ai" className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Privacy</Link></>,
+          } : {})} />
         </div>
       </div>
     </div>

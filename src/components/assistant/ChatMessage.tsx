@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
+import { AI_ANSWER_LABEL } from '@/lib/publicHelpAi';
 
 interface Message {
   id: string;
@@ -8,6 +9,9 @@ interface Message {
   links?: { label: string; to: string }[];
   quickActions?: string[];
   timestamp: Date;
+  /** docs/public-ai-help: an AI answer (labelled), or the "Thinking…" placeholder while it is on its way. */
+  ai?: boolean;
+  pending?: boolean;
 }
 
 interface ChatMessageProps {
@@ -32,7 +36,10 @@ const ChatMessage = ({ message, onQuickActionClick }: ChatMessageProps) => {
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="whitespace-pre-line text-sm leading-relaxed">{message.content}</p>
+            {message.ai && !message.pending && (
+              <p className="mb-1 text-xs font-medium text-muted-foreground" data-testid="ai-answer-label">{AI_ANSWER_LABEL}</p>
+            )}
+            <p className="whitespace-pre-line text-sm leading-relaxed" {...(message.pending ? { role: 'status', 'data-testid': 'ai-thinking' } : {})}>{message.content}</p>
 
             {message.links && message.links.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
