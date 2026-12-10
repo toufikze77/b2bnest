@@ -6,16 +6,32 @@ import { adminRpc, formatBytes, formatMoney, percentChange } from '@/lib/adminAp
 import { ledgerIsEmpty, metricForCard, metricPath, type AiSummary } from '@/lib/adminMetrics';
 import { fmtUsd } from '@/lib/adminMetricsCore';
 import { Skeleton } from '@/components/ui/skeleton';
+import AiSpendCard, { AiSpendBanner } from '@/components/admin/AiSpendCard';
+import LeadsSummaryCard from '@/components/admin/LeadsSummaryCard';
+import { isLeadsSummary, type LeadsSummary } from '@/lib/leads';
+import { isAiSpendMonth, type AiSpendMonth } from '@/lib/aiSpend';
 import {
   Users, UserCheck, UserPlus, Building2, CreditCard, Gift, BadgePoundSterling, Wallet,
   Brain, FolderKanban, FileText, HardDrive, LifeBuoy, MessagesSquare, TrendingUp,
 } from 'lucide-react';
+
+export const NOT_READY = 'Not available yet: the database changes for this card are not applied.';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Phase 36: the AI card reads the AI credit ledger (Phase 35). Missing or failing: the card falls back to conversations.
   const [ledger, setLedger] = useState<AiSummary | null>(null);
+  // docs/leads-ai-spend: AI spend this month (banner + card) and the Leads card. Until the SQL is applied they say so.
+  const [spend, setSpend] = useState<AiSpendMonth | null>(null);
+  const [spendError, setSpendError] = useState<string | null>(null);
+  const [leads, setLeads] = useState<LeadsSummary | null>(null);
+  const [leadsError, setLeadsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    adminRpc<unknown>('admin_ai_spend_month').then((v) => (isAiSpendMonth(v) ? setSpend(v) : setSpendError(NOT_READY))).catch(() => setSpendError(NOT_READY));
+    adminRpc<unknown>('admin_leads_summary').then((v) => (isLeadsSummary(v) ? setLeads(v) : setLeadsError(NOT_READY))).catch(() => setLeadsError(NOT_READY));
+  }, []);
 
   useEffect(() => {
     adminRpc<Record<string, unknown>>('admin_overview_stats').then(setStats).catch((e) => setError(e.message));
@@ -67,6 +83,11 @@ export default function AdminDashboard() {
   return (
     <>
       <AdminPageHeader title="Platform Overview" description="Live snapshot of B2BNest usage, revenue and activity." />
+      <AiSpendBanner spend={spend} />
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <AiSpendCard spend={spend} error={spendError} />
+        <LeadsSummaryCard summary={leads} error={leadsError} />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {cards.map((c) => {
           const metric = metricForCard(c.label);

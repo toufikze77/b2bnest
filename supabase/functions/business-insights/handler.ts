@@ -11,6 +11,7 @@
 //   result carries basis: "example_figures" (cost, documents) or "general" (industry trends) so the screen labels it.
 import type { AccessCheck } from "../_shared/access.ts";
 import { AI_CONTEXT_FIELD_MAX_LENGTH } from "../_shared/ai-limits.ts";
+import { newRequestId, readUsage, recordUsageBestEffort, type Usage, type UsageRow } from "../_shared/ai-ledger.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -31,6 +32,9 @@ export interface Deps {
   /** Inserts one public.business_insights row and returns it. */
   saveInsight: (row: { user_id: string; insight_type: string; data: Record<string, unknown>; confidence_score: number; expires_at: string }) => Promise<Record<string, unknown>>;
   timeoutMs?: number;
+  /** record_ai_usage (docs/leads-ai-spend): the call's tokens and cost in the AI ledger, so the monthly AI spend includes
+   *  it. Usage only: this function takes no credits. Best effort; never changes the answer. */
+  recordUsage?: (row: UsageRow) => Promise<unknown>;
 }
 
 export const AI_FAILED = "The AI service didn't return a usable analysis, so nothing was saved. No credit was used. Please try again.";
@@ -102,9 +106,15 @@ const SHAPES: Record<AnalysisType, (o: unknown) => boolean> = {
 export const validAnalysis = (type: AnalysisType, o: unknown) => SHAPES[type](o);
 
 /** The parsed, validated analysis, or a reason code. Never throws. */
-export async function readAnalysis(res: Response, type: AnalysisType): Promise<{ ok: true; analysis: Obj } | { ok: false; reason: string }> {
+export async function readAnalysis(res: Response, type: AnalysisType): Promise<({ ok: true; analysis: Obj } | { ok: false; reason: string }) & { usage?: Usage | null }> {
   if (!res.ok) return { ok: false, reason: "openai_status" };
   const body = await res.json().catch(() => null) as { choices?: { message?: { content?: unknown }; finish_reason?: string }[] } | null;
+  const usage = readUsage(body);
+  const r = readChoice(body, type);
+  return { ...r, usage };
+}
+
+function readChoice(body: { choices?: { message?: { content?: unknown }; finish_reason?: string }[] } | null, type: AnalysisType): { ok: true; analysis: Obj } | { ok: false; reason: string } {
   const choice = body?.choices?.[0];
   const content = choice?.message?.content;
   if (typeof content !== "string" || !content.trim()) return { ok: false, reason: "empty_answer" };
@@ -156,6 +166,13 @@ export function makeHandler(deps: Deps) {
     } catch (e) {
       result = { ok: false, reason: e instanceof DOMException && e.name === "AbortError" ? "timeout" : "network" };
     } finally { clearTimeout(timer); }
+    if (result.usage) {
+      const usageNotRecorded = () => console.error("business-insights: usage not recorded", { type });
+      await recordUsageBestEffort(deps.recordUsage, {
+        userId, requestId: newRequestId(), feature: "business_insights", docType: null, model: MODEL,
+        promptTokens: result.usage.promptTokens, completionTokens: result.usage.completionTokens,
+      }, usageNotRecorded);
+    }
 
     if (!result.ok) {
       console.error("business-insights: no usable analysis", { type, reason: result.reason, status });

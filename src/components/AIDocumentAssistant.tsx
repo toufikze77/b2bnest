@@ -3,10 +3,14 @@ import { HelpCircle, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ChatInput from './assistant/ChatInput';
 import ChatMessage from './assistant/ChatMessage';
+import LeadForm from './assistant/LeadForm';
 import { answerQuestion, HELP_LINK, CONTACT_LINK, HELP_TOPICS, UNKNOWN_ANSWER, type HelpLink } from '@/lib/helpAssistant';
 import {
   AI_ANSWER_LINKS, AI_LIMITED_LINKS, AI_PRIVACY_NOTE, askPublicAi, publicAiAvailable, THINKING_TEXT, type PublicAiResult,
 } from '@/lib/publicHelpAi';
+import {
+  forgetDetailsGiven, hasGivenDetails, LEAD_FAILED_TEXT, rememberDetailsGiven, submitLead, type LeadErrors, type LeadInput,
+} from '@/lib/leads';
 
 interface Message {
   id: string;
@@ -53,7 +57,8 @@ function aiMessage(id: string, r: PublicAiResult): Message {
  * Homepage help assistant. Fixed answers first (src/lib/helpAssistant.ts: no AI call, no cost). docs/public-ai-help:
  * when the public-help-ai function says AI mode is on and nobody is signed in, questions the fixed answers don't
  * recognise go to the AI, labelled "AI answer. May be wrong.". Until that answer arrives (or when it is off), the
- * assistant behaves exactly as before.
+ * assistant behaves exactly as before. docs/leads-ai-spend: before the first AI answer the visitor gives name + email
+ * (the marketing tick is separate and optional); "Not now" gives the usual "I don't know" answer.
  */
 const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -62,6 +67,11 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
   const [aiOn, setAiOn] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [honeypot, setHoneypot] = useState('');
+  // The question waiting for name + email, and the form's state.
+  const [leadFor, setLeadFor] = useState<string | null>(null);
+  const [leadBusy, setLeadBusy] = useState(false);
+  const [leadMessage, setLeadMessage] = useState<string | null>(null);
+  const [leadError, setLeadError] = useState<LeadErrors | undefined>(undefined);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,9 +86,54 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
     return () => { live = false; };
   }, [isOpen]);
 
+  const openLeadForm = (question: string) => {
+    setLeadMessage(null); setLeadError(undefined); setLeadFor(question);
+  };
+
+  // "Thinking…" in the same bubble the answer replaces (no layout jump).
+  const runAi = (text: string) => {
+    const id = `${Date.now()}_assistant`;
+    setMessages((prev) => [...prev, { id, type: 'assistant', content: THINKING_TEXT, pending: true, ai: true, timestamp: new Date() }]);
+    setWaiting(true);
+    void askPublicAi(text, honeypot).then((r) => {
+      if (r.kind === 'off') setAiOn(false);
+      if (r.kind === 'lead_required') {
+        // The server doesn't know this browser (details deleted, or a new browser id): ask again.
+        forgetDetailsGiven();
+        setMessages((prev) => prev.filter((m) => m.id !== id));
+        openLeadForm(text);
+        return;
+      }
+      setMessages((prev) => prev.map((m) => (m.id === id ? aiMessage(id, r) : m)));
+    }).finally(() => setWaiting(false));
+  };
+
+  const onLeadSubmit = (v: LeadInput) => {
+    const question = leadFor;
+    if (!question) return;
+    setLeadBusy(true); setLeadMessage(null); setLeadError(undefined);
+    void submitLead(v, honeypot).then((r) => {
+      switch (r.kind) {
+        case 'saved': rememberDetailsGiven(); setLeadFor(null); runAi(question); break;
+        case 'invalid': setLeadError(r.field === 'name' ? { name: 'Check your name.' } : { email: 'Enter a valid email address, like name@example.com.' }); break;
+        case 'limited':
+          setLeadFor(null);
+          setMessages((prev) => [...prev, { id: `${Date.now()}_assistant`, type: 'assistant', content: r.text, links: AI_LIMITED_LINKS, timestamp: new Date() }]);
+          break;
+        case 'off': setAiOn(false); setLeadFor(null); setMessages((prev) => [...prev, unknownMessage(`${Date.now()}_assistant`)]); break;
+        default: setLeadMessage(LEAD_FAILED_TEXT);
+      }
+    }).finally(() => setLeadBusy(false));
+  };
+
+  const onLeadCancel = () => {
+    setLeadFor(null);
+    setMessages((prev) => [...prev, unknownMessage(`${Date.now()}_assistant`)]);
+  };
+
   const ask = (messageText?: string) => {
     const text = (messageText ?? inputValue).trim();
-    if (!text || waiting) return;
+    if (!text || waiting || leadFor !== null) return;
     const answer = answerQuestion(text);
     const now = Date.now();
     const user: Message = { id: `${now}_user`, type: 'user', content: text, timestamp: new Date() };
@@ -91,14 +146,10 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
       ]);
       return;
     }
-    // Not a fixed answer, and AI mode is on: "Thinking…" in the same bubble the answer replaces (no layout jump).
-    const id = `${now}_assistant`;
-    setMessages((prev) => [...prev, user, { id, type: 'assistant', content: THINKING_TEXT, pending: true, ai: true, timestamp: new Date() }]);
-    setWaiting(true);
-    void askPublicAi(text, honeypot).then((r) => {
-      if (r.kind === 'off') setAiOn(false);
-      setMessages((prev) => prev.map((m) => (m.id === id ? aiMessage(id, r) : m)));
-    }).finally(() => setWaiting(false));
+    // Not a fixed answer, and AI mode is on: name + email first (once per browser), then the AI.
+    setMessages((prev) => [...prev, user]);
+    if (!hasGivenDetails()) { openLeadForm(text); return; }
+    runAi(text);
   };
 
   if (!isOpen) {
@@ -147,6 +198,9 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
           {messages.map((message) => (
             <ChatMessage key={message.id} message={message} onQuickActionClick={ask} />
           ))}
+          {leadFor !== null && (
+            <LeadForm onSubmit={onLeadSubmit} onCancel={onLeadCancel} busy={leadBusy} message={leadMessage} serverError={leadError} />
+          )}
           <div ref={messagesEndRef} />
         </div>
 
@@ -156,7 +210,7 @@ const AIDocumentAssistant = (_props: AIDocumentAssistantProps) => {
             type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={honeypot}
             onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-px w-px opacity-0" data-testid="assistant-hp"
           />
-          <ChatInput value={inputValue} onChange={setInputValue} onSend={() => ask()} busy={waiting} {...(aiOn ? {
+          <ChatInput value={inputValue} onChange={setInputValue} onSend={() => ask()} busy={waiting || leadFor !== null} {...(aiOn ? {
             footer: <>{AI_PRIVACY_NOTE} <Link to="/privacy#help-assistant-ai" className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Privacy</Link></>,
           } : {})} />
         </div>

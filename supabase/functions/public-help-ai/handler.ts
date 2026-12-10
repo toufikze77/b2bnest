@@ -2,13 +2,16 @@
 // cost and abuse limits. Request handling lives here with its dependencies injected, so tests never call OpenAI or
 // the database. index.ts wires the real ones.
 //
-// Order: method → allowed Origin → body → kill switch (PUBLIC_HELP_AI_ENABLED) → status mode → honeypot → input
-// checks → instruction-probing check (no model call) → limits (public_help_ai_take: visitor, IP, daily total, one in
-// flight, minimum gap) → model call (12 s, ~250 tokens) → public_help_ai_done (always).
-// Nothing personal is logged or stored: the visitor id and the IP are only ever turned into HMACs, and logs hold reason
-// codes and lengths. OpenAI gets the system prompt and the question only, never an identifier.
+// Order: method → allowed Origin → body → kill switch (PUBLIC_HELP_AI_ENABLED) → automatic spend pause
+// (docs/leads-ai-spend) → status mode → honeypot → lead mode (name + email, docs/leads-ai-spend) or input checks →
+// lead required (public_lead_touch; keeps the first question) → instruction-probing check (no model call) → limits
+// (public_help_ai_take: visitor, IP, daily total, one in flight, minimum gap) → model call (12 s, ~250 tokens) →
+// public_help_ai_done (always) → the call's cost in the AI ledger (record_ai_usage, no user).
+// Logs hold reason codes and lengths only. The visitor id and the IP are only ever turned into HMACs. The name and email
+// go only to the database (public_lead_submit). OpenAI gets the system prompt and the question only, never an identifier,
+// name or email.
 import { MODEL, readCompletion } from "../ai-assistant/handler.ts";
-import type { Usage } from "../_shared/ai-ledger.ts";
+import { newRequestId, recordUsageBestEffort, type UsageRow, type Usage } from "../_shared/ai-ledger.ts";
 import { INSTRUCTIONS_REPLY, visitorSystemPrompt } from "./prompt.ts";
 
 /** Every number here can be changed without touching the logic. */
@@ -33,6 +36,23 @@ export const BUSY_MESSAGE = "One moment: I'm still answering your last question.
 export const TOO_SOON_MESSAGE = "Please wait a few seconds before asking another question.";
 export const QUESTION_TOO_LONG = `Please keep your question under ${LIMITS.QUESTION_MAX_CHARS} characters.`;
 
+/** Name + email before AI answers (docs/leads-ai-spend). The same values are in src/lib/leads.ts (a test keeps them equal). */
+export const LEAD = Object.freeze({
+  NAME_MAX_CHARS: 80,
+  EMAIL_MAX_CHARS: 254,
+  /** Lead forms accepted per hashed IP per UTC day, and in total. */
+  IP_PER_DAY: 10,
+  TOTAL_PER_DAY: 300,
+  /** The wording version of the form and its marketing checkbox; change it whenever that wording changes. */
+  CONSENT_VERSION: "lead-form-v1",
+  LANGUAGE: "en-GB",
+});
+export const LEAD_LIMITED_MESSAGE =
+  "We can't take more details from here today. Please use the Contact page, or start a free trial.";
+/** Plain email check (the database checks the same pattern): something@something.tld, no spaces. */
+export const EMAIL_PATTERN = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+const SOURCE_PATH = /^\/[A-Za-z0-9/_-]{0,100}$/;
+
 const VISITOR_ID = /^[A-Za-z0-9_-]{16,64}$/;
 /** Requests to see or change the instructions: answered with INSTRUCTIONS_REPLY, without spending a model call. */
 const PROBING = [
@@ -45,6 +65,8 @@ export const isProbing = (q: string) => PROBING.some((re) => re.test(q));
 
 export type TakeReason = "busy" | "too_soon" | "visitor_limit" | "ip_limit" | "daily_limit";
 export type TakeResult = { ok: true } | { ok: false; reason: TakeReason };
+export interface Lead { name: string; email: string; marketing: boolean; consentVersion: string; source: string; language: string }
+export type LeadResult = { ok: true } | { ok: false; reason: "ip_limit" | "daily_limit" };
 
 export interface Deps {
   /** PUBLIC_HELP_AI_ENABLED === "true". */
@@ -58,6 +80,14 @@ export interface Deps {
   take: (visitorHash: string, ipHash: string) => Promise<TakeResult>;
   done: (visitorHash: string, usage: Usage | null) => Promise<unknown>;
   openai: (body: Record<string, unknown>, signal: AbortSignal) => Promise<Response>;
+  /** public_lead_submit: stores (or updates) the lead and links this hashed browser to it. */
+  submitLead: (visitorHash: string, ipHash: string, lead: Lead) => Promise<LeadResult>;
+  /** public_lead_touch: true when this hashed browser has given name + email (and keeps their first question). */
+  touchLead: (visitorHash: string, question: string) => Promise<boolean>;
+  /** public_help_ai_paused: the automatic pause at 100% of the AI spend threshold. An error counts as not paused. */
+  isPaused: () => Promise<boolean>;
+  /** record_ai_usage with no user, so the monthly AI spend includes these calls. Best effort. */
+  recordUsage?: (row: UsageRow) => Promise<unknown>;
   log?: (event: string, meta?: Record<string, unknown>) => void;
   timeoutMs?: number;
 }
@@ -88,8 +118,41 @@ export function tidyAnswer(text: string): string {
   return (end > 200 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`).trim();
 }
 
+async function hashes(hmac: Deps["hmac"], secret: string, visitorId: string, headers: Headers) {
+  return {
+    visitorHash: await hmac(secret, `visitor:${visitorId}`),
+    ipHash: await hmac(secret, `ip:${clientIp(headers)}`),
+  };
+}
+
+/** The lead form's fields, checked. { error } when something is wrong (the code says what, never echoing the value). */
+export function readLead(body: Record<string, unknown>): Lead | { error: string } {
+  const name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim() : "";
+  if (name.length < 1 || name.length > LEAD.NAME_MAX_CHARS) return { error: "invalid_name" };
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (email.length < 6 || email.length > LEAD.EMAIL_MAX_CHARS || !EMAIL_PATTERN.test(email)) return { error: "invalid_email" };
+  // Marketing is optional and separate: it must be a real true/false, never assumed.
+  if (typeof body.marketing !== "boolean") return { error: "invalid_consent" };
+  if (body.consentVersion !== LEAD.CONSENT_VERSION || body.language !== LEAD.LANGUAGE) return { error: "invalid_consent" };
+  const source = typeof body.source === "string" && SOURCE_PATH.test(body.source) ? body.source : "/";
+  return { name, email, marketing: body.marketing, consentVersion: LEAD.CONSENT_VERSION, source, language: LEAD.LANGUAGE };
+}
+
 export function makeHandler(deps: Deps) {
   const log = deps.log ?? ((e, m) => console.log(`public-help-ai: ${e}`, m ?? {}));
+
+  async function saveLead(body: Record<string, unknown>, visitorId: string, headers: Headers): Promise<Response> {
+    const lead = readLead(body);
+    if ("error" in lead) return res(400, { error: lead.error });
+    try {
+      const { visitorHash, ipHash } = await hashes(deps.hmac, deps.hashSecret!, visitorId, headers);
+      const r = await deps.submitLead(visitorHash, ipHash, lead);
+      if (!r.ok) { log("lead_limited", { reason: r.reason }); return res(200, { available: true, ok: false, reason: "limited", message: LEAD_LIMITED_MESSAGE }); }
+    } catch { log("error", { reason: "lead_save" }); return res(200, { available: true, ok: false, reason: "unavailable" }); }
+    log("lead_saved", { marketing: lead.marketing });
+    return res(200, { available: true, ok: true });
+  }
+
   return async (req: Request): Promise<Response> => {
     if (req.method !== "POST") return res(405, { error: "method_not_allowed" }, { Allow: "POST, OPTIONS" });
     // Only the app's own pages: a request with no Origin (scripts, other servers) or another site's is refused.
@@ -106,26 +169,35 @@ export function makeHandler(deps: Deps) {
       if (deps.enabled) log("not_configured");
       return res(200, { available: false, reason: "off" });
     }
+    if (await deps.isPaused().catch(() => false)) { log("paused"); return res(200, { available: false, reason: "paused" }); }
     if (body.mode === "status") return res(200, { available: true });
 
-    // Honeypot: a hidden field people never fill. Answer as if limited, spend nothing.
-    if (typeof body.website === "string" && body.website !== "") { log("refused", { reason: "honeypot" }); return res(200, { available: true, ok: false, reason: "unavailable" }); }
+    // Honeypot: a hidden field people never fill. Spend and store nothing.
+    if (typeof body.website === "string" && body.website !== "") {
+      log("refused", { reason: "honeypot" });
+      return res(200, body.mode === "lead" ? { available: true, ok: true } : { available: true, ok: false, reason: "unavailable" });
+    }
 
     const visitorId = body.visitorId;
     if (typeof visitorId !== "string" || !VISITOR_ID.test(visitorId)) return res(400, { error: "invalid_visitor" });
+    if (body.mode === "lead") return await saveLead(body, visitorId, req.headers);
     if (typeof body.question !== "string") return res(400, { error: "invalid_question" });
     // Control characters (other than tab and newline) become spaces.
     const question = [...body.question].map((ch) => { const c = ch.charCodeAt(0); return (c < 32 && c !== 9 && c !== 10) || c === 127 ? " " : ch; }).join("").trim();
     if (question.length < LIMITS.QUESTION_MIN_CHARS) return res(400, { error: "invalid_question" });
     if (question.length > LIMITS.QUESTION_MAX_CHARS) return res(400, { error: "question_too_long", message: QUESTION_TOO_LONG });
 
-    if (isProbing(question)) { log("deflected", { reason: "instructions", question_length: question.length }); return res(200, { available: true, ok: true, answer: INSTRUCTIONS_REPLY, label: AI_LABEL }); }
-
     let visitorHash: string; let ipHash: string;
     try {
-      visitorHash = await deps.hmac(deps.hashSecret, `visitor:${visitorId}`);
-      ipHash = await deps.hmac(deps.hashSecret, `ip:${clientIp(req.headers)}`);
+      ({ visitorHash, ipHash } = await hashes(deps.hmac, deps.hashSecret, visitorId, req.headers));
     } catch { log("error", { reason: "hash" }); return res(200, { available: true, ok: false, reason: "unavailable" }); }
+
+    // Name + email first. The widget then shows the form; nothing is counted or sent to the model.
+    let known: boolean;
+    try { known = await deps.touchLead(visitorHash, question); } catch { log("error", { reason: "lead_check" }); return res(200, { available: true, ok: false, reason: "unavailable" }); }
+    if (!known) return res(200, { available: true, ok: false, reason: "lead_required" });
+
+    if (isProbing(question)) { log("deflected", { reason: "instructions", question_length: question.length }); return res(200, { available: true, ok: true, answer: INSTRUCTIONS_REPLY, label: AI_LABEL }); }
 
     let taken: TakeResult;
     try { taken = await deps.take(visitorHash, ipHash); } catch { log("error", { reason: "take" }); return res(200, { available: true, ok: false, reason: "unavailable" }); }
@@ -155,6 +227,12 @@ export function makeHandler(deps: Deps) {
     } finally {
       clearTimeout(timer);
       await deps.done(visitorHash, usage).catch(() => log("error", { reason: "done" }));
+    }
+    if (usage) {
+      await recordUsageBestEffort(deps.recordUsage, {
+        userId: null, requestId: newRequestId(), feature: "public_help", docType: null, model: MODEL,
+        promptTokens: usage.promptTokens, completionTokens: usage.completionTokens,
+      }, (m, meta) => log(m, meta));
     }
     if (!answer) { log("no_answer", { reason, status }); return res(200, { available: true, ok: false, reason: "ai_failed" }); }
 

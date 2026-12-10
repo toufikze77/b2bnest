@@ -95,6 +95,7 @@ const AdminCompanyDetail = lazyPage(() => import('@/pages/admin/AdminCompanyDeta
 const AdminSubscriptions = lazyPage(() => import('@/pages/admin/AdminSubscriptions'));
 const AdminPlans = lazyPage(() => import('@/pages/admin/AdminPlans'));
 const AdminAI = lazyPage(() => import('@/pages/admin/AdminAI'));
+const AdminLeads = lazyPage(() => import('@/pages/admin/AdminLeads'));
 const AdminTools = lazyPage(() => import('@/pages/admin/AdminTools'));
 const AdminProjects = lazyPage(() => import('@/pages/admin/AdminProjects'));
 const AdminDocuments = lazyPage(() => import('@/pages/admin/AdminDocuments'));
@@ -224,6 +225,7 @@ function App() {
                  <Route path="subscriptions" element={<AdminSubscriptions />} />
                  <Route path="plans" element={<AdminPlans />} />
                  <Route path="ai" element={<AdminAI />} />
+                 <Route path="leads" element={<AdminLeads />} />
                  <Route path="tools" element={<AdminTools />} />
                  <Route path="projects" element={<AdminProjects />} />
                  <Route path="documents" element={<AdminDocuments />} />

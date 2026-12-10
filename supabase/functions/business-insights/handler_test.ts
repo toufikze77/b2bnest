@@ -129,3 +129,33 @@ Deno.test("the source has no fence-stripping regex and no fabricated fallback an
     for (const k of (m![2] ?? "").split(",").map((x) => x.trim()).filter(Boolean)) assert(["type", "reason: result.reason", "status"].includes(k), l);
   }
 });
+
+// docs/leads-ai-spend: the call's tokens go to the AI ledger (usage row only), so the monthly AI spend includes them.
+Deno.test("usage: each OpenAI answer's tokens are recorded for the caller (feature business_insights), best effort", async () => {
+  const rows: unknown[] = [];
+  const body = {
+    cost_trends: { average_monthly_expense: 100, trend: "flat", pattern: "steady" },
+    cost_savings_opportunities: { recommendations: [{ area: "a", suggestion: "b" }] },
+    budget_recommendations: { forecast: { Apr: 1, May: 2, Jun: 3 }, rationale: "r" },
+    risk_factors: { potential_risks: [{ risk: "r", impact: "i" }] },
+    confidence_score: 0.9,
+  };
+  const handler = makeHandler({
+    openAIKey: "k", getUserId: async () => "u1", checkAccess: async () => ({ ok: true } as never),
+    openai: async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(body) } }], usage: { prompt_tokens: 700, completion_tokens: 300 } }), { status: 200 }),
+    saveInsight: async (row) => row,
+    recordUsage: async (row) => { rows.push(row); },
+  });
+  await handler(new Request("https://x/f", { method: "POST", headers: { Authorization: "Bearer t" }, body: JSON.stringify({ analysisType: "cost_forecast", industry: "Retail", businessStage: "Startup", data: {} }) }));
+  assertEquals(rows.length, 1);
+  const r = rows[0] as Record<string, unknown>;
+  assertEquals([r.userId, r.feature, r.model, r.promptTokens, r.completionTokens], ["u1", "business_insights", "gpt-4o-mini", 700, 300]);
+  const failing = makeHandler({
+    openAIKey: "k", getUserId: async () => "u1", checkAccess: async () => ({ ok: true } as never),
+    openai: async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(body) } }], usage: { prompt_tokens: 7, completion_tokens: 3 } }), { status: 200 }),
+    saveInsight: async (row) => row,
+    recordUsage: async () => { throw new Error("db down"); },
+  });
+  const res = await failing(new Request("https://x/f", { method: "POST", headers: { Authorization: "Bearer t" }, body: JSON.stringify({ analysisType: "cost_forecast", industry: "Retail", businessStage: "Startup", data: {} }) }));
+  assertEquals(res.status, 200, "a ledger failure never changes the answer");
+});

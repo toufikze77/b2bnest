@@ -29,7 +29,8 @@ const ask = (dialog: HTMLElement, q: string) => {
 };
 const lastReply = (dialog: HTMLElement) => Array.from(dialog.querySelectorAll('[data-from="assistant"]')).at(-1) as HTMLElement;
 
-beforeEach(() => { st.available.mockReset(); st.ask.mockReset(); });
+// docs/leads-ai-spend: these visitors have already given name + email (AIDocumentAssistant.lead.test.tsx covers the form).
+beforeEach(() => { st.available.mockReset(); st.ask.mockReset(); window.localStorage.setItem('b2bnest_help_lead_given', '1'); });
 
 describe('Help assistant: AI mode on', () => {
   it('says so in the header and shows the privacy note in the footer', async () => {
