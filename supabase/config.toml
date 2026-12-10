@@ -231,3 +231,9 @@ verify_jwt = false
 # Public by design: the public work-request form (no sign-in), with input checks and a 20-per-IP-per-day limit.
 [functions.public-work-request]
 verify_jwt = false
+
+# Not yet deployed (10 Dec 2026): AI answers for signed-out visitors in the homepage Help assistant
+# (docs/public-ai-help). Public by design: off unless PUBLIC_HELP_AI_ENABLED is "true"; app origins only; per-visitor,
+# per-IP and daily limits in the database (hashed keys only).
+[functions.public-help-ai]
+verify_jwt = false

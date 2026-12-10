@@ -56,6 +56,19 @@ const PrivacyPolicy = () => {
           feature. For calendars, see <a href="#calendars" className="text-blue-700 underline">Google Calendar and other calendar connections</a> below.
         </>,
         "When you use our HMRC features, we send information to HM Revenue & Customs (HMRC) for your business. See “Making Tax Digital and HMRC” below.",
+        // docs/public-ai-help: each statement checked against supabase/functions/public-help-ai (handler.ts, index.ts),
+        // src/lib/publicHelpAi.ts and docs/public-ai-help/proposal.sql. The training statement relies on OpenAI's API
+        // terms and on the owner's OpenAI organisation settings (data sharing turned off), confirmed by the owner.
+        <span key="help-ai" id="help-assistant-ai">
+          <strong>The Help assistant on our homepage.</strong> When its AI answers are switched on, a question it can't answer from its
+          fixed answers is sent to our AI provider, OpenAI, to answer it. Questions you type here are sent to OpenAI to answer them, so
+          don't include personal or confidential information. We send OpenAI the question only, never who you are or your internet
+          address. OpenAI does not use data sent through its API to train its models, and data sharing with OpenAI is turned off in our
+          account. To limit how many questions can be asked, once the AI is asked a question your browser keeps a random identifier,
+          and we count questions per day for that identifier and for your internet address. We store only a one-way keyed code made from
+          each, never the identifier, the address or your question. We keep only today's and yesterday's counts (UTC); older counts are
+          deleted the next time anyone asks a question. We don't keep the questions or the answers.
+        </span>,
         "We may disclose information if the law requires it.",
       ],
     },

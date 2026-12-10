@@ -9,13 +9,17 @@ interface ChatInputProps {
   onChange: (value: string) => void;
   onSend: () => void;
   disabled?: boolean;
+  /** docs/public-ai-help: the line under the box (default: the fixed-answers line, exactly as before). */
+  footer?: React.ReactNode;
+  /** docs/public-ai-help: an AI answer is on its way; typing stays possible (focus is kept), sending waits. */
+  busy?: boolean;
 }
 
-const ChatInput = ({ value, onChange, onSend, disabled }: ChatInputProps) => {
+const ChatInput = ({ value, onChange, onSend, disabled, footer = 'Fixed answers to common questions. Not an AI.', busy = false }: ChatInputProps) => {
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      onSend();
+      if (!busy) onSend();
     }
   };
 
@@ -35,14 +39,14 @@ const ChatInput = ({ value, onChange, onSend, disabled }: ChatInputProps) => {
           onClick={onSend}
           size="sm"
           aria-label="Send"
-          disabled={!value.trim() || disabled}
+          disabled={!value.trim() || disabled || busy}
           className="px-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
         >
           <Send className="h-4 w-4" />
         </Button>
       </div>
-      <p className="mt-1 text-center text-xs text-muted-foreground">
-        Fixed answers to common questions. Not an AI.
+      <p className="mt-1 text-center text-xs text-muted-foreground" data-testid="assistant-footer">
+        {footer}
       </p>
     </div>
   );
