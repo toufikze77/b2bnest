@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 // HMRC P7d (9 Nov 2026): every statement here is backed by the code or the database (docs/hmrc-p7d/README.md and
 // docs/hmrc-p7/privacy-wording.md, which lists what was deliberately not published and why). No legal basis is named
 // where none is confirmed, and nothing about roles, archives or deletion timelines that isn't proven.
-export const PRIVACY_LAST_UPDATED = "30 November 2026";
+export const PRIVACY_LAST_UPDATED = "10 December 2026";
 export const PRIVACY_CONTACT = "info@b2bnest.online";
 /** Google's required statement (Google API Services User Data Policy, Limited Use), word for word. */
 export const GOOGLE_LIMITED_USE =
@@ -32,6 +32,10 @@ const PrivacyPolicy = () => {
         "Usage of some features: for example which templates you view or use, and the AI credits you use.",
         "Communication data: messages you send to our support team.",
         "Payment records: your plan and payment status. Payments are handled by Stripe, our payment provider.",
+        <span key="leads-collect">
+          Enquiries from the Help assistant on our homepage: your name, email address, your marketing choice and the first question you
+          asked. See <a href="#help-assistant-leads" className="text-blue-700 underline">Enquiries from the homepage Help assistant</a>.
+        </span>,
       ],
     },
     {
@@ -67,9 +71,31 @@ const PrivacyPolicy = () => {
           account. To limit how many questions can be asked, once the AI is asked a question your browser keeps a random identifier,
           and we count questions per day for that identifier and for your internet address. We store only a one-way keyed code made from
           each, never the identifier, the address or your question. We keep only today's and yesterday's counts (UTC); older counts are
-          deleted the next time anyone asks a question. We don't keep the questions or the answers.
+          deleted the next time anyone asks a question. We don't keep the answers, or any question after your first. Before the first AI
+          answer we ask for your name and email: see <a href="#help-assistant-leads" className="text-blue-700 underline">Enquiries from
+          the homepage Help assistant</a>.
         </span>,
         "We may disclose information if the law requires it.",
+      ],
+    },
+    {
+      // docs/leads-ai-spend: each statement checked against supabase/functions/public-help-ai (handler.ts: readLead, the lead
+      // mode; nothing but the question goes to OpenAI), src/lib/leads.ts, src/components/assistant/LeadForm.tsx and
+      // docs/leads-ai-spend/proposal.sql (public_leads columns, admin_* functions for super admins only, public_leads_purge
+      // at 24 months after the last contact, lead_unsubscribe, admin_delete_lead). No marketing email is sent by this release.
+      id: "help-assistant-leads",
+      title: "Enquiries from the homepage Help assistant",
+      items: [
+        "What we collect: before the Help assistant's AI answers your first question, we ask for your name and email address. We keep them with a record of your marketing choice (whether you ticked the box, which version and language of the wording you saw, the page you were on and when), the first question you asked, and when you first and last used the assistant.",
+        "Why: to answer your question and follow up about it. We send product news and offers only if you ticked the separate marketing box. Ticking it is optional and is not needed to use the assistant. Without it, we contact you only about your own question.",
+        "Who sees it: our platform administrators, in our admin area. It is stored in our database (hosted by Supabase, see above). We don't send your name or email address to OpenAI or to anyone else. Your questions go to OpenAI to answer them, as described under Information sharing.",
+        "If you later create a B2BNEST account with the same email address, our administrators can see that your enquiry became an account. The two records are not merged.",
+        "How long we keep it: we delete these details 24 months after we were last in touch, meaning the last time you used the assistant or we contacted you.",
+        <span key="leads-rights">
+          Your choices: you can withdraw marketing consent at any time. Any product news email we send will include a link to unsubscribe,
+          or you can email <a href="mailto:info@b2bnest.online" className="text-blue-700 underline">info@b2bnest.online</a>. You can also
+          ask us to delete your details at any time at the same address.
+        </span>,
       ],
     },
     {

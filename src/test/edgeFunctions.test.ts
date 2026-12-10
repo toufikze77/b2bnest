@@ -96,6 +96,8 @@ const PRODUCTION_VERIFY_JWT_FALSE = [
   'calendar-feed', 'calendar-feed-manage',
   // Added 10 Dec 2026, not yet deployed: AI answers for signed-out visitors (docs/public-ai-help); public by design.
   'public-help-ai',
+  // Added 10 Dec 2026, not yet deployed: the AI spend check (docs/leads-ai-spend); pg_cron with its own secret header.
+  'ai-spend-check',
 ];
 /** verify_jwt per [functions.<name>] section (undefined when the function has no entry or no verify_jwt line). */
 function verifyJwtSettings(toml: string): Map<string, boolean> {

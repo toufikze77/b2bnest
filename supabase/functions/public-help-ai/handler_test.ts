@@ -18,6 +18,10 @@ function fake(over: Partial<Deps> = {}) {
     take: async (v, ip) => { calls.take.push([v, ip]); return { ok: true }; },
     done: async (v, u) => { calls.done.push([v, u]); },
     openai: async (body) => { calls.openai.push(body); return completion("B2BNEST has three plans."); },
+    // docs/leads-ai-spend: by default this browser has given name + email, nothing is paused.
+    submitLead: async () => ({ ok: true }),
+    touchLead: async () => true,
+    isPaused: async () => false,
     log: (e, m) => calls.logs.push([e, m]),
     ...over,
   };

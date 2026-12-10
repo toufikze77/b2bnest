@@ -6,13 +6,16 @@
 // - Usage recording is best effort: a failure or a slow database never changes the answer, the credit or (beyond
 //   USAGE_TIMEOUT_MS) the response time. Logs hold counts and codes only, never prompts, answers or documents.
 
-export type AiFeature = "ai_assistant" | "legal_document" | "template";
+// public_help: the homepage AI help for signed-out visitors (no user). business_insights: Business Insights (no credits).
+// Both record usage only, so the monthly AI spend (docs/leads-ai-spend) includes their cost.
+export type AiFeature = "ai_assistant" | "legal_document" | "template" | "public_help" | "business_insights";
 
 /** Ties the reserve, the refund and the usage row of one request together. */
 export interface LedgerRef { feature: AiFeature; requestId: string }
 
 export interface UsageRow {
-  userId: string; requestId: string; feature: AiFeature; docType: string | null;
+  /** null for the public AI help (signed-out visitors). */
+  userId: string | null; requestId: string; feature: AiFeature; docType: string | null;
   model: string; promptTokens: number; completionTokens: number;
 }
 

@@ -7,6 +7,7 @@ const serve = guardedServe(narrowServe(stdServe));
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { checkAccess } from '../_shared/access.ts';
 import { makeHandler } from './handler.ts';
+import { ledgerRpcs } from '../_shared/ai-ledger.ts';
 
 // Phase 20: request handling (JSON mode, shape checks, no made-up fallback, no raw logging) lives in handler.ts.
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -27,6 +28,8 @@ serve(makeHandler({
     body: JSON.stringify(body),
     signal,
   }),
+  // docs/leads-ai-spend: the call's cost goes to the AI ledger (usage row only; no credits are taken).
+  recordUsage: ledgerRpcs(admin).recordUsage,
   saveInsight: async (row) => {
     const { data, error } = await admin.from('business_insights').insert(row).select().single();
     if (error) throw new Error(error.code ?? 'insert_failed');

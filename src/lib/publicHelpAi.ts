@@ -48,6 +48,8 @@ export type PublicAiResult =
   | { kind: 'limited'; text: string }
   | { kind: 'wait'; text: string }
   | { kind: 'too_long'; text: string }
+  /** docs/leads-ai-spend: this browser hasn't given name + email yet (the widget shows the form). */
+  | { kind: 'lead_required' }
   | { kind: 'off' }
   | { kind: 'failed' };
 
@@ -70,6 +72,7 @@ export function readPublicAiAnswer(data: unknown): PublicAiResult {
   if (d.available === false) return { kind: 'off' };
   if (d.error === 'question_too_long') return { kind: 'too_long', text: msg ?? AI_QUESTION_TOO_LONG };
   if (d.ok === true && typeof d.answer === 'string' && d.answer.trim()) return { kind: 'answer', text: d.answer.trim() };
+  if (d.reason === 'lead_required') return { kind: 'lead_required' };
   if (d.reason === 'limited') return { kind: 'limited', text: msg ?? AI_LIMITED_FALLBACK };
   if ((d.reason === 'busy' || d.reason === 'too_soon') && msg) return { kind: 'wait', text: msg };
   return { kind: 'failed' };

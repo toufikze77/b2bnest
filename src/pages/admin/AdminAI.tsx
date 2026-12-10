@@ -5,11 +5,23 @@ import { adminRpc } from '@/lib/adminApi';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Brain, Coins, MessageSquare, CalendarDays } from 'lucide-react';
+import AiSpendCard, { AiSpendBanner } from '@/components/admin/AiSpendCard';
+import AiSpendSettingsForm from '@/components/admin/AiSpendSettingsForm';
+import { isAiSpendMonth, type AiSpendMonth } from '@/lib/aiSpend';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 export default function AdminAI() {
   const { toast } = useToast();
   const [data, setData] = useState<any>(null);
+  // docs/leads-ai-spend: this month's AI spend, the alert emails' state and the settings.
+  const [spend, setSpend] = useState<AiSpendMonth | null>(null);
+  const [spendError, setSpendError] = useState<string | null>(null);
+  const loadSpend = () => adminRpc<unknown>('admin_ai_spend_month').then((v) => {
+    if (!isAiSpendMonth(v)) throw new Error('unexpected');
+    setSpend(v); setSpendError(null);
+  })
+    .catch(() => setSpendError('Not available yet: the database changes for AI spend are not applied.'));
+  useEffect(() => { void loadSpend(); }, []);
 
   useEffect(() => {
     adminRpc<any>('admin_ai_stats', { _days: 30 })
@@ -22,6 +34,11 @@ export default function AdminAI() {
   return (
     <>
       <AdminPageHeader title="AI Management" description="Usage of AI features across the platform." />
+      <AiSpendBanner spend={spend} />
+      <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <AiSpendCard spend={spend} error={spendError} showLink={false} />
+        <AiSpendSettingsForm onSaved={() => void loadSpend()} />
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard label="Total AI conversations" value={Number(data?.total ?? 0).toLocaleString()} icon={<Brain className="h-4 w-4" />} />

@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import {
   LayoutDashboard, Users, Building2, CreditCard, Layers, Brain, Wrench, FolderKanban,
   FileText, MessagesSquare, LifeBuoy, BarChart3, ScrollText, Download, Activity, Settings,
-  ArrowLeft, ShieldAlert, Menu, LayoutTemplate,
+  ArrowLeft, ShieldAlert, Menu, LayoutTemplate, Contact,
 } from 'lucide-react';
 
 const NAV = [
@@ -20,6 +20,7 @@ const NAV = [
   { to: '/admin/subscriptions', label: 'Subscriptions', icon: CreditCard },
   { to: '/admin/plans', label: 'Plans', icon: Layers },
   { to: '/admin/ai', label: 'AI Management', icon: Brain },
+  { to: '/admin/leads', label: 'Leads', icon: Contact },
   { to: '/admin/tools', label: 'Business Tools', icon: Wrench },
   { to: '/admin/projects', label: 'Projects', icon: FolderKanban },
   { to: '/admin/documents', label: 'Documents & Templates', icon: FileText },

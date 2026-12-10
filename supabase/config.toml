@@ -237,3 +237,9 @@ verify_jwt = false
 # per-IP and daily limits in the database (hashed keys only).
 [functions.public-help-ai]
 verify_jwt = false
+
+# Not yet deployed (10 Dec 2026): the 30-minute AI spend check (docs/leads-ai-spend). Called by pg_cron with the
+# x-ai-spend-cron-secret header (Vault 'ai_spend_cron_secret'), like the calendar sync jobs; no sign-in is sent, and the
+# handler refuses any call without that secret (constant-time comparison).
+[functions.ai-spend-check]
+verify_jwt = false
