@@ -330,6 +330,80 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_spend_alerts: {
+        Row: {
+          attempts: number
+          claimed_until: string | null
+          created_at: string
+          last_error: string | null
+          level: string
+          month: string
+          sent_at: string | null
+          spend_gbp: number | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          claimed_until?: string | null
+          created_at?: string
+          last_error?: string | null
+          level: string
+          month: string
+          sent_at?: string | null
+          spend_gbp?: number | null
+          status?: string
+        }
+        Update: {
+          attempts?: number
+          claimed_until?: string | null
+          created_at?: string
+          last_error?: string | null
+          level?: string
+          month?: string
+          sent_at?: string | null
+          spend_gbp?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
+      ai_spend_settings: {
+        Row: {
+          alert_email: string | null
+          auto_pause_public_help: boolean
+          gbp_per_usd: number
+          id: boolean
+          public_help_paused_month: string | null
+          threshold_gbp: number
+          updated_at: string
+          updated_by: string | null
+          warn_percent: number
+        }
+        ComputedFields: never
+        Insert: {
+          alert_email?: string | null
+          auto_pause_public_help?: boolean
+          gbp_per_usd?: number
+          id?: boolean
+          public_help_paused_month?: string | null
+          threshold_gbp?: number
+          updated_at?: string
+          updated_by?: string | null
+          warn_percent?: number
+        }
+        Update: {
+          alert_email?: string | null
+          auto_pause_public_help?: boolean
+          gbp_per_usd?: number
+          id?: boolean
+          public_help_paused_month?: string | null
+          threshold_gbp?: number
+          updated_at?: string
+          updated_by?: string | null
+          warn_percent?: number
+        }
+        Relationships: []
+      }
       ai_topup_checkouts: {
         Row: {
           amount_pence: number
@@ -3453,6 +3527,45 @@ export type Database = {
           },
         ]
       }
+      organization_region: {
+        Row: {
+          country_code: string
+          organization_id: string
+          sales_tax_default: boolean
+          updated_at: string
+          updated_by: string | null
+          us_local_rate: number
+          us_state: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          country_code: string
+          organization_id: string
+          sales_tax_default?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          us_local_rate?: number
+          us_state?: string | null
+        }
+        Update: {
+          country_code?: string
+          organization_id?: string
+          sales_tax_default?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          us_local_rate?: number
+          us_state?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_region_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           closed_at: string | null
@@ -4827,6 +4940,125 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      public_help_ai_counters: {
+        Row: {
+          count: number
+          day: string
+          in_flight_until: string | null
+          key_hash: string
+          kind: string
+          last_at: string | null
+          model_input_units: number
+          model_output_units: number
+        }
+        ComputedFields: never
+        Insert: {
+          count?: number
+          day: string
+          in_flight_until?: string | null
+          key_hash: string
+          kind: string
+          last_at?: string | null
+          model_input_units?: number
+          model_output_units?: number
+        }
+        Update: {
+          count?: number
+          day?: string
+          in_flight_until?: string | null
+          key_hash?: string
+          kind?: string
+          last_at?: string | null
+          model_input_units?: number
+          model_output_units?: number
+        }
+        Relationships: []
+      }
+      public_lead_visitors: {
+        Row: {
+          lead_id: string
+          linked_at: string
+          visitor_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          lead_id: string
+          linked_at?: string
+          visitor_hash: string
+        }
+        Update: {
+          lead_id?: string
+          linked_at?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "public_lead_visitors_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "public_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      public_leads: {
+        Row: {
+          consent_at: string
+          consent_language: string
+          consent_source: string
+          consent_text_version: string
+          contacted_at: string | null
+          email: string
+          first_question: string | null
+          first_seen_at: string
+          id: string
+          last_seen_at: string
+          marketing_consent: boolean
+          name: string
+          status: string
+          status_changed_at: string | null
+          unsubscribe_token: string
+          unsubscribed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          consent_at?: string
+          consent_language: string
+          consent_source: string
+          consent_text_version: string
+          contacted_at?: string | null
+          email: string
+          first_question?: string | null
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          marketing_consent?: boolean
+          name: string
+          status?: string
+          status_changed_at?: string | null
+          unsubscribe_token?: string
+          unsubscribed_at?: string | null
+        }
+        Update: {
+          consent_at?: string
+          consent_language?: string
+          consent_source?: string
+          consent_text_version?: string
+          contacted_at?: string | null
+          email?: string
+          first_question?: string | null
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          marketing_consent?: boolean
+          name?: string
+          status?: string
+          status_changed_at?: string | null
+          unsubscribe_token?: string
+          unsubscribed_at?: string | null
+        }
+        Relationships: []
       }
       quotes: {
         Row: {
@@ -7303,6 +7535,17 @@ export type Database = {
       }
     }
     Views: {
+      ai_spend_monthly: {
+        Row: {
+          calls: number | null
+          feature: string | null
+          month: string | null
+          unpriced_calls: number | null
+          usd_micros: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       public_profiles: {
         Row: {
           avatar_url: string | null
@@ -7365,6 +7608,7 @@ export type Database = {
         Args: { _email: string; _org: string; _user: string }
         Returns: boolean
       }
+      _ai_spend_month: { Args: { p_month: string }; Returns: Json }
       _ai_topup_balance: {
         Args: { p_user_id: string }
         Returns: {
@@ -7596,6 +7840,7 @@ export type Database = {
         Args: { p_from: string; p_org: string; p_to: string }
         Returns: Json
       }
+      _mask_email: { Args: { p: string }; Returns: string }
       _notification_money: {
         Args: { _amount: number; _currency: string }
         Returns: string
@@ -7694,14 +7939,22 @@ export type Database = {
         Returns: Json
       }
       admin_ai_ledger_summary: { Args: { _days?: number }; Returns: Json }
+      admin_ai_spend_month: { Args: { p_month?: string }; Returns: Json }
+      admin_ai_spend_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_ai_stats: { Args: { _days?: number }; Returns: Json }
       admin_ai_topup_summary: { Args: { _days?: number }; Returns: Json }
       admin_analytics_series: { Args: { _days?: number }; Returns: Json }
       admin_company_detail: { Args: { _org_id: string }; Returns: Json }
+      admin_delete_lead: { Args: { p_id: string }; Returns: Json }
       admin_documents_summary: {
         Args: { _limit?: number; _offset?: number }
         Returns: Json
       }
+      admin_export_leads: { Args: { p_kind: string }; Returns: Json }
+      admin_leads_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_list_companies: {
         Args: {
           _limit?: number
@@ -7709,6 +7962,15 @@ export type Database = {
           _plan?: string
           _search?: string
           _status?: string
+        }
+        Returns: Json
+      }
+      admin_list_leads: {
+        Args: {
+          p_filter?: string
+          p_limit?: number
+          p_offset?: number
+          p_search?: string
         }
         Returns: Json
       }
@@ -7759,9 +8021,23 @@ export type Database = {
         Returns: Json
       }
       admin_overview_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_set_ai_spend_settings: {
+        Args: {
+          p_alert_email?: string
+          p_auto_pause_public_help?: boolean
+          p_gbp_per_usd: number
+          p_threshold_gbp: number
+          p_warn_percent: number
+        }
+        Returns: Json
+      }
       admin_set_company_status: {
         Args: { _org_id: string; _reason?: string; _status: string }
         Returns: boolean
+      }
+      admin_set_lead_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: Json
       }
       admin_set_user_role: {
         Args: {
@@ -7785,6 +8061,17 @@ export type Database = {
         Args: { _name?: string; _org_id: string; _plan?: string }
         Returns: boolean
       }
+      ai_spend_alert_due: { Args: Record<PropertyKey, never>; Returns: Json }
+      ai_spend_alert_finish: {
+        Args: {
+          p_error?: string
+          p_level: string
+          p_month: string
+          p_ok: boolean
+        }
+        Returns: undefined
+      }
+      ai_spend_month: { Args: { p_month?: string }; Returns: Json }
       apply_stripe_payment_status: {
         Args: {
           p_event_id: string
@@ -8194,6 +8481,7 @@ export type Database = {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
       }
+      lead_unsubscribe: { Args: { _token: string }; Returns: undefined }
       leave_access_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
       leave_balance: {
         Args: { p_employee_id: string; p_leave_year?: number }
@@ -8528,6 +8816,17 @@ export type Database = {
           used: number
         }[]
       }
+      organization_region_get: { Args: { p_org: string }; Returns: Json }
+      organization_region_set: {
+        Args: {
+          p_country: string
+          p_org: string
+          p_sales_tax_default?: boolean
+          p_us_local_rate?: number
+          p_us_state?: string
+        }
+        Returns: Json
+      }
       owns_team: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
@@ -8550,6 +8849,54 @@ export type Database = {
           user_share_percent: number
           user_weighted_stake: number
         }[]
+      }
+      public_help_ai_done: {
+        Args: {
+          p_completion_tokens: number
+          p_prompt_tokens: number
+          p_visitor: string
+        }
+        Returns: undefined
+      }
+      public_help_ai_paused: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      public_help_ai_take: {
+        Args: {
+          p_in_flight_seconds: number
+          p_ip: string
+          p_ip_max: number
+          p_min_gap_seconds: number
+          p_total_max: number
+          p_visitor: string
+          p_visitor_max: number
+        }
+        Returns: Json
+      }
+      public_lead_submit: {
+        Args: {
+          p_consent_version: string
+          p_email: string
+          p_ip: string
+          p_ip_max: number
+          p_language: string
+          p_marketing: boolean
+          p_name: string
+          p_source: string
+          p_total_max: number
+          p_visitor: string
+        }
+        Returns: Json
+      }
+      public_lead_touch: {
+        Args: { p_question: string; p_visitor: string }
+        Returns: boolean
+      }
+      public_leads_purge: { Args: Record<PropertyKey, never>; Returns: number }
+      public_leads_retention_months: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       queue_trial_emails: { Args: Record<PropertyKey, never>; Returns: number }
       record_ai_usage: {
