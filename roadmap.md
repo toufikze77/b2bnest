@@ -104,8 +104,8 @@
 - [ ] Real 410/404 for retired URLs — blocked: Lovable static hosting serves the app with HTTP 200 on every path; mitigated with noindex on not-found
 - [x] fetch-news 5-minute cron removed in production by the owner; fetch-news function code and its config.toml entry removed from the repo (Phase 8)
 - [x] fetch-news Edge Function deleted — not in the deployed function list (read-only check 2026-10-23)
-- [ ] Decide on news_articles (about 7,388 rows, nothing reads them): export and drop, or keep — needs owner authorization
-- [ ] Retire create-coinbase-charge function — still deployed (checked 2026-10-23); needs owner authorization
+- [ ] Decide on news_articles (about 7,388 rows, nothing reads them): export and drop, or keep — needs owner authorization. 21 Dec 2026: drop proposed in docs/security-1/proposal-news-articles.sql (not applied)
+- [ ] Retire create-coinbase-charge function — still deployed (checked 2026-10-23); needs owner authorization. 21 Dec 2026: removed from the repo (docs/security-1); the owner deletes the deployed copy with the command in docs/security-1/README.md
 - [ ] Post-publish HTTP/asset verification on www.b2bnest.online
 
 ## Workspace templates (preview)

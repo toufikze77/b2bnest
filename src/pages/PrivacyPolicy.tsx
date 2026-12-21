@@ -56,7 +56,7 @@ const PrivacyPolicy = () => {
         "We do not sell, trade or rent your personal information.",
         "We share information with service providers who help us run the platform, only as needed for the feature you use. Your database, sign-in and file storage are hosted by Supabase in London (UK). Payments go through Stripe.",
         <>
-          Services you connect yourself (for example Google, Microsoft or Slack) receive data only when you connect them and use that
+          Services you connect yourself (for example Google or Microsoft) receive data only when you connect them and use that
           feature. For calendars, see <a href="#calendars" className="text-blue-700 underline">Google Calendar and other calendar connections</a> below.
         </>,
         "When you use our HMRC features, we send information to HM Revenue & Customs (HMRC) for your business. See “Making Tax Digital and HMRC” below.",

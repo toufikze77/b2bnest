@@ -17,7 +17,7 @@ const supabase = createClient(
 
 export async function refreshIntegrationToken(
   userId: string, 
-  integration: 'google_calendar' | 'notion' | 'trello' | 'slack'
+  integration: 'google_calendar' | 'notion' | 'trello'
 ): Promise<string | null> {
   try {
     const { data: record, error } = await supabase

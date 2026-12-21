@@ -9,7 +9,7 @@ import { useState } from "react";
 interface ConnectionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  provider: 'twitter' | 'google_calendar' | 'icloud_calendar' | 'outlook_calendar' | 'linkedin' | 'facebook' | 'notion' | 'trello' | 'slack' | 'onedrive';
+  provider: 'twitter' | 'google_calendar' | 'icloud_calendar' | 'outlook_calendar' | 'linkedin' | 'facebook' | 'notion' | 'trello' | 'onedrive';
   onConnect: (credentials?: Record<string, string>) => Promise<void>;
 }
 
@@ -98,16 +98,6 @@ const providerInfo: Record<string, {
       'Click "Connect" to open Trello authorization',
       'Sign in with your Trello account',
       'Grant board access permissions',
-      'You\'ll be redirected back automatically',
-    ],
-  },
-  slack: {
-    title: "Connect Slack",
-    description: "Authorize access to your Slack workspace",
-    instructions: [
-      'Click "Connect" to open Slack authorization',
-      'Select your workspace',
-      'Grant the requested permissions',
       'You\'ll be redirected back automatically',
     ],
   },

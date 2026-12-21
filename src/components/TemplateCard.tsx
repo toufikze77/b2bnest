@@ -8,7 +8,6 @@ import { userDocumentService } from '@/services/userDocumentService';
 import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
 import { toast } from '@/components/ui/use-toast';
-import { supabase } from '@/integrations/supabase/client';
 import TemplateCardBadges from './template-card/TemplateCardBadges';
 import TemplateCardHeader from './template-card/TemplateCardHeader';
 import TemplateCardContent from './template-card/TemplateCardContent';
@@ -51,45 +50,11 @@ const TemplateCard = ({ template, searchQuery = '', onPreview, onDownload }: Tem
     }
   };
 
-  const handlePaymentSuccess = async (paymentData: any) => {
-    
-    try {
-      // Double-check authentication before adding purchase
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        toast({
-          title: "Payment Successful",
-          description: "Your payment was processed. Please sign in to access your purchase.",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      await userDocumentService.addPurchase(template.id);
-      toast({
-        title: "Purchase Successful",
-        description: "Document has been added to your library."
-      });
-      onDownload?.(template);
-    } catch (error) {
-      console.error('Error adding purchase:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      
-      if (errorMessage.includes('not authenticated')) {
-        toast({
-          title: "Payment Complete - Sign In Required",
-          description: "Your payment was successful. Please sign in to access your purchase.",
-          variant: "destructive"
-        });
-      } else {
-        toast({
-          title: "Purchase Complete",
-          description: "Your payment was successful. You can now download the document.",
-          variant: "default"
-        });
-        onDownload?.(template);
-      }
-    }
+  // docs/security-1: the browser never records a purchase. A paid template goes to Stripe and the purchase is recorded
+  // by stripe-webhook; /payment-success waits for that record. This runs only when the server answered "included in
+  // your plan" (nothing charged), so the template can be downloaded straight away.
+  const handlePaymentSuccess = () => {
+    onDownload?.(template);
   };
 
   const handlePreview = () => {
@@ -179,6 +144,7 @@ const TemplateCard = ({ template, searchQuery = '', onPreview, onDownload }: Tem
       <CheckoutModal
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
+        templateId={template.id}
         amount={template.price}
         currency={template.currency}
         itemName={template.title}

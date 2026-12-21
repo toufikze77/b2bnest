@@ -65,7 +65,8 @@ export async function resolveOrCreateVerifiedCustomer(
   storedId: string | null,
 ): Promise<ResolveOrCreate> {
   const r = await resolveVerifiedCustomer(stripe, user, storedId);
-  if (r.customerId !== null) return { ok: true, customerId: r.customerId, source: r.source };
+  // `"source" in r` / `"reason" in r` narrow the union under the app's non-strict typecheck too (src/ tests import this).
+  if ("source" in r) return { ok: true, customerId: r.customerId, source: r.source };
   if (isUnverified(r.reason)) return { ok: false, ...billingLinkError(r.reason) };
   const created = await stripe.customers.create({ email: user.email, metadata: { supabase_user_id: user.id } });
   return { ok: true, customerId: created.id, source: "created" };

@@ -186,3 +186,5 @@ Still inconsistent:
 - Outside the repo: add the Vercel domains to Supabase Auth Site URL and Redirect URLs. Update
   the `SITE_URL` / `APP_URL` Edge Function secrets and every OAuth app's redirect URI if the
   domain changes. Point Stripe success/cancel URLs at the new domain.
+
+_21 Dec 2026: `create-coinbase-charge` was removed from the repo, and dropping `news_articles` is proposed (not applied). See docs/security-1/README.md._

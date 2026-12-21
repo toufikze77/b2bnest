@@ -7,6 +7,8 @@ import { CreditCard } from 'lucide-react';
 import StripeCheckout from './StripeCheckout';
 
 interface PaymentMethodSelectorProps {
+  /** The template being bought; the server sets its price (docs/security-1). */
+  templateId: string;
   amount: number;
   currency: string;
   itemName: string;
@@ -23,6 +25,7 @@ interface PaymentMethodSelectorProps {
 type PaymentMethod = 'stripe' | null;
 
 const PaymentMethodSelector = ({
+  templateId,
   amount,
   currency,
   itemName,
@@ -37,6 +40,7 @@ const PaymentMethodSelector = ({
   if (selectedMethod === 'stripe') {
     return (
       <StripeCheckout
+        templateId={templateId}
         amount={amount}
         currency={currency}
         itemName={itemName}

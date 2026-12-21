@@ -428,7 +428,7 @@ const ProjectManagement = () => {
       name: 'Deadline notifications',
       trigger: 'deadline_approaching',
       conditions: [{ field: 'days_until_due', operator: 'equals', value: '2' }],
-      actions: [{ type: 'send_notification', value: 'slack' }],
+      actions: [{ type: 'send_notification', value: 'in_app' }],
       isActive: true,
       lastTriggered: new Date(Date.now() - 3600000) // 1 hour ago
     }

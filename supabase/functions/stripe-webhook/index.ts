@@ -46,6 +46,20 @@ const handler = stripeSecretKey && webhookSecret
             p_stripe_payment_intent_id: a.p_stripe_payment_intent_id ?? null, p_payment_method: a.p_payment_method ?? null, p_metadata: a.p_metadata ?? null,
           });
         },
+        // docs/security-1: a paid template purchase (handler.ts recordTemplatePurchase). user_documents.document_id is a
+        // public.documents uuid; built-in templates ('1', '2', ...) are not documents, so for them the completed payments
+        // row is the purchase record. The unique (user_id, document_id) key keeps it to one row per buyer and template.
+        recordTemplatePurchase: async (_id, _token, a) => {
+          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(a.templateId)) return "not_a_document";
+          const { data: doc, error: docErr } = await supabase.from("documents").select("id").eq("id", a.templateId).maybeSingle();
+          if (docErr) throw new Error(`documents: ${docErr.message}`);
+          if (!doc) return "not_a_document";
+          const { data, error } = await supabase.from("user_documents")
+            .upsert({ user_id: a.userId, document_id: a.templateId }, { onConflict: "user_id,document_id", ignoreDuplicates: true })
+            .select("id");
+          if (error) throw new Error(`user_documents: ${error.message}`);
+          return (data ?? []).length > 0 ? "recorded" : "duplicate";
+        },
         // Read-only lookups for matching a subscription to its account (handler.ts resolveOwner).
         subscribersForCustomer: async (customerId) => {
           const { data, error } = await supabase.from("subscribers").select("email, user_id").eq("stripe_customer_id", customerId).limit(10);

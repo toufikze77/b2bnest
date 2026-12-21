@@ -140,7 +140,8 @@ Deno.test('P7d billing and admin family: each answer uses corsFor(req), the pref
 });
 
 Deno.test('P7d left alone: webhooks and third-party callbacks still answer as before', async () => {
-  for (const f of ['stripe-webhook/index.ts', 'slack-commands/index.ts', 'slack-interactions/index.ts', 'oauth-gmail-callback/index.ts']) {
+  // slack-commands and slack-interactions were removed on 21 Dec 2026 (docs/security-1).
+  for (const f of ['stripe-webhook/index.ts', 'oauth-gmail-callback/index.ts']) {
     const src = await Deno.readTextFile(new URL(`../${f}`, import.meta.url));
     assert(!/corsFor|withNarrowCors/.test(src), `${f} untouched`);
   }

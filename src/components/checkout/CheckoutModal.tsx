@@ -20,6 +20,8 @@ interface BuyerInformation {
 interface CheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** The template being bought; the server sets its price (docs/security-1). `amount` is shown only. */
+  templateId: string;
   amount: number;
   currency: string;
   itemName: string;
@@ -29,6 +31,7 @@ interface CheckoutModalProps {
 const CheckoutModal = ({
   isOpen,
   onClose,
+  templateId,
   amount,
   currency,
   itemName,
@@ -55,13 +58,14 @@ const CheckoutModal = ({
     setCurrentStep('info');
   };
 
+  // Called only when the server says the template is included in the person's plan (nothing was charged). A paid
+  // purchase goes to Stripe and comes back to /payment-success, which waits for the server's record (docs/security-1).
   const handlePaymentSuccess = (paymentData: any) => {
-    
     toast({
-      title: "Payment Successful!",
-      description: `Your payment of ${currency === 'GBP' ? '£' : '$'}${amount.toFixed(2)} has been processed successfully.`,
+      title: "Included in your plan",
+      description: paymentData?.message || "This template is included in your plan. Nothing was charged.",
     });
-    
+
     // Include buyer information in payment success callback
     onPaymentSuccess?.({ ...paymentData, buyerInfo });
     onClose();
@@ -121,6 +125,7 @@ const CheckoutModal = ({
               )}
               
               <PaymentMethodSelector
+                templateId={templateId}
                 amount={amount}
                 currency={currency}
                 itemName={itemName}
