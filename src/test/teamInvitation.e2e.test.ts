@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
  *
  * Covers:
  *  1. Creating a team (organization + owner membership row)
- *  2. Inviting a member by email via the `send-invitation-email` edge function
+ *  2. Inviting a member by email through the `org_invite_member` RPC (the real path)
  *  3. Simulating the invitee accepting the invite (membership row created)
  *  4. Verifying the new member appears in the team
  *
@@ -86,26 +86,23 @@ const supabase = {
     getUser: async () => ({ data: { user: currentUser }, error: null }),
   },
   from: (table: string) => makeQuery(table),
-  functions: {
-    invoke: async (name: string, opts: { body: any }) => {
-      if (name !== "send-invitation-email") {
-        return { data: null, error: { message: "unknown function" } };
-      }
-      const { email, organization_id, role, invited_by } = opts.body;
-
-      // Mimic edge function membership check
-      const membership = store.organization_members.find(
-        (m) => m.organization_id === organization_id && m.user_id === currentUser.id && m.is_active,
-      );
-      if (!membership) {
-        return { data: null, error: { message: "Forbidden" } };
-      }
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return { data: null, error: { message: "Invalid email" } };
-      }
-      invitationEmails.push({ email, organization_id, role });
-      return { data: { success: true, invited_by }, error: null };
-    },
+  // The real invite path (onboardingService.inviteMember → the org_invite_member RPC).
+  // send-invitation-email was removed on 21 Dec 2026 (docs/security-2): nothing in the app called it.
+  rpc: async (name: string, args: { _org: string; _email: string; _role: string }) => {
+    if (name !== "org_invite_member") return { data: null, error: { message: "unknown function" } };
+    // Mimic the RPC's checks: only an active owner or admin of the company can invite.
+    const membership = store.organization_members.find(
+      (m) => m.organization_id === args._org && m.user_id === currentUser.id && m.is_active,
+    );
+    if (!membership || !["owner", "admin"].includes(membership.role)) {
+      return { data: null, error: { message: "only company owners and admins can invite members" } };
+    }
+    if (!args._email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args._email)) {
+      return { data: null, error: { message: "invalid email address" } };
+    }
+    // The invitation and one queued email (onboarding_email_outbox) are saved; the sender sends it later.
+    invitationEmails.push({ email: args._email, organization_id: args._org, role: args._role });
+    return { data: [{ invitation_id: "inv-1", token: "t", outcome: "created" }], error: null };
   },
 };
 
@@ -125,11 +122,9 @@ async function createTeam(name: string) {
 }
 
 async function inviteMember(organizationId: string, email: string, role = "member") {
-  const { data, error } = await supabase.functions.invoke("send-invitation-email", {
-    body: { email, organization_id: organizationId, role, invited_by: currentUser.email },
-  });
+  const { data, error } = await supabase.rpc("org_invite_member", { _org: organizationId, _email: email, _role: role });
   if (error) throw error;
-  return data;
+  return data![0];
 }
 
 async function acceptInvitation(organizationId: string, inviteeUserId: string) {
@@ -174,7 +169,7 @@ describe("E2E: create team, invite member, verify membership after acceptance", 
 
     // 2. Invite member by email
     const result = await inviteMember(team.id, "invitee@example.com", "member");
-    expect(result.success).toBe(true);
+    expect(result.outcome).toBe("created");
     expect(invitationEmails).toHaveLength(1);
     expect(invitationEmails[0]).toMatchObject({
       email: "invitee@example.com",
@@ -184,12 +179,12 @@ describe("E2E: create team, invite member, verify membership after acceptance", 
 
     // Reject invalid email
     await expect(inviteMember(team.id, "not-an-email", "member")).rejects.toMatchObject({
-      message: "Invalid email",
+      message: "invalid email address",
     });
 
     // Reject invite from non-member organization
     await expect(inviteMember("bogus-org-id", "invitee@example.com")).rejects.toMatchObject({
-      message: "Forbidden",
+      message: "only company owners and admins can invite members",
     });
 
     // 3. Invitee accepts the invitation

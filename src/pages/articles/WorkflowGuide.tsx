@@ -125,7 +125,7 @@ const WorkflowGuide = () => {
               <li>
                 Emails are sent from B2BNEST's sending address, and <strong>when your customer replies, the reply goes to your own account email</strong>.
                 The preview shows that address before you send. Your account email needs to be verified; if it isn't, the preview says so and
-                replies go to B2BNEST's sending address instead.
+                workflow emails can't be sent until you verify it.
               </li>
               <li>
                 <strong>Workflows are included in the Business and Scale plans</strong>, and every new account can use them during its 14-day trial.
@@ -193,7 +193,7 @@ const WorkflowGuide = () => {
 
           <Section id="limits">
             <Table caption="Limits" head={['What', 'Limit']} rows={LIMITS.map((l) => [l.what, l.limit])} />
-            <p>If you send more than {SENDS_PER_MINUTE} email steps in a minute, nothing more is sent until the minute is up. There is no monthly email allowance.</p>
+            <p>If you send more than {SENDS_PER_MINUTE} email steps in a minute, nothing more is sent until the minute is up. Over the 24-hour limit, nothing more is sent until earlier sends are more than 24 hours old.</p>
           </Section>
 
           <Section id="troubleshooting">

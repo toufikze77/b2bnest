@@ -4,8 +4,10 @@ import { narrowServe } from '../_shared/cors.ts'; // Edge Functions CORS batch A
 // Demo read-only: a demo person is refused (403) before the handler runs (docs/demo-readonly).
 const serve = guardedServe(narrowServe(stdServe));
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import { escapeHtml, escapeHtmlMultiline } from "../_shared/html.ts";
+import { providerFromEnv } from "../_shared/mail-provider.ts";
+import { sendSmtp } from "../workflow-send-email/smtp.ts";
+import { COMMENT_MAX, taskEmailFields } from "./fields.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,6 +75,14 @@ const handler = async (req: Request): Promise<Response> => {
     const notificationType = requestData.notificationType || 'task_assigned';
     const recipientUserId = requestData.recipientUserId || (requestData as any).assignedToId;
 
+    const KNOWN_TYPES: NotificationType[] = ['task_assigned', 'task_completed', 'task_status_changed', 'task_due_reminder', 'task_overdue', 'task_comment', 'project_update'];
+    if (!KNOWN_TYPES.includes(notificationType)) {
+      return new Response(
+        JSON.stringify({ error: "Unknown notification type" }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
+
     if (!recipientUserId || !requestData.taskId) {
       return new Response(
         JSON.stringify({ error: "taskId and recipientUserId are required" }),
@@ -86,12 +96,13 @@ const handler = async (req: Request): Promise<Response> => {
       recipientUserId 
     });
 
-    // Check Gmail credentials
-    const gmailUser = Deno.env.get("GMAIL_USER");
-    const gmailAppPassword = Deno.env.get("GMAIL_APP_PASSWORD");
-
-    if (!gmailUser || !gmailAppPassword) {
-      throw new Error("Gmail credentials not configured. Please add GMAIL_USER and GMAIL_APP_PASSWORD secrets.");
+    // docs/security-2: the shared mail provider (Resend by default; MAIL_PROVIDER=smtp switches back to Microsoft 365).
+    const provider = providerFromEnv((n) => Deno.env.get(n), { smtpSend: sendSmtp });
+    if (!provider) {
+      return new Response(
+        JSON.stringify({ error: "Email sending isn't set up on the server yet." }),
+        { status: 503, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
     }
 
     // Initialize Supabase client
@@ -102,7 +113,7 @@ const handler = async (req: Request): Promise<Response> => {
     // ---- Authorization: caller and recipient must both be related to the task ----
     const { data: task } = await supabase
       .from('todos')
-      .select('id, user_id, assigned_to, project_id')
+      .select('id, user_id, assigned_to, project_id, title, description, priority, due_date, status')
       .eq('id', requestData.taskId)
       .maybeSingle();
 
@@ -114,6 +125,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     let projectMemberIds: string[] = [];
+    let projectName: string | null = null;
     if (task.project_id) {
       const { data: members } = await supabase
         .from('project_members')
@@ -123,10 +135,11 @@ const handler = async (req: Request): Promise<Response> => {
 
       const { data: project } = await supabase
         .from('projects')
-        .select('user_id, organization_id')
+        .select('user_id, organization_id, name')
         .eq('id', task.project_id)
         .maybeSingle();
       if (project?.user_id) projectMemberIds.push(project.user_id);
+      projectName = project?.name ?? null;
       if (project?.organization_id) {
         const { data: orgMembers } = await supabase
           .from('organization_members')
@@ -146,6 +159,16 @@ const handler = async (req: Request): Promise<Response> => {
       return new Response(
         JSON.stringify({ error: "Forbidden" }),
         { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
+
+    // docs/security-2: the title, description, priority, due date, status and project come from the database; the
+    // request's copies are ignored. Only the comment is the caller's own (plain text, at most 500 characters).
+    const fields = taskEmailFields(task, projectName, requestData);
+    if (!fields) {
+      return new Response(
+        JSON.stringify({ error: `The comment is too long (${COMMENT_MAX} characters at most). Nothing was sent.` }),
+        { status: 400, headers: { "Content-Type": "application/json", ...corsHeaders } },
       );
     }
 
@@ -210,7 +233,6 @@ const handler = async (req: Request): Promise<Response> => {
       .eq('id', recipientUserId)
       .maybeSingle();
     
-    console.log('Fetching recipient profile for ID:', recipientUserId);
 
     if (recipientError) {
       console.error('Error fetching recipient profile:', recipientError);
@@ -242,43 +264,23 @@ const handler = async (req: Request): Promise<Response> => {
     const emailContent = generateEmailContent({
       notificationType,
       recipientName,
-      taskTitle: requestData.taskTitle,
-      taskDescription: requestData.taskDescription,
-      priority: requestData.priority,
-      dueDate: requestData.dueDate,
+      ...fields,
       triggeredByName,
-      projectName: requestData.projectName,
-      oldStatus: requestData.oldStatus,
-      newStatus: requestData.newStatus,
-      commentContent: requestData.commentContent,
       commentAuthor: triggeredByName
     });
 
-    console.log("Sending task notification email via Gmail SMTP to:", recipientEmail);
-
-    // Send email via Gmail SMTP
-    const client = new SMTPClient({
-      connection: {
-        hostname: "smtp.gmail.com",
-        port: 465,
-        tls: true,
-        auth: {
-          username: gmailUser,
-          password: gmailAppPassword,
-        },
-      },
-    });
-
-    await client.send({
-      from: gmailUser,
-      to: [recipientEmail],
-      subject: emailContent.subject,
-      html: emailContent.html,
-    });
-
-    await client.close();
-
-    console.log("Task notification email sent successfully via Gmail SMTP");
+    const result = await provider.send({ to: recipientEmail, subject: emailContent.subject, html: emailContent.html });
+    console.log("send-task-notification: send", { provider: result.provider, status: result.status, stage: result.stage, code: result.code ?? null });
+    if (result.status === "failed") {
+      await supabase.from('notification_logs').insert({
+        user_id: recipientUserId, notification_type: notificationType, task_id: requestData.taskId, email_sent: false,
+        metadata: { reason: 'provider_refused', provider: result.provider },
+      });
+      return new Response(
+        JSON.stringify({ error: "The email provider refused the message. Nothing was sent." }),
+        { status: 502, headers: { "Content-Type": "application/json", ...corsHeaders } },
+      );
+    }
 
     // Log the notification
     await supabase.from('notification_logs').insert({
@@ -303,13 +305,13 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, message: "Email sent successfully" }), 
+      JSON.stringify({ success: true, message: "Email sent successfully", ...(result.providerId ? { emailId: result.providerId } : {}) }), 
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   } catch (error: any) {
     console.error("Error in send-task-notification function:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Failed to send the notification" }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   }

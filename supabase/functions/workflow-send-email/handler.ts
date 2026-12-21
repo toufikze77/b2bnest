@@ -41,7 +41,10 @@ export interface Deps {
 
 export const UNKNOWN_STATUS = "Delivery status unknown. Check your inbox before trying again.";
 
-/** Picks the mail server. Generic SMTP_* settings (e.g. Office 365) win over the older Gmail settings. */
+/**
+ * The Microsoft 365 mailbox from the SMTP_* settings, or null. The older Gmail app-password settings were retired on
+ * 21 Dec 2026 (docs/security-2) and are no longer read.
+ */
 export function resolveSmtp(env: Deps["env"]): SmtpConfig | null {
   const user = env("SMTP_USER"), pass = env("SMTP_PASSWORD");
   if (user && pass) {
@@ -51,8 +54,6 @@ export function resolveSmtp(env: Deps["env"]): SmtpConfig | null {
       username: user, password: pass, from: env("SMTP_FROM") || user, provider: "smtp",
     };
   }
-  const gu = env("GMAIL_USER"), gp = env("GMAIL_APP_PASSWORD");
-  if (gu && gp) return { hostname: "smtp.gmail.com", port: 465, tls: true, username: gu, password: gp, from: gu, provider: "gmail" };
   return null;
 }
 

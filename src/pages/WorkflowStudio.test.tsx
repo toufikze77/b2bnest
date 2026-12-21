@@ -173,7 +173,7 @@ describe('guide link (Phase 17)', () => {
     auth.user = { id: 'u1', email: 'owner@example.com', email_confirmed_at: null };
     fireEvent.click(await openWorkflow());
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('reply-to')).toHaveTextContent("Your account email address isn't verified, so replies will go to B2BNEST's sending address.");
+    expect(within(dialog).getByTestId('reply-to')).toHaveTextContent("Your account email address isn't verified, so workflow emails can't be sent yet.");
     expect(within(dialog).queryByText(/Replies go to owner@example\.com/)).toBeNull();
   });
 

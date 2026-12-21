@@ -22,7 +22,7 @@ export const PLACEHOLDERS: PlaceholderDefinition[] = [
 ];
 
 export const MAX_SUBJECT_LENGTH = 200;
-export const MAX_BODY_LENGTH = 10_000;
+export const MAX_BODY_LENGTH = 5_000; // 10,000 until 21 Dec 2026 (docs/security-2)
 
 const KEYS = new Set(PLACEHOLDERS.map((p) => p.key));
 const byKey = (k: string) => PLACEHOLDERS.find((p) => p.key === k);

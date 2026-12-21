@@ -10,6 +10,7 @@ import { Loader2, Mail, Users, Shield } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
+import { functionErrorText, readFunctionError } from '@/lib/billingErrors';
 
 interface ShareProjectDialogProps {
   isOpen: boolean;
@@ -20,7 +21,7 @@ interface ShareProjectDialogProps {
 interface TeamUser { id: string; display_name: string | null; full_name: string | null; email: string; }
 
 const emailSchema = z.string().trim().email('Invalid email').max(255);
-const messageSchema = z.string().trim().max(1000).optional();
+const messageSchema = z.string().trim().max(500).optional();
 
 const ShareProjectDialog: React.FC<ShareProjectDialogProps> = ({ isOpen, onOpenChange, project }) => {
   const { toast } = useToast();
@@ -54,23 +55,23 @@ const ShareProjectDialog: React.FC<ShareProjectDialogProps> = ({ isOpen, onOpenC
         toast({ title: 'Select a recipient', variant: 'destructive' }); return;
       }
       const msgParsed = messageSchema.safeParse(message || undefined);
-      if (!msgParsed.success) { toast({ title: 'Message too long', variant: 'destructive' }); return; }
+      if (!msgParsed.success) { toast({ title: 'Message too long', description: 'Keep it to 500 characters.', variant: 'destructive' }); return; }
 
       setLoading(true);
-      const shareUrl = `${window.location.origin}/project-management?project=${project.id}`;
       const { data, error } = await supabase.functions.invoke('share-project', {
         body: {
+          // Only the id: the server reads the name, description and link from the database (docs/security-2).
           projectId: project.id,
-          projectName: project.name,
-          projectDescription: project.description,
           method: tab,
           recipientUserId: tab === 'in_platform' ? recipientUserId : undefined,
           recipientEmail: tab === 'email' ? recipientEmail.trim() : undefined,
           message: message.trim() || undefined,
-          shareUrl,
         },
       });
-      if (error) throw error;
+      if (error) {
+        const body = await readFunctionError(error);
+        throw new Error(functionErrorText(body, 'Try again'));
+      }
       toast({ title: 'Project shared', description: `Logged for data protection compliance.` });
       setRecipientEmail(''); setRecipientUserId(''); setMessage('');
       onOpenChange(false);
@@ -117,7 +118,7 @@ const ShareProjectDialog: React.FC<ShareProjectDialogProps> = ({ isOpen, onOpenC
 
         <div className="space-y-2 mt-2">
           <Label>Message (optional)</Label>
-          <Textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} placeholder="Add a short note..." />
+          <Textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} placeholder="Add a short note..." />
         </div>
 
         <div className="flex justify-end gap-2 mt-2">

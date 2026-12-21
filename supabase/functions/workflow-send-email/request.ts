@@ -7,10 +7,27 @@ import {
   WORKFLOW_PLAN_CHECK_FAILED, WORKFLOWS_NOT_INCLUDED_COMPANY_MESSAGE, WORKFLOWS_NOT_INCLUDED_MESSAGE, workflowAccess, WorkflowAccessInput,
 } from "../_shared/workflow-access.ts";
 import {
-  classifySmtpError, corsHeaders, Deps as BaseDeps, Mail, redactEmails, resolveSmtp, sanitizeError, UNKNOWN_STATUS,
+  classifySmtpError, corsHeaders, Deps as BaseDeps, redactEmails, resolveSmtp, sanitizeError, UNKNOWN_STATUS,
 } from "./handler.ts";
+import type { MailProvider, MailResult } from "../_shared/mail-provider.ts";
+import { DAILY_LIMITS, MAX_RECIPIENTS } from "../_shared/workflow-email-limits.ts";
 
-export interface Deps extends BaseDeps {
+export { DAILY_LIMITS, MAX_RECIPIENTS };
+import {
+  abuseFooter, DAY_MS, envLimit, LIMIT_UNAVAILABLE_MESSAGE, plainLine, QuotaRule, QuotaStore, reserveSend,
+} from "../_shared/email-quota.ts";
+
+export interface Deps extends Omit<BaseDeps, "send"> {
+  /** The shared mail provider (Resend by default, MAIL_PROVIDER=smtp to switch back). null = not set up. */
+  mail: () => MailProvider | null;
+  /** Daily counts (public.email_send_log, service role), and the in-memory stand-in while that table is missing. */
+  quota: QuotaStore;
+  quotaFallback: QuotaStore;
+  /** The caller's company (first active membership), for the per-company limit. null = no company. */
+  companyOf?: (userId: string) => Promise<string | null>;
+  /** The caller's name from their profile, for the footer. */
+  senderName?: (userId: string) => Promise<string | null>;
+  now?: () => number;
   /**
    * The caller's row of public._access_state_for(uid), read with the service role (Phase 19). Workflows are included
    * on the trial, for owners/master accounts and on Business or Scale (_shared/workflow-access.ts). Required: there is
@@ -43,6 +60,49 @@ export function memoryRateLimit(limit = 30, windowMs = 60_000, now = () => Date.
 }
 
 export const RATE_LIMITED = "You've sent a lot of emails in the last minute. Nothing was sent. Wait a minute, then try again.";
+
+// docs/security-2: workflow emails go from B2BNEST's own address, so they are limited, switched by a secret, and only
+// for people whose email address is verified.
+export const DISABLED_MESSAGE = "Workflow emails are switched off at the moment. Nothing was sent.";
+export const NOT_VERIFIED_MESSAGE =
+  "Verify your account email address before sending workflow emails. Nothing was sent.";
+export const DAILY_LIMIT_MESSAGE =
+  "You have reached today's limit for workflow emails. Nothing was sent. The limit resets over the next 24 hours.";
+export const COMPANY_LIMIT_MESSAGE =
+  "Your company has reached today's limit for workflow emails. Nothing was sent. The limit resets over the next 24 hours.";
+export type LimitTier = keyof typeof DAILY_LIMITS;
+
+/** The limit tier from the caller's access row: trial, Business ('professional'), Scale ('enterprise') or owner (Scale). */
+export function limitTier(row: WorkflowAccessInput | null | undefined): LimitTier {
+  if (row?.state === "trial") return "trial";
+  if (row?.state === "owner") return "scale";
+  return String(row?.plan_key ?? "").trim().toLowerCase() === "enterprise" ? "scale" : "business";
+}
+
+export function workflowRules(env: (n: string) => string | undefined, tier: LimitTier, userId: string, orgId: string | null): QuotaRule[] {
+  const secret = { trial: "WORKFLOW_EMAIL_DAILY_LIMIT_TRIAL", business: "WORKFLOW_EMAIL_DAILY_LIMIT_BUSINESS", scale: "WORKFLOW_EMAIL_DAILY_LIMIT_SCALE" }[tier];
+  const limit = envLimit(env, secret, DAILY_LIMITS[tier]);
+  const kinds = ["workflow_email"];
+  return [
+    { name: "workflow_daily", kinds, windowMs: DAY_MS, limit, fallbackLimit: 10, by: { userId } },
+    ...(orgId ? [{ name: "workflow_company_daily", kinds, windowMs: DAY_MS, limit, fallbackLimit: 20, by: { organizationId: orgId } }] : []),
+  ];
+}
+
+/** A provider result as the response the Studio shows: never "Nothing was sent" unless that is certain. */
+function describeResult(r: MailResult): { status: number; code: string; sent: "not_sent" | "unknown"; error: string } {
+  if (r.status === "uncertain" && r.stage === "timeout") return { status: 504, code: "timeout", sent: "unknown", error: UNKNOWN_STATUS };
+  if (r.provider === "smtp" && r.error !== undefined) {
+    const c = classifySmtpError(r.error);
+    const sent = r.status === "uncertain" ? "unknown" : c.sent;
+    return { status: 502, code: c.code, sent, error: sent === "unknown" && !c.message.includes(UNKNOWN_STATUS) ? UNKNOWN_STATUS : c.message };
+  }
+  if (r.status === "uncertain") return { status: 502, code: "provider_error", sent: "unknown", error: UNKNOWN_STATUS };
+  if (r.code === "auth") return { status: 502, code: "provider_auth_rejected", sent: "not_sent", error: "The email provider rejected B2BNEST's sending account. Nothing was sent." };
+  if (r.code === "invalid") return { status: 502, code: "provider_rejected", sent: "not_sent", error: "The email provider refused the message. Check the addresses. Nothing was sent." };
+  if (r.code === "rate_limited") return { status: 502, code: "provider_temporary", sent: "not_sent", error: "The email provider is busy. Nothing was sent; try again later." };
+  return { status: 502, code: "provider_error", sent: "not_sent", error: "The email provider refused the message. Nothing was sent." };
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -68,6 +128,12 @@ export function makeHandler(deps: Deps) {
     if (body.probe === true) {
       const admin = deps.isSuperAdmin ? await deps.isSuperAdmin(user.id).catch(() => false) : false;
       if (!admin) return json(403, { success: false, error: "Only platform admins can run the connection check." });
+      // Resend has no sign-in to test without sending: report whether it is set up, and never send.
+      const chosen = deps.mail();
+      if (chosen?.name === "resend") {
+        return json(200, { success: true, provider: "resend", sent: false,
+          probe: { ok: true, stage: "configured", host: "api.resend.com", port: 443, reply: "Resend is set up. No test email was sent." } });
+      }
       const cfg = resolveSmtp(deps.env);
       if (!cfg) return json(503, { success: false, code: "not_configured", error: "Email sending isn't set up on the server yet." });
       if (!deps.probe) return json(501, { success: false, error: "Connection check unavailable." });
@@ -100,7 +166,13 @@ export function makeHandler(deps: Deps) {
     // Phase 19: Workflow Studio is a Business and Scale feature (plus the trial and owners). This is the real gate: the
     // plan is read on the server from the caller's account, never from the request. Refused or unchecked = nothing sent,
     // recorded in Run history as skipped.
-    const access = await deps.accessState(user.id).then(workflowAccess, (e) => {
+    // Kill switch: anything but "true" refuses (docs/security-2). Recorded in Run history as skipped.
+    if (String(deps.env("WORKFLOW_EMAIL_ENABLED") ?? "").trim() !== "true") {
+      return respond(503, { success: false, code: "disabled", sent: "not_sent", error: DISABLED_MESSAGE }, "skipped");
+    }
+
+    let accessRow: WorkflowAccessInput | null = null;
+    const access = await deps.accessState(user.id).then((r) => { accessRow = r; return workflowAccess(r); }, (e) => {
       console.error("workflow-send-email: plan check failed", { error: sanitizeError(e) });
       return null;
     });
@@ -119,7 +191,7 @@ export function makeHandler(deps: Deps) {
     }
 
     if (!to.length || !subject || !text.trim()) return respond(400, { success: false, code: "invalid_request", sent: "not_sent", error: "To, subject and message are required." }, "error");
-    if (to.length > 10 || !to.every((r) => EMAIL.test(r))) return respond(400, { success: false, code: "invalid_request", sent: "not_sent", error: "Check the email addresses (up to 10)." }, "error");
+    if (to.length > MAX_RECIPIENTS || !to.every((r) => EMAIL.test(r))) return respond(400, { success: false, code: "invalid_request", sent: "not_sent", error: `Check the email addresses (up to ${MAX_RECIPIENTS}).` }, "error");
 
     // Placeholders are filled HERE with the same function the preview uses (_shared/placeholders.ts). With a template,
     // the subject and message sent must equal the preview the user confirmed; without one, any {{...}} is refused.
@@ -130,44 +202,51 @@ export function makeHandler(deps: Deps) {
     const rendered = renderTemplate(tpl, values, { html: body.html === true });
     summary = { ...summary, placeholders: rendered.used.length };
     if (!rendered.ok) {
-      return respond(400, { success: false, code: "invalid_details", sent: "not_sent", error: `${rendered.errors.join(" ")} Nothing was sent.`, errors: rendered.errors }, "error");
+      const errors = "errors" in rendered ? rendered.errors : [];
+      return respond(400, { success: false, code: "invalid_details", sent: "not_sent", error: `${errors.join(" ")} Nothing was sent.`, errors: errors }, "error");
     }
     if (body.template && (rendered.subject !== subject || rendered.body !== text)) {
       return respond(409, { success: false, code: "preview_mismatch", sent: "not_sent", error: "The email changed after the preview. Nothing was sent. Check the preview and run it again." }, "error");
     }
 
-    const cfg = resolveSmtp(deps.env);
-    if (!cfg) return respond(503, { success: false, code: "not_configured", sent: "not_sent", error: "Email sending isn't set up on the server yet. Nothing was sent." }, "error");
+    const provider = deps.mail();
+    if (!provider) return respond(503, { success: false, code: "not_configured", sent: "not_sent", error: "Email sending isn't set up on the server yet. Nothing was sent." }, "error");
 
     // Replies go to the sender's own verified account email (from the auth server, never the request body). The From
-    // address stays B2BNEST's. Without a verified, safe address no Reply-To is set and the response says so.
+    // address stays B2BNEST's. Since docs/security-2 a verified, safe address is required to send at all.
     const replyTo = replyToAddress(user);
-    const mail: Mail = {
-      from: cfg.from, to, subject: rendered.subject, ...(body.html === true ? { html: rendered.body } : { content: rendered.body }),
-      ...(replyTo ? { replyTo } : {}),
-    };
-    const reply = replyTo ? { replyTo } : { replyTo: null, replyNote: NO_REPLY_ADDRESS };
-    const ms = deps.timeoutMs ?? 20_000;
-    let timer: number | undefined;
-    try {
-      await Promise.race([
-        deps.send(cfg, mail),
-        new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("__timeout__")), ms) as unknown as number; }),
-      ]);
-    } catch (e) {
-      if (e instanceof Error && e.message === "__timeout__") {
-        console.error("workflow-send-email: provider timeout", { provider: cfg.provider, host: cfg.hostname, port: cfg.port, ms });
-        return respond(504, { success: false, code: "timeout", sent: "unknown", error: UNKNOWN_STATUS }, "unknown", cfg.provider);
-      }
-      const c = classifySmtpError(e);
-      console.error("workflow-send-email: provider error", {
-        provider: cfg.provider, host: cfg.hostname, port: cfg.port, code: c.code, sent: c.sent,
-        exception: sanitizeError(e, cfg),
-      });
-      return respond(502, { success: false, code: c.code, sent: c.sent, error: c.message }, c.sent === "unknown" ? "unknown" : "error", cfg.provider);
-    } finally { clearTimeout(timer); }
+    if (!replyTo) return respond(403, { success: false, code: "email_not_verified", sent: "not_sent", error: NOT_VERIFIED_MESSAGE, replyNote: NO_REPLY_ADDRESS }, "skipped");
 
-    console.log("workflow-send-email: accepted", { provider: cfg.provider, recipients: to.length });
-    return respond(200, { success: true, status: "accepted", message: "Accepted by the email provider. Inbox delivery isn't confirmed.", ...reply }, "ok", cfg.provider);
+    // Daily limits per person and per company, counted per recipient, kept in public.email_send_log.
+    const orgId = deps.companyOf ? await deps.companyOf(user.id).catch(() => null) : null;
+    const quota = await reserveSend({
+      store: deps.quota, fallback: deps.quotaFallback, now: deps.now,
+      rules: workflowRules(deps.env, limitTier(accessRow), user.id, orgId),
+      row: { user_id: user.id, kind: "workflow_email", recipient_count: to.length, organization_id: orgId },
+    });
+    if (!quota.ok) {
+      if (quota.status === 503) return respond(503, { success: false, code: "limit_unavailable", sent: "not_sent", error: LIMIT_UNAVAILABLE_MESSAGE }, "skipped");
+      const company = quota.rule === "workflow_company_daily";
+      return respond(429, { success: false, code: quota.rule, sent: "not_sent", error: company ? COMPANY_LIMIT_MESSAGE : DAILY_LIMIT_MESSAGE }, "skipped");
+    }
+
+    // Every workflow email says who sent it, that B2BNEST sent it for them, and where to report abuse.
+    const name = plainLine(deps.senderName ? await deps.senderName(user.id).catch(() => null) : null, 80) || replyTo;
+    const footer = abuseFooter(name);
+    const result = await provider.send({
+      to, subject: rendered.subject, replyTo,
+      ...(body.html === true ? { html: rendered.body + footer.html } : { text: rendered.body + footer.text }),
+    });
+
+    if (result.status !== "accepted") {
+      const d = describeResult(result);
+      console.error("workflow-send-email: provider error", {
+        provider: result.provider, stage: result.stage, code: d.code, sent: d.sent, reply: redactEmails(result.reply).slice(0, 200),
+      });
+      return respond(d.status, { success: false, code: d.code, sent: d.sent, error: d.error }, d.sent === "unknown" ? "unknown" : "error", result.provider);
+    }
+
+    console.log("workflow-send-email: accepted", { provider: result.provider, recipients: to.length });
+    return respond(200, { success: true, status: "accepted", message: "Accepted by the email provider. Inbox delivery isn't confirmed.", replyTo }, "ok", result.provider);
   };
 }

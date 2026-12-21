@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +12,10 @@ import { Building2, Mail, Phone, User, Briefcase, Users, MessageSquare, Sparkles
 const B2BForm: React.FC = () => {
   const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
+  // Bot friction (docs/security-2): how long the page has been open (measured here, so the visitor's clock does not
+  // matter) and a hidden field people never fill in. The server quietly drops a submission that fails either.
+  const openedAt = useRef(Date.now());
+  const [website, setWebsite] = useState('');
   const [formData, setFormData] = useState({
     company_name: '',
     contact_name: '',
@@ -41,7 +45,7 @@ const B2BForm: React.FC = () => {
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke('b2b-form-submit', {
-        body: formData
+        body: { ...formData, website, elapsed_ms: Date.now() - openedAt.current }
       });
 
       if (error) throw error;
@@ -237,6 +241,12 @@ const B2BForm: React.FC = () => {
                 rows={6}
                 className="border-2 resize-none"
               />
+            </div>
+
+            {/* Hidden from people (and screen readers); bots that fill every field fill this one too. */}
+            <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+              <label htmlFor="b2b-website">Website</label>
+              <input id="b2b-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
             </div>
 
             {/* Action Buttons */}

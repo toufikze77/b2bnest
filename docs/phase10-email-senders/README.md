@@ -107,6 +107,9 @@ Rows that were claimed stay in their final state; `uncertain` rows need a human.
 
 ## The old `send-invitation-email` function (separate recommendation)
 
+**Update 21 Dec 2026:** done. The folder, its `config.toml` entry and the e2e test's call were removed in docs/security-2;
+the owner deletes the live function with the command in docs/security-2/README.md.
+
 It is still deployed (`verify_jwt = true`), sends through hard-coded **Gmail** SMTP (`GMAIL_USER`, `GMAIL_APP_PASSWORD`)
 and builds old `/auth?invited=true&org=…` links instead of `/join?token=…`. Nothing in the app calls it (only the e2e
 test). Recommendation, as its own approved change: delete the deployed function, then remove

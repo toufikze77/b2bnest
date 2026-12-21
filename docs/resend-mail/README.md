@@ -166,7 +166,7 @@ These six still send through the Microsoft 365 mailbox over SMTP (checked in eac
 - `onboarding-email-sender`
 - `support-email-sender`
 - `send-contact-email`
-- `send-invitation-email`
+- `send-invitation-email` (removed on 21 Dec 2026, docs/security-2)
 - `send-task-notification`
 
 They could move to `_shared/mail-provider.ts` the same way. `send-2fa-email` already uses Resend and was not changed.

@@ -102,7 +102,7 @@ All of them use one helper, `supabase/functions/_shared/demo-guard.ts`.
 | ai-assistant, business-insights, generate-legal-document, generate-template | **refuse** | They spend AI credits. Refused by default: the demo person shouldn't use up the owner's credits or model budget. |
 | activate-trial | **refuse** | Writes the trial |
 | change-subscription-plan, create-ai-topup-checkout, create-payment, create-subscription-checkout, create-subscription-invoice, customer-portal | **refuse** | Checkout, portal and subscription changes |
-| send-contact-email, send-document-email, send-invitation-email, send-task-notification, sync-note-to-email | **refuse** | They send email |
+| send-contact-email, send-document-email, send-invitation-email, send-task-notification, sync-note-to-email | **refuse** | They send email. send-invitation-email was removed on 21 Dec 2026 (docs/security-2). |
 | share-project, share-task | **refuse** | They share and send |
 | workflow-execute, workflow-send-email, workflow-linkedin-post, workflow-twitter-post | **refuse** | They run workflows, send and post |
 | hmrc-connect-start, hmrc-connect-complete, hmrc-disconnect, hmrc-test-call, hmrc-vat-obligations (HMRC P3), hmrc-vat-submit (HMRC P6), hmrc-vat-return-view, hmrc-vat-liabilities, hmrc-vat-payments, hmrc-vat-penalties (HMRC P8) | **refuse** | HMRC connect, disconnect, test, obligations, VAT submissions and the HMRC P8 reads (test environment). Refused by `guardedDenoServe` before any HMRC check. The new table `hmrc_vat_submissions` (HMRC P6) has the `a0_demo_readonly_guard` trigger, so a demo write is refused in the database too. |

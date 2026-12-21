@@ -1,16 +1,21 @@
 // Phase 15: placeholders filled on the server, run history rows, rate limit.
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
 import type { Mail } from "./handler.ts";
-import { Deps, makeHandler, memoryRateLimit, RATE_LIMITED, RunLogRow } from "./request.ts";
+import { makeHandler as makeRaw, memoryRateLimit, RATE_LIMITED, RunLogRow } from "./request.ts";
+import { abuseFooter } from "../_shared/email-quota.ts";
+import { finish, TEST_ENV, TestDeps, VERIFIED_USER } from "./test_deps.ts";
 
-const ENV: Record<string, string> = { GMAIL_USER: "sender@example.com", GMAIL_APP_PASSWORD: "x" };
+const ENV: Record<string, string> = TEST_ENV;
+const makeHandler = (d: TestDeps) => makeRaw(finish(d));
+// docs/security-2: every workflow email ends with the footer (the sender's verified email when there is no profile name).
+const FOOTER = abuseFooter(VERIFIED_USER.email).text;
 const RUN = "11111111-2222-4333-8444-555555555555", WF = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const req = (body: unknown) =>
   new Request("http://x", { method: "POST", headers: { Authorization: "Bearer good", "Content-Type": "application/json" }, body: JSON.stringify(body) });
-function deps(over: Partial<Deps> = {}) {
+function deps(over: Partial<TestDeps> = {}) {
   const mails: Mail[] = []; const logs: RunLogRow[] = [];
-  const d: Deps = {
-    env: (n) => ENV[n], getUser: async (t) => (t === "good" ? { id: "u1" } : null),
+  const d: TestDeps = {
+    env: (n) => ENV[n], getUser: async (t) => (t === "good" ? VERIFIED_USER : null),
     accessState: () => Promise.resolve({ state: "subscribed", plan_key: "professional", via: "self" }),
     send: async (_c, m) => { mails.push(m); }, timeoutMs: 50, logRun: async (r) => { logs.push(r); }, ...over,
   };
@@ -24,9 +29,9 @@ Deno.test("template + values: the server fills them with the shared function and
   const { d, mails, logs } = deps();
   const r = await makeHandler(d)(req({ to: "a@x.test, b@x.test", ...rendered, template: tpl, values, runId: RUN, stepIndex: 2, workflowId: WF }));
   assertEquals(r.status, 200);
-  assertEquals(mails.map((m) => [m.subject, m.content, m.html]), [["Invoice INV-7", "Hi Sam,\n£40.00 is due.", undefined]]);
+  assertEquals(mails.map((m) => [m.subject, m.content, m.html]), [["Invoice INV-7", "Hi Sam,\n£40.00 is due." + FOOTER, undefined]]);
   assertEquals(logs, [{
-    user_id: "u1", workflow_id: WF, run_id: RUN, step_index: 2, step: "email.send", status: "ok", provider: "gmail",
+    user_id: "u1", workflow_id: WF, run_id: RUN, step_index: 2, step: "email.send", status: "ok", provider: "smtp",
     request_summary: { recipients: 2, subject_length: 13, body_length: 22, placeholders: 3 },
     response_summary: { code: "accepted", message: "Accepted by the email provider. Inbox delivery isn't confirmed." },
   }]);
@@ -71,7 +76,7 @@ Deno.test("plain workflows without placeholders behave as before", async () => {
   const { d, mails, logs } = deps();
   const r = await makeHandler(d)(req({ to: "me@example.com", subject: " Hi ", body: "Hello" }));
   assertEquals(r.status, 200);
-  assertEquals([mails[0].subject, mails[0].content], ["Hi", "Hello"]);
+  assertEquals([mails[0].subject, mails[0].content], ["Hi", "Hello" + FOOTER]);
   assertEquals(logs, []); // no runId → no history row
 });
 

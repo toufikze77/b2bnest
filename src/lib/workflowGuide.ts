@@ -2,7 +2,7 @@
 // FAQ. Facts come from the code, not copied by hand: limits are the constants the code enforces, placeholders and
 // templates are the shared lists, and every troubleshooting message is checked against its source file
 // (src/lib/workflowGuide.test.ts). Describe only what Workflow Studio does on main.
-import { MAX_RECIPIENTS, MAX_STEPS, EMAIL_STATUS_UNKNOWN, NOT_YET_AVAILABLE } from '@/lib/workflowSteps';
+import { DAILY_LIMITS, MAX_RECIPIENTS, MAX_STEPS, EMAIL_STATUS_UNKNOWN, NOT_YET_AVAILABLE } from '@/lib/workflowSteps';
 import { SKIPPED_REFUSED_TEXT, STATUS_TEXT } from '@/lib/workflowRuns';
 import { WORKING_TEMPLATES } from '@/lib/workflowEmailTemplates';
 import { MAX_BODY_LENGTH, MAX_SUBJECT_LENGTH, PLACEHOLDERS } from '../../supabase/functions/_shared/placeholders.ts';
@@ -31,10 +31,14 @@ export const guideLink = (id: GuideSectionId) => `${GUIDE_PATH}#${id}`;
  */
 export const SENDS_PER_MINUTE = 30;
 
+/** The default daily limits, in words. */
+export const DAILY_LIMIT_TEXT = `${DAILY_LIMITS.trial} during the trial, ${DAILY_LIMITS.business} on Business, ${DAILY_LIMITS.scale} on Scale (defaults)`;
+
 export const LIMITS = [
   { what: 'Recipients in one email step', limit: `${MAX_RECIPIENTS} addresses, separated by commas` },
   { what: 'Steps in one workflow', limit: `${MAX_STEPS}` },
   { what: 'Email steps you can send in a minute', limit: `${SENDS_PER_MINUTE}` },
+  { what: 'Emails in 24 hours, for each person and for each company (counted per recipient)', limit: DAILY_LIMIT_TEXT },
   { what: 'Subject, once the details are filled in', limit: `${MAX_SUBJECT_LENGTH} characters, one line` },
   { what: 'Message, once the details are filled in', limit: `${MAX_BODY_LENGTH.toLocaleString('en-GB')} characters, plain text` },
 ];
@@ -97,6 +101,30 @@ export const TROUBLESHOOTING: TroubleshootingRow[] = [
     means: `A step can send to at most ${MAX_RECIPIENTS} addresses.`,
     todo: 'Split the recipients across two steps.',
     source: { file: STEPS, text: 'Send an email: at most ${MAX_RECIPIENTS} recipients' },
+  },
+  {
+    shown: "You have reached today's limit for workflow emails. Nothing was sent.",
+    means: 'You have sent your daily number of workflow emails (counted per recipient) in the last 24 hours.',
+    todo: 'Wait until earlier sends are more than 24 hours old, then run it again.',
+    source: { file: SEND_EMAIL, text: "You have reached today's limit for workflow emails. Nothing was sent." },
+  },
+  {
+    shown: "Your company has reached today's limit for workflow emails. Nothing was sent.",
+    means: 'People in your company have together sent the daily number of workflow emails in the last 24 hours.',
+    todo: 'Wait until earlier sends are more than 24 hours old, then run it again.',
+    source: { file: SEND_EMAIL, text: "Your company has reached today's limit for workflow emails. Nothing was sent." },
+  },
+  {
+    shown: 'Workflow emails are switched off at the moment. Nothing was sent.',
+    means: 'B2BNEST has paused workflow emails for everyone, for example while checking a problem.',
+    todo: 'Try again later. Your workflow is kept as it is.',
+    source: { file: SEND_EMAIL, text: 'Workflow emails are switched off at the moment. Nothing was sent.' },
+  },
+  {
+    shown: 'Verify your account email address before sending workflow emails. Nothing was sent.',
+    means: "Your account email address isn't verified, so B2BNEST does not send workflow emails for you.",
+    todo: 'Verify your email address, then run it again.',
+    source: { file: SEND_EMAIL, text: 'Verify your account email address before sending workflow emails. Nothing was sent.' },
   },
   {
     shown: "You've sent a lot of emails in the last minute. Nothing was sent. Wait a minute, then try again.",
@@ -215,10 +243,10 @@ export const WORKFLOW_FAQS: { question: string; answer: string }[] = [
   },
   {
     question: 'Is there a limit on emails?',
-    answer: `Each email step can go to up to ${MAX_RECIPIENTS} addresses, a workflow can have up to ${MAX_STEPS} steps, and each person can send up to ${SENDS_PER_MINUTE} email steps a minute. If you go over that, nothing is sent and you're asked to wait a minute. There is no monthly email allowance. Workflows are included in the Business and Scale plans and during the 14-day trial.`,
+    answer: `Each email step can go to up to ${MAX_RECIPIENTS} addresses, a workflow can have up to ${MAX_STEPS} steps, and each person can send up to ${SENDS_PER_MINUTE} email steps a minute. If you go over that, nothing is sent and you're asked to wait a minute. There is also a limit for each 24 hours, for each person and for each company, counted per recipient: by default ${DAILY_LIMITS.trial} during the trial, ${DAILY_LIMITS.business} on Business and ${DAILY_LIMITS.scale} on Scale. Over it, nothing is sent. Workflows are included in the Business and Scale plans and during the 14-day trial.`,
   },
   {
     question: 'Where do replies go?',
-    answer: "To your own account email. Workflow emails are sent from B2BNEST's sending address, with your account email as the reply address, so when your customer presses Reply, the reply comes to you. The preview shows \"Replies go to\" and your address before you send. If your account email isn't verified yet, the preview says so and replies go to B2BNEST's sending address instead.",
+    answer: "To your own account email. Workflow emails are sent from B2BNEST's sending address, with your account email as the reply address, so when your customer presses Reply, the reply comes to you. The preview shows \"Replies go to\" and your address before you send. If your account email isn't verified yet, the preview says so and workflow emails can't be sent until you verify it.",
   },
 ];
