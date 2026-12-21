@@ -129,9 +129,23 @@ export function documentEmailApi(client: FunctionsClient) {
         return { configured: false, reason: BLOCKS.includes(d?.reason as EmailBlock) ? (d!.reason as EmailBlock) : 'not_configured' };
       } catch { return { configured: false, reason: 'not_configured' }; }
     },
-    /** Sends one document. Only kind, id, subject, message and the PDF are sent: never an address. */
+    /**
+     * Sends one document. Only kind, id, subject, message, the PDF and an attempt id are sent: never an address.
+     * After an answer that leaves it unknown whether the email went ("may or may not have been sent"), the next send of
+     * the same document reuses the attempt id: the server passes it to the email service as an idempotency key, so that
+     * retry cannot make a second email within the service's window. Any clear answer starts a fresh attempt.
+     */
     async send(input: { kind: DocKind; id: string; subject: string; message: string; pdfBase64: string }): Promise<SendResult> {
-      const body = { kind: input.kind, id: input.id, subject: input.subject, message: input.message, pdf_base64: input.pdfBase64 };
+      const attemptId = pendingAttempts.get(input.id) ?? newAttemptId();
+      const body = { kind: input.kind, id: input.id, subject: input.subject, message: input.message, pdf_base64: input.pdfBase64, attempt_id: attemptId };
+      const r = await sendOnce(body);
+      if (r.ok === false && r.sent === 'unknown') pendingAttempts.set(input.id, attemptId); else pendingAttempts.delete(input.id);
+      return r;
+    },
+  };
+
+  async function sendOnce(body: Record<string, string>): Promise<SendResult> {
+    {
       let res: { data: unknown; error: unknown };
       try { res = await client.functions.invoke(FUNCTION_NAME, { method: 'POST', body }); } catch { return { ok: false, error: UNREACHABLE, sent: 'not_sent' }; }
       const data = (res.error ? await errorBody(res.error) : res.data) as Record<string, unknown> | null;
@@ -143,9 +157,15 @@ export function documentEmailApi(client: FunctionsClient) {
       return res.error
         ? { ok: false, error: UNREACHABLE, sent: 'not_sent' }
         : { ok: false, error: 'The email service gave an unexpected answer, so B2BNEST can’t confirm the email was sent. Check with your customer before trying again.', sent: 'unknown' };
-    },
-  };
+    }
+  }
 }
+
+/** Attempt ids of sends whose outcome is unknown, by document id (kept for this browser tab only). */
+const pendingAttempts = new Map<string, string>();
+const newAttemptId = (): string => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
 
 export const SENT_TOAST = (address: string) => `Email sent to ${address}. Your mail provider accepted it.`;
 export const SENT_NOT_SAVED = 'The email was sent, but the status could not be saved. Mark it as sent manually.';

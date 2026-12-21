@@ -1,16 +1,13 @@
-// In supabase/functions, NOT deployed. Invoke only with the service role key (the scheduled job in
-// docs/phase13/schedule.sql, after approval). Nothing is sent while public.trial_email_settings.enabled is false.
+// Invoke only with the service role key (the scheduled job in docs/phase13/schedule.sql). Nothing is sent while
+// public.trial_email_settings.enabled is false. Email: Resend, or SMTP when MAIL_PROVIDER=smtp (docs/resend-mail).
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { BeforeDataError, makeHandler } from "./handler.ts";
-import { buildAlternativeMessage } from "./mime.ts";
-import { smtpOnly } from "../onboarding-email-sender/handler.ts";
-import { sendSmtp, SmtpStageError } from "../workflow-send-email/smtp.ts";
-import { resolveSmtp } from "../workflow-send-email/handler.ts";
-
+import { makeHandler } from "./handler.ts";
+import { sendSmtp } from "../workflow-send-email/smtp.ts";
+import { chooseProvider, providerFromEnv } from "../_shared/mail-provider.ts";
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", key, { auth: { persistSession: false } });
-
+const env = (n: string) => Deno.env.get(n);
 serve(makeHandler({
   isServiceCall: (h) => !!key && h === `Bearer ${key}`,
   claim: async (limit) => {
@@ -23,19 +20,9 @@ serve(makeHandler({
     if (error) console.error("trial-email-sender: finish failed", { id, outcome }); // the row then turns "uncertain" after its lock
   },
   send: async (m) => {
-    let cfg;
-    try {
-      cfg = smtpOnly(resolveSmtp((n) => Deno.env.get(n))); // Microsoft 365 SMTP_* only, never the Gmail fallback
-    } catch (e) {
-      throw new BeforeDataError((e as Error).message);
-    }
-    const raw = buildAlternativeMessage({ from: cfg.from, to: m.to, subject: m.subject, text: m.text, html: m.html, listUnsubscribe: m.listUnsubscribe });
-    try {
-      const r = await sendSmtp(cfg, { from: cfg.from, to: [m.to], subject: m.subject }, raw);
-      return r.reply;
-    } catch (e) {
-      if (e instanceof SmtpStageError && !e.afterData) throw new BeforeDataError(e.message);
-      throw e;
-    }
+    // Resend (RESEND_API_KEY), or the Microsoft 365 SMTP_* settings when MAIL_PROVIDER=smtp: never the Gmail fallback.
+    const provider = providerFromEnv(env, { smtpSend: sendSmtp });
+    if (!provider) return { status: "failed", provider: chooseProvider(env), stage: "config", code: "not_configured", reply: "email provider not configured" };
+    return provider.send(m);
   },
 }));

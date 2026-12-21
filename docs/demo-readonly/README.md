@@ -120,6 +120,8 @@ All of them use one helper, `supabase/functions/_shared/demo-guard.ts`.
 | b2b-form-submit, public-work-request | not refused | Public forms for signed-out visitors |
 | stripe-webhook, slack-commands, slack-interactions | not user-facing | Signed calls from Stripe or Slack. A demo person can't link Slack, because connecting is refused. |
 | onboarding-email-sender, trial-email-sender, support-email-sender | not user-facing | Scheduled senders with the service role. Their queues are written only through guarded tables. |
+| public-help-ai | not refused | Public help for signed-out visitors. Its tables (counters, leads) carry the demo trigger. |
+| ai-spend-check | not user-facing | Called by pg_cron with its own secret header, not by a person. |
 
 ## Frontend
 - **`DemoModeProvider`** (`src/contexts/DemoModeContext.tsx`) calls `is_demo_readonly()` once for each signed-in person. If the call fails, the person is treated as not in demo mode; the database guard is the real protection.

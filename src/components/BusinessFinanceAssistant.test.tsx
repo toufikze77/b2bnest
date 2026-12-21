@@ -412,7 +412,7 @@ describe('Email to customer', () => {
     expect(await within(dialog).findByRole('button', { name: 'Sending…' })).toBeDisabled();
     expect(db.writes).toEqual([]);
     const post = db.functionCalls.find((c) => c.method === 'POST')!;
-    expect(Object.keys(post.body!).sort()).toEqual(['id', 'kind', 'message', 'pdf_base64', 'subject']);
+    expect(Object.keys(post.body!).sort()).toEqual(['attempt_id', 'id', 'kind', 'message', 'pdf_base64', 'subject']);
     expect(post.body).toMatchObject({ kind: 'invoice', id: '1001', subject: 'Invoice INV-1001 from Acme Trading Ltd', message: 'Hi Priya, invoice attached.' });
     expect(atob(post.body!.pdf_base64 as string)).toBe('%PDF-1.4 stand-in');
     // The emailed PDF is built by the same function as the download, with the company logo.

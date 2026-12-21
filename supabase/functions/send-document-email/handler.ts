@@ -9,9 +9,16 @@
 // - A failure before the message was handed over is "failed" (nothing sent). A connection lost after
 //   the message was handed over, or a timeout, is "uncertain": the user is told to check before retrying.
 // - The document status is never changed here. The browser records "sent" only after a success reply.
-import { classifySmtpError, corsHeaders, redactEmails, resolveSmtp, sanitizeError, type SmtpConfig } from "../workflow-send-email/handler.ts";
-import { buildMixedMessage, type MixedMail } from "../workflow-send-email/smtp.ts";
+//
+// Transport (docs/resend-mail): Resend by default, or the Microsoft 365 mailbox over SMTP when MAIL_PROVIDER=smtp
+// (or when RESEND_API_KEY is not set). Never both for one send. Every rule above is the same for either.
+// Idempotency: each send carries an attempt id (from the browser, which reuses it only to retry an "uncertain" send,
+// else made here). Resend gets "Idempotency-Key: doc-<document id>-<attempt id>", so a retry with the same attempt id
+// within Resend's window returns the first email instead of sending a second. The attempt id is stored in the log
+// row's provider_reply ("attempt=<id>"), so no new column is needed.
+import { classifySmtpError, corsHeaders, redactEmails, type SmtpConfig } from "../workflow-send-email/handler.ts";
 import { withNarrowCors } from "../_shared/cors.ts";
+import { addressOf, MAIL_TIMEOUT_MS, providerFromEnv, type MailProvider, type MailResult } from "../_shared/mail-provider.ts";
 
 export type Kind = "invoice" | "quote";
 export interface DocRow {
@@ -35,16 +42,21 @@ export interface Deps {
   /** Emails accepted (or possibly sent) in the last 24 hours, for the user and for this document. */
   recentCounts: (userId: string, documentId: string, sinceIso: string) => Promise<{ user: number; document: number }>;
   log: (row: LogRow) => Promise<void>;
-  /** Sends the prebuilt message; resolves with the server's final reply text. */
+  /** SMTP only (MAIL_PROVIDER=smtp): sends the prebuilt message; resolves with the server's final reply text. */
   send: (cfg: SmtpConfig, envelope: { from: string; to: string }, raw: string) => Promise<{ reply: string }>;
+  /** Resend only: fetch (tests pass a fake). */
+  fetch?: typeof fetch;
+  /** A new attempt id when the browser sent none (tests pass a fixed one). */
+  newAttemptId?: () => string;
   now?: () => Date;
+  /** Default 25 seconds (MAIL_TIMEOUT_MS); after that the result is "uncertain". */
   timeoutMs?: number;
 }
 
 export const LIMITS = { perDocumentPerDay: 3, pdfBytes: 5 * 1024 * 1024, message: 2000, subject: 200 };
 /** Per-user daily limit: DOCUMENT_EMAIL_USER_DAILY_LIMIT, default 10, never above 50. */
 export const USER_DAILY = { fallback: 10, max: 50 };
-const ALLOWED_KEYS = new Set(["kind", "id", "subject", "message", "pdf_base64", "to"]); // `to` is accepted and ignored
+const ALLOWED_KEYS = new Set(["kind", "id", "subject", "message", "pdf_base64", "to", "attempt_id"]); // `to` is accepted and ignored
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** One plain address: no spaces, commas, angle brackets, quotes or line breaks. */
 const EMAIL = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
@@ -71,29 +83,37 @@ export function userDailyLimit(env: Deps["env"]): number {
   return Math.min(n, USER_DAILY.max);
 }
 
-/** The address part of the effective From (SMTP_FROM, else SMTP_USER). Never the display name, host or user name. */
-export function senderAddress(cfg: SmtpConfig): string | undefined {
-  const a = addrOf(cfg.from);
+/** The address emails go out from (Resend: notifications@b2bnest.online; SMTP: the SMTP_FROM, else SMTP_USER, address). */
+export function senderAddress(provider: MailProvider): string | undefined {
+  const a = provider.fromAddress;
   return isEmail(a) ? a : undefined;
 }
 
-type Access = { ok: true; cfg: SmtpConfig } | { ok: false; status: number; code: string; error: string };
+type Access = { ok: true; provider: MailProvider } | { ok: false; status: number; code: string; error: string };
 /** Configured, switched on, this account allowed, and its email verified — checked the same way for GET and POST. */
-function access(env: Deps["env"], user: { id: string; email_confirmed_at?: string | null }): Access {
-  const cfg = documentEmailConfig(env);
-  if (!cfg) return { ok: false, status: 503, code: "not_configured", error: "Email sending is not configured yet. Nothing was sent. Download the PDF and send it yourself." };
+function access(deps: Deps, user: { id: string; email_confirmed_at?: string | null }): Access {
+  const env = deps.env;
+  const provider = documentMailProvider(deps);
+  if (!provider) return { ok: false, status: 503, code: "not_configured", error: "Email sending is not configured yet. Nothing was sent. Download the PDF and send it yourself." };
   if (!isAllowedUser(env, user.id)) return { ok: false, status: 403, code: "not_allowed", error: "Email sending isn't switched on for your account yet. Nothing was sent. Download the PDF and send it yourself." };
   if (!user.email_confirmed_at) return { ok: false, status: 403, code: "email_not_verified", error: "Verify your email address to use this. Nothing was sent." };
-  return { ok: true, cfg };
+  return { ok: true, provider };
 }
 
-/** Email sending for documents needs the Microsoft 365 SMTP_* settings and the on switch. */
-export function documentEmailConfig(env: Deps["env"]): SmtpConfig | null {
-  const cfg = resolveSmtp(env);
-  if (!cfg || cfg.provider !== "smtp") return null; // never the old Gmail fallback
+/**
+ * Email sending for documents needs the on switch and the chosen provider set up: Resend (RESEND_API_KEY), or the
+ * Microsoft 365 SMTP_* settings when MAIL_PROVIDER=smtp (never the old Gmail fallback). null = not configured.
+ */
+export function documentMailProvider(deps: Deps): MailProvider | null {
+  const env = deps.env;
   if (env("DOCUMENT_EMAIL_ENABLED") !== "true") return null;
-  if (!isEmail(addrOf(cfg.from))) return null; // a From without a usable address would send a broken message
-  return cfg;
+  const provider = providerFromEnv(env, {
+    fetch: deps.fetch,
+    smtpSend: (cfg, mail, raw) => deps.send(cfg, { from: addressOf(mail.from), to: mail.to[0] }, raw ?? ""),
+    timeoutMs: deps.timeoutMs ?? MAIL_TIMEOUT_MS,
+  });
+  if (!provider || !isEmail(provider.fromAddress)) return null; // a From without a usable address would send a broken message
+  return provider;
 }
 
 /** Text safe for a header display name: no line breaks, angle brackets, quotes or backslashes. */
@@ -102,14 +122,7 @@ export function cleanName(s: string | null | undefined, max = 70): string {
 }
 const cleanLine = (s: string, max: number) => s.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 export const isEmail = (s: string | null | undefined): s is string => !!s && s.length <= 254 && EMAIL.test(s);
-const addrOf = (s: string) => (s.match(/<([^>]+)>/)?.[1] ?? s).trim();
 const domainOf = (email: string) => email.split("@")[1]?.toLowerCase() ?? "";
-const encodeName = (s: string) => {
-  if (/^[\x20-\x7e]*$/.test(s)) return `"${s}"`;
-  const bytes = new TextEncoder().encode(s); let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return `=?UTF-8?B?${btoa(bin)}?=`;
-};
 
 export const kindLabel = (k: Kind) => (k === "invoice" ? "invoice" : "quote");
 export function fileNameFor(d: Pick<DocRow, "kind" | "number">): string {
@@ -181,6 +194,19 @@ export function describeFailure(e: unknown): { stage: string; code: string; mess
   return { stage, code: c.code, uncertain, message: c.message };
 }
 
+/** The same for a Resend answer: plain reason, and whether the message may have been sent. */
+export function describeResendFailure(r: Pick<MailResult, "status" | "stage" | "code">): { stage: string; code: string; message: string; uncertain: boolean } {
+  const stage = r.stage;
+  if (r.status === "uncertain") return { stage, code: "uncertain", message: UNCERTAIN, uncertain: true };
+  if (r.code === "auth")
+    return { stage, code: "provider_auth_rejected", uncertain: false, message: "The B2BNEST email service refused the sending key or the sending domain. Nothing was sent. This needs fixing by B2BNEST, not by you." };
+  if (r.code === "invalid")
+    return { stage, code: "recipient_rejected", uncertain: false, message: "The email service refused the message, usually because of the customer's email address. Check the address on this document and try again. Nothing was sent." };
+  if (r.code === "rate_limited")
+    return { stage, code: "provider_rate_limited", uncertain: false, message: "The email service is busy right now. Nothing was sent. Try again in a minute." };
+  return { stage, code: "provider_error", uncertain: false, message: "The email service refused the message. Nothing was sent. Try again later." };
+}
+
 export function makeHandler(deps: Deps) {
   return withNarrowCors(makeInnerHandler(deps), { methods: 'GET, POST, OPTIONS' }); // HMRC P7d: CORS narrowed
 }
@@ -198,11 +224,11 @@ function makeInnerHandler(deps: Deps) {
 
     // Lightweight check for the browser: may this user send? Never connects to the mail server. Only the sender's
     // address is returned, and only to a user who may send (no display name, host, port, user name or secret).
-    const acc = access(deps.env, user);
+    const acc = access(deps, user);
     if (req.method === "GET") {
-      return json(200, acc.ok ? { configured: true, ...(senderAddress(acc.cfg) ? { sender: senderAddress(acc.cfg) } : {}) } : { configured: false, reason: acc.code });
+      return json(200, acc.ok === false ? { configured: false, reason: acc.code } : { configured: true, ...(senderAddress(acc.provider) ? { sender: senderAddress(acc.provider) } : {}) });
     }
-    if (!acc.ok) return json(acc.status, { success: false, code: acc.code, sent: "not_sent", error: acc.error });
+    if (acc.ok === false) return json(acc.status, { success: false, code: acc.code, sent: "not_sent", error: acc.error });
 
     let body: Record<string, unknown>;
     try { body = await req.json(); } catch { return json(400, { success: false, error: "Invalid request." }); }
@@ -214,12 +240,13 @@ function makeInnerHandler(deps: Deps) {
     if (typeof id !== "string" || !UUID.test(id)) return json(400, { success: false, error: "Invalid request." });
     if (body.subject !== undefined && typeof body.subject !== "string") return json(400, { success: false, error: "Invalid request." });
     if (body.message !== undefined && typeof body.message !== "string") return json(400, { success: false, error: "Invalid request." });
+    if (body.attempt_id !== undefined && (typeof body.attempt_id !== "string" || !UUID.test(body.attempt_id))) return json(400, { success: false, error: "Invalid request." });
     if (typeof body.message === "string" && body.message.length > LIMITS.message)
       return json(400, { success: false, code: "message_too_long", error: `The message can be at most ${LIMITS.message} characters.` });
     const pdf = decodePdf(body.pdf_base64);
     if ("error" in pdf) return json(400, { success: false, code: "bad_attachment", error: pdf.error });
 
-    const cfg = acc.cfg;
+    const provider = acc.provider;
 
     const doc = await deps.loadDocument(token, kind, id).catch(() => null);
     const label = kindLabel(kind);
@@ -243,47 +270,42 @@ function makeInnerHandler(deps: Deps) {
       return json(429, { success: false, code: "document_limit", sent: "not_sent", error: `This ${label} has already been emailed ${LIMITS.perDocumentPerDay} times in 24 hours. Nothing was sent.` });
 
     const business = cleanName(doc.company_name);
-    const fromAddr = addrOf(cfg.from);
     const replyTo = isEmail(user.email) ? user.email : undefined;
     const subject = cleanLine(typeof body.subject === "string" && body.subject.trim() ? body.subject : defaultSubject(doc), LIMITS.subject);
     const message = (typeof body.message === "string" && body.message.trim() ? body.message : defaultMessage(doc)).replace(/\r\n/g, "\n");
     const { text, html } = buildBodies(message, business);
-    const mail: MixedMail = {
-      from: `${encodeName(business ? `B2BNEST on behalf of ${business}` : "B2BNEST")} <${fromAddr}>`,
-      to, ...(replyTo ? { replyTo } : {}), subject, text, html,
-      attachment: { filename: fileNameFor(doc), contentType: "application/pdf", bytes: pdf.bytes },
-    };
-    const raw = buildMixedMessage(mail);
+    const attempt = typeof body.attempt_id === "string" ? body.attempt_id.toLowerCase() : (deps.newAttemptId ?? (() => crypto.randomUUID()))();
     const base = { user_id: user.id, document_kind: kind, document_id: doc.id, recipient_domain: domainOf(to) } as const;
     const record = async (status: LogStatus, stage: string | null, reply: string | null) => {
-      try { await deps.log({ ...base, status, error_stage: stage, provider_reply: reply ? redactEmails(reply).replace(/\s+/g, " ").slice(0, 300) : null }); }
+      const text = `${reply ? redactEmails(reply).replace(/\s+/g, " ").slice(0, 250) + " " : ""}attempt=${attempt}`;
+      try { await deps.log({ ...base, status, error_stage: stage, provider_reply: text }); }
       catch { console.error("send-document-email: log write failed", { kind, id: doc.id, status }); }
     };
 
-    const ms = deps.timeoutMs ?? 20_000;
-    let timer: number | undefined;
-    try {
-      const r = await Promise.race([
-        deps.send(cfg, { from: fromAddr, to }, raw),
-        new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("__timeout__")), ms) as unknown as number; }),
-      ]);
+    const r = await provider.send({
+      from: { name: business ? `B2BNEST on behalf of ${business}` : "B2BNEST", address: provider.fromAddress },
+      to, ...(replyTo ? { replyTo } : {}), subject, text, html,
+      attachments: [{ filename: fileNameFor(doc), contentType: "application/pdf", bytes: pdf.bytes }],
+      // The same document + attempt id gives the same key: a retry of an uncertain send cannot make a second email
+      // within Resend's window. People are still told to check before retrying.
+      idempotencyKey: `doc-${doc.id}-${attempt}`,
+    });
+    if (r.status === "accepted") {
       await record("accepted_by_provider", null, r.reply);
-      console.log("send-document-email: accepted", { kind, id: doc.id, recipient_domain: base.recipient_domain });
+      console.log("send-document-email: accepted", { kind, id: doc.id, provider: r.provider, recipient_domain: base.recipient_domain });
       return json(200, {
         success: true, status: "accepted_by_provider", sent: "accepted", recipient: to,
         message: "Accepted by the email provider. Inbox delivery isn't confirmed.",
       });
-    } catch (e) {
-      if (e instanceof Error && e.message === "__timeout__") {
-        await record("uncertain", "timeout", "No answer from the mail server in time");
-        console.error("send-document-email: timeout", { kind, id: doc.id, ms });
-        return json(504, { success: false, code: "uncertain", stage: "timeout", sent: "unknown", error: UNCERTAIN });
-      }
-      const f = describeFailure(e);
-      const safe = sanitizeError(e, cfg);
-      await record(f.uncertain ? "uncertain" : "failed", f.stage, safe);
-      console.error("send-document-email: provider error", { kind, id: doc.id, stage: f.stage, code: f.code, exception: safe });
-      return json(f.uncertain ? 504 : 502, { success: false, code: f.code, stage: f.stage, sent: f.uncertain ? "unknown" : "not_sent", error: f.message });
-    } finally { clearTimeout(timer); }
+    }
+    if (r.stage === "timeout") {
+      await record("uncertain", "timeout", r.provider === "smtp" ? "No answer from the mail server in time" : r.reply);
+      console.error("send-document-email: timeout", { kind, id: doc.id, provider: r.provider, ms: deps.timeoutMs ?? MAIL_TIMEOUT_MS });
+      return json(504, { success: false, code: "uncertain", stage: "timeout", sent: "unknown", error: UNCERTAIN });
+    }
+    const f = r.provider === "smtp" ? describeFailure(r.error) : describeResendFailure(r);
+    await record(f.uncertain ? "uncertain" : "failed", f.stage, r.reply);
+    console.error("send-document-email: provider error", { kind, id: doc.id, provider: r.provider, stage: f.stage, code: f.code, exception: r.reply });
+    return json(f.uncertain ? 504 : 502, { success: false, code: f.code, stage: f.stage, sent: f.uncertain ? "unknown" : "not_sent", error: f.message });
   };
 }

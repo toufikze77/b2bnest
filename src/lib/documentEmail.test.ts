@@ -70,12 +70,27 @@ describe('documentEmailApi', () => {
     expect(await get(null, { message: 'Function not found' })).toEqual({ configured: false, reason: 'not_configured' }); // not deployed
     expect(await documentEmailApi(client(async () => { throw new Error('offline'); })).access()).toEqual({ configured: false, reason: 'not_configured' });
   });
-  it('send(): only kind, id, subject, message and the PDF are sent, never an address', async () => {
+  it('send(): only kind, id, subject, message, the PDF and an attempt id are sent, never an address', async () => {
     const c = client(async () => ({ data: { success: true, status: 'accepted_by_provider', recipient: 'accounts@client.example' }, error: null }));
     const r = await documentEmailApi(c).send({ kind: 'invoice', id: 'i1', subject: 'S', message: 'M', pdfBase64: 'JVBERg==' });
     expect(r).toEqual({ ok: true, recipient: 'accounts@client.example' });
     const body = c.functions.invoke.mock.calls[0][1]!.body as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['id', 'kind', 'message', 'pdf_base64', 'subject']);
+    expect(Object.keys(body).sort()).toEqual(['attempt_id', 'id', 'kind', 'message', 'pdf_base64', 'subject']);
+  });
+  it('send(): the attempt id is reused only to retry an unknown outcome; any clear answer starts a fresh one', async () => {
+    const answers = [
+      { data: null, error: { context: { json: async () => ({ success: false, code: 'uncertain', sent: 'unknown', error: 'Check first' }) } } },
+      { data: { success: true, status: 'accepted_by_provider', recipient: 'a@client.example' }, error: null },
+      { data: { success: true, status: 'accepted_by_provider', recipient: 'a@client.example' }, error: null },
+    ];
+    const c = client(async () => answers.shift()!);
+    const api = documentEmailApi(c);
+    const input = { kind: 'invoice' as const, id: 'doc-retry', subject: 's', message: 'm', pdfBase64: 'x' };
+    await api.send(input); await api.send(input); await api.send(input);
+    const ids = c.functions.invoke.mock.calls.map((call) => (call[1]!.body as { attempt_id: string }).attempt_id);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ids[1]).toBe(ids[0]); // retry after "may or may not have been sent": same key, no second email
+    expect(ids[2]).not.toBe(ids[0]); // after a success: a new attempt
   });
   it('send(): the server’s plain reason is passed on; unknown outcomes are never shown as success', async () => {
     const httpError = (b: unknown) => ({ data: null, error: { context: { json: async () => b } } });

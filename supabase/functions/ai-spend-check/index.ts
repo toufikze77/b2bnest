@@ -1,11 +1,12 @@
 // AI spend check (docs/leads-ai-spend). verify_jwt = false, like the calendar sync jobs: pg_cron sends no sign-in, only
 // the x-ai-spend-cron-secret header (Vault 'ai_spend_cron_secret' = Edge Function secret AI_SPEND_CRON_SECRET), which
-// handler.ts checks in constant time. Email: the project's SMTP_* settings (Microsoft 365), as the other senders use.
+// handler.ts checks in constant time. Email: Resend (RESEND_API_KEY), or the Microsoft 365 SMTP_* settings when
+// MAIL_PROVIDER=smtp (docs/resend-mail). The alert goes only to the address saved in ai_spend_settings.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { makeHandler, SmtpNotConfigured, type Due } from "./handler.ts";
+import { makeHandler, type Due } from "./handler.ts";
 import { sendSmtp } from "../workflow-send-email/smtp.ts";
-import { resolveSmtp } from "../workflow-send-email/handler.ts";
+import { chooseProvider, providerFromEnv } from "../_shared/mail-provider.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
 
@@ -20,9 +21,10 @@ serve(makeHandler({
     const { error } = await admin.rpc("ai_spend_alert_finish", { p_month: month, p_level: level, p_ok: ok, p_error: err });
     if (error) throw new Error("finish failed");
   },
-  send: async (to, subject, text) => {
-    const cfg = resolveSmtp((n) => Deno.env.get(n));
-    if (!cfg || cfg.provider !== "smtp") throw new SmtpNotConfigured("SMTP_* settings are required"); // Microsoft 365 SMTP_* only
-    await sendSmtp(cfg, { from: cfg.from, to: [to], subject, content: text });
+  send: async (m) => {
+    const env = (n: string) => Deno.env.get(n);
+    const provider = providerFromEnv(env, { smtpSend: sendSmtp }); // never the Gmail fallback
+    if (!provider) return { status: "failed", provider: chooseProvider(env), stage: "config", code: "not_configured", reply: "email provider not configured" };
+    return provider.send(m);
   },
 }));

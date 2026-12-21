@@ -135,10 +135,18 @@ Deno.test("other senders: buildMessage output is byte-identical to before when n
 });
 
 Deno.test("other senders never pass a reply address to buildMessage", async () => {
-  for (const f of ["onboarding-email-sender/index.ts", "support-email-sender/index.ts", "trial-email-sender/index.ts", "send-document-email/index.ts"]) {
+  for (const f of ["onboarding-email-sender/index.ts", "support-email-sender/index.ts", "send-document-email/index.ts"]) {
     const src = await Deno.readTextFile(new URL(`../${f}`, import.meta.url));
     const calls = src.match(/sendSmtp\([^)]*\)/g) ?? [];
     assert(calls.length > 0, f);
     for (const c of calls) assertEquals(/replyTo/i.test(c), false, `${f}: ${c}`);
   }
+  // docs/resend-mail: trial-email-sender (and ai-spend-check) reach sendSmtp through _shared/mail-provider.ts, whose
+  // single-body Mail never carries a Reply-To (only the document email's prebuilt multipart message has one).
+  const trial = await Deno.readTextFile(new URL("../trial-email-sender/index.ts", import.meta.url));
+  assert(/smtpSend: sendSmtp/.test(trial), "trial-email-sender sends SMTP through the shared mail module");
+  const shared = await Deno.readTextFile(new URL("../_shared/mail-provider.ts", import.meta.url));
+  const mails = shared.match(/const mail: Mail = \{[^\n]*\};/g) ?? [];
+  assertEquals(mails.length, 1);
+  assertEquals(/replyTo/i.test(mails[0]), false, mails[0]);
 });

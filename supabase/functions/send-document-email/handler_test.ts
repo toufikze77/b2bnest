@@ -9,6 +9,7 @@ const ENV: Record<string, string> = {
   SMTP_HOST: "smtp.office365.com", DOCUMENT_EMAIL_ENABLED: "true", DOCUMENT_EMAIL_ALLOWED_USERS: "u1",
 };
 const VERIFIED = "2026-10-01T09:00:00Z";
+const ATTEMPT = "11111111-2222-4333-8444-555555555555";
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const PDF = btoa("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 const doc = (o: Partial<DocRow> = {}): DocRow => ({
@@ -31,6 +32,7 @@ const deps = (over: Partial<Omit<Deps, "env">> & { row?: DocRow | null; vars?: R
     log: async (r) => { d.logs.push(r); },
     send: async (_cfg, env, raw) => { d.sent.push({ ...env, raw }); return { reply: "250 2.0.0 OK <abc@client.example> queued as 123" }; },
     timeoutMs: 50,
+    newAttemptId: () => ATTEMPT,
     ...over,
   };
   return d;
@@ -184,7 +186,7 @@ Deno.test("success: accepted_by_provider is logged with ids, domain and a redact
   const d = deps(); const r = await call(d, req(ok({ message: "Secret body text 12345", subject: "Private subject" })));
   assertEquals([r.status, r.body.success, r.body.status, r.body.sent], [200, true, "accepted_by_provider", "accepted"]);
   assertEquals(/delivered/i.test(JSON.stringify(r.body)), false);
-  assertEquals(d.logs, [{ user_id: "u1", document_kind: "invoice", document_id: ID, recipient_domain: "client.example", status: "accepted_by_provider", error_stage: null, provider_reply: "250 2.0.0 OK <[email]> queued as 123" }]);
+  assertEquals(d.logs, [{ user_id: "u1", document_kind: "invoice", document_id: ID, recipient_domain: "client.example", status: "accepted_by_provider", error_stage: null, provider_reply: `250 2.0.0 OK <[email]> queued as 123 attempt=${ATTEMPT}` }]);
   const logged = JSON.stringify(d.logs);
   for (const s of ["Secret body", "Private subject", "accounts@", "owner@acme"]) assertEquals(logged.includes(s), false, s);
 });

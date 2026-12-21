@@ -132,6 +132,8 @@ const NOT_REFUSED: Record<string, string> = {
   'onboarding-email-sender': 'scheduled sender with the service role; its queue is written only through guarded tables',
   'trial-email-sender': 'scheduled sender with the service role',
   'support-email-sender': 'scheduled sender with the service role; support_* writes are guarded in the database',
+  'public-help-ai': 'public help for signed-out visitors; its tables carry the demo trigger',
+  'ai-spend-check': 'called by pg_cron with its own secret, not a person',
 };
 const GUARD = /\b(guardedServe|guardedDenoServe|guardedDenoServeNarrow|demoRefusal)\(/; // + CORS batch A's narrowed Deno.serve guard
 
