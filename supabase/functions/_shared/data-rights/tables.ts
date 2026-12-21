@@ -72,6 +72,7 @@ export const COMPANY_TABLES: CompanyTable[] = [
   { table: 'organization_billing', by: 'organization_id' },
   // docs/us-region: the company's country and US sales tax setting (no row until it is chosen).
   { table: 'organization_region', by: 'organization_id' },
+  { table: 'organization_business_details', by: 'organization_id' },
   { table: 'invoices', by: 'organization_id', csv: true },
   { table: 'expenses', by: 'organization_id', csv: true },
   { table: 'bills', by: 'organization_id', csv: true },
