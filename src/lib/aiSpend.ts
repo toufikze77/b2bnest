@@ -49,12 +49,19 @@ export function spendBanner(s: AiSpendMonth | null): BannerState {
 export const spendPercent = (s: AiSpendMonth) => Math.max(0, Math.min(100, Number(s.percent)));
 
 /** A short line about the alert emails this month (never the address). */
+/** Why the alert email has not gone yet (ai_spend_alerts.last_error, written by ai-spend-check). */
+const ALERT_ERROR_TEXT: Record<string, string> = {
+  smtp_not_configured: 'Alert email not sent: email sending (SMTP) is not set up. It is retried every 30 minutes.',
+  resend_not_configured: 'Alert email not sent: email sending (Resend) is not set up. It is retried every 30 minutes.',
+  resend_auth_rejected: 'Alert email not sent: the email service refused the sending key or domain. It is retried every 30 minutes.',
+  rate_limited: 'Alert email not sent yet: the email service was busy. It is retried every 30 minutes.',
+  send_uncertain: 'Alert email may or may not have been sent: the email service gave no clear answer. Check your inbox. It is retried every 30 minutes.',
+};
+
 export function alertStatusText(s: AiSpendMonth): string | null {
   if (s.alert_email_set === false) return 'No alert email set: add one in Admin, AI.';
   const failed = s.alerts?.find((a) => a.status === 'failed');
-  if (failed) return failed.last_error === 'smtp_not_configured'
-    ? 'Alert email not sent: email sending (SMTP) is not set up. It is retried every 30 minutes.'
-    : 'Alert email not sent yet. It is retried every 30 minutes.';
+  if (failed) return ALERT_ERROR_TEXT[failed.last_error ?? ''] ?? 'Alert email not sent yet. It is retried every 30 minutes.';
   const sent = s.alerts?.filter((a) => a.status === 'sent').map((a) => (a.level === 'limit' ? 'threshold' : 'warning'));
   return sent?.length ? `Alert email sent this month: ${sent.join(' and ')}.` : null;
 }

@@ -1,5 +1,9 @@
 # Phase 4b: email an invoice or quote to the customer — BUILT, TESTED, NOT DEPLOYED
 
+> **Update (21 Dec 2026, docs/resend-mail):** the email now goes through Resend by default, from
+> `notifications@b2bnest.online` with the same display name. `MAIL_PROVIDER=smtp` switches back to the Microsoft 365
+> mailbox described below. Every other rule here is unchanged.
+
 Nothing here is applied, deployed, enabled or sent. No secret or environment variable was set. No email was sent and no
 mail server was contacted while building or testing this (all tests use fakes; see "What was tested").
 
