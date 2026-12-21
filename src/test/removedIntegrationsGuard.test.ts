@@ -1,6 +1,11 @@
 // docs/security-1: Slack and Coinbase (crypto) were removed on 21 Dec 2026. This fails if either comes back in the app
 // code, the Edge Functions or supabase/config.toml. Tests may still name them (to check they stay hidden), and the
 // generated database types are left alone.
+// docs/cleanup-1: every crypto leftover is wiped too (staking, wallets, crypto news, crypto payments). The crypto words
+// below fail the build outside the allow-list: tests (which name them to check they stay out), the generated database
+// types (regenerated only after docs/cleanup-1/proposal-crypto.sql is applied) and the docs (docs/cleanup-1/crypto-audit.md).
+// Encryption code (supabase/functions/shared/crypto.ts, _shared/hmrc/crypto.ts, token-refresh.ts, calendar-feed/token.ts)
+// is not cryptocurrency and does not use these words, so it needs no exception.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +21,10 @@ const walk = (d: string, out: string[] = []) => {
   return out;
 };
 const BANNED = /slack|coinbase/i;
+/** Cryptocurrency words (whole words, so "mistaking" or "stakeholder" do not count). */
+const CRYPTO = /\b(coinbase|staking|user_stakes|bitcoin|ethereum|cryptocurrenc\w*|crypto[ -]?payments?|blockchain|web3|metamask|walletconnect|news_articles|get_user_staking_tier|preview_user_emissions)\b/i;
+/** npm packages for crypto wallets or the retired PayPal checkout. */
+const CRYPTO_PACKAGES = /"(@paypal\/[^"]+|ethers|web3|wagmi|viem|@walletconnect\/[^"]+|@coinbase\/[^"]+|@solana\/[^"]+|@metamask\/[^"]+|bitcoinjs-lib)"\s*:/;
 
 describe('removed integrations stay removed', () => {
   it('no Slack or Coinbase in the app code or public files', () => {
@@ -30,6 +39,31 @@ describe('removed integrations stay removed', () => {
     const code = walk(fns).filter((p) => !isTest(p));
     expect(code.filter((p) => BANNED.test(readFileSync(p, 'utf8'))).map((p) => p.slice(root.length + 1))).toEqual([]);
     expect(readFileSync(join(root, 'supabase', 'config.toml'), 'utf8')).not.toMatch(BANNED);
+  });
+
+  it('no crypto words in the app, public files, Edge Functions or config (docs/cleanup-1)', () => {
+    const files = [...walk(join(root, 'src')), ...walk(join(root, 'public')), ...walk(join(root, 'supabase', 'functions'))]
+      .filter((p) => !isTest(p) && !p.endsWith(join('integrations', 'supabase', 'types.ts')));
+    files.push(join(root, 'index.html'), join(root, 'supabase', 'config.toml'));
+    expect(files.filter((p) => CRYPTO.test(readFileSync(p, 'utf8'))).map((p) => p.slice(root.length + 1))).toEqual([]);
+    expect(readdirSync(join(root, 'supabase', 'functions')).filter((d) => /coinbase|sumup|stak|crypto-|wallet/i.test(d))).toEqual([]);
+  });
+
+  it('the guard itself catches the words it should and not ordinary ones', () => {
+    for (const bad of ['Stake to earn: staking tiers', 'Pay with Bitcoin', 'crypto payment', 'Cryptocurrency news', 'get_user_staking_tier']) expect(CRYPTO.test(bad), bad).toBe(true);
+    for (const fine of ['Kick off with stakeholders', 'If you think this is a mistake', 'crypto.randomUUID()', 'crypto.subtle.digest', 'Gift card wallet']) expect(CRYPTO.test(fine), fine).toBe(false);
+  });
+
+  it('no crypto wallet or PayPal package is installed', () => {
+    const pkg = readFileSync(join(root, 'package.json'), 'utf8');
+    expect(pkg).not.toMatch(CRYPTO_PACKAGES);
+  });
+
+  it('the crypto tables and functions are gone from the code and the data export lists', () => {
+    const tables = readFileSync(join(root, 'supabase', 'functions', '_shared', 'data-rights', 'tables.ts'), 'utf8');
+    for (const t of ['staking_rewards', 'staking_transactions', 'staking_wallet_links', 'user_stakes', 'user_documents']) expect(tables, t).not.toContain(`'${t}'`);
+    const types = readFileSync(join(root, 'src', 'integrations', 'supabase', 'types.ts'), 'utf8');
+    for (const t of ['staking_tiers', 'user_stakes', 'news_articles', 'get_user_staking_tier', 'preview_user_emissions', 'user_documents']) expect(types, t).not.toMatch(new RegExp(`\\b${t}: \\{`));
   });
 
   it('the dead PayPal checkout is gone', () => {

@@ -2,11 +2,9 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/card';
 import { Template } from '@/types/template';
-import CheckoutModal from './checkout/CheckoutModal';
 import DocumentPreviewModal from './DocumentPreviewModal';
 import { userDocumentService } from '@/services/userDocumentService';
 import { useAuth } from '@/hooks/useAuth';
-import { useSubscription } from '@/hooks/useSubscription';
 import { toast } from '@/components/ui/use-toast';
 import TemplateCardBadges from './template-card/TemplateCardBadges';
 import TemplateCardHeader from './template-card/TemplateCardHeader';
@@ -22,8 +20,6 @@ interface TemplateCardProps {
 
 const TemplateCard = ({ template, searchQuery = '', onPreview, onDownload }: TemplateCardProps) => {
   const { user } = useAuth();
-  const { isPremium } = useSubscription();
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
 
@@ -42,18 +38,8 @@ const TemplateCard = ({ template, searchQuery = '', onPreview, onDownload }: Tem
     }
   };
 
-  const handlePurchase = () => {
-    if (template.price === 0 || isPremium) {
-      onDownload?.(template);
-    } else {
-      setIsCheckoutOpen(true);
-    }
-  };
-
-  // docs/security-1: the browser never records a purchase. A paid template goes to Stripe and the purchase is recorded
-  // by stripe-webhook; /payment-success waits for that record. This runs only when the server answered "included in
-  // your plan" (nothing charged), so the template can be downloaded straight away.
-  const handlePaymentSuccess = () => {
+  // docs/cleanup-1: templates are no longer sold, so every template downloads straight away.
+  const handleDownload = () => {
     onDownload?.(template);
   };
 
@@ -124,8 +110,6 @@ const TemplateCard = ({ template, searchQuery = '', onPreview, onDownload }: Tem
           licenseType={template.license.type}
           isRoyaltyFree={template.isRoyaltyFree}
           canResell={template.canResell}
-          price={isPremium ? 0 : template.price}
-          currency={template.currency}
           tags={template.tags}
           rating={template.rating}
           reviewCount={template.reviewCount}
@@ -135,27 +119,16 @@ const TemplateCard = ({ template, searchQuery = '', onPreview, onDownload }: Tem
         />
 
         <TemplateCardActions
-          price={isPremium ? 0 : template.price}
           onPreview={handlePreview}
-          onPurchase={handlePurchase}
+          onDownload={handleDownload}
         />
       </Card>
-
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        templateId={template.id}
-        amount={template.price}
-        currency={template.currency}
-        itemName={template.title}
-        onPaymentSuccess={handlePaymentSuccess}
-      />
 
       <DocumentPreviewModal
         isOpen={isPreviewOpen}
         onClose={() => setIsPreviewOpen(false)}
         template={template}
-        onDownload={handlePurchase}
+        onDownload={handleDownload}
         onToggleFavorite={handleToggleFavorite}
         isFavorite={isFavorite}
       />

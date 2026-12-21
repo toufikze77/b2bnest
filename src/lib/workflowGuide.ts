@@ -67,7 +67,7 @@ export interface TroubleshootingRow {
 
 const SEND_EMAIL = 'supabase/functions/workflow-send-email/request.ts';
 const WORKFLOW_ACCESS = 'supabase/functions/_shared/workflow-access.ts';
-const SMTP = 'supabase/functions/workflow-send-email/handler.ts';
+const SHARED_MAIL = 'supabase/functions/_shared/mail-provider.ts';
 const PH = 'supabase/functions/_shared/placeholders.ts';
 const STEPS = 'src/lib/workflowSteps.ts';
 
@@ -145,28 +145,28 @@ export const TROUBLESHOOTING: TroubleshootingRow[] = [
     source: { file: STEPS, text: "EMAIL_STATUS_UNKNOWN = 'Delivery status unknown. Check your inbox before trying again.'" },
   },
   {
-    shown: "The email provider rejected the sender account's sign-in (…). The sending account's settings need fixing. Nothing was sent.",
-    means: "B2BNEST's own sending account could not sign in to the email provider. This is not something you can fix.",
-    todo: 'Contact support and include the code shown in brackets.',
-    source: { file: SMTP, text: "The sending account's settings need fixing. Nothing was sent." },
+    shown: "The email provider rejected B2BNEST's sending account. Nothing was sent.",
+    means: "The email service refused B2BNEST's own sending key or domain. This is not something you can fix.",
+    todo: 'Contact support.',
+    source: { file: SEND_EMAIL, text: "The email provider rejected B2BNEST's sending account. Nothing was sent." },
   },
   {
-    shown: 'The email provider refused the message (…). Nothing was sent.',
+    shown: 'The email provider refused the message. Check the addresses. Nothing was sent.',
     means: 'The email provider would not accept this email, for example because it rejects one of the recipient addresses.',
-    todo: 'Check the addresses. If it keeps happening, contact support with the code shown.',
-    source: { file: SMTP, text: 'The email provider refused the message' },
+    todo: 'Check the addresses. If it keeps happening, contact support.',
+    source: { file: SEND_EMAIL, text: 'The email provider refused the message. Check the addresses. Nothing was sent.' },
   },
   {
-    shown: 'The email provider is temporarily refusing mail (…). Nothing was sent; try again later.',
+    shown: 'The email provider is busy. Nothing was sent; try again later.',
     means: 'The email provider is busy or limiting mail for a short time.',
     todo: 'Try again later.',
-    source: { file: SMTP, text: 'The email provider is temporarily refusing mail' },
+    source: { file: SEND_EMAIL, text: 'The email provider is busy. Nothing was sent; try again later.' },
   },
   {
     shown: "Email sending isn't set up on the server yet. Nothing was sent.",
     means: 'Email sending is not configured on the B2BNEST server.',
     todo: 'Contact support.',
-    source: { file: SEND_EMAIL, text: "Email sending isn't set up on the server yet. Nothing was sent." },
+    source: { file: SHARED_MAIL, text: "Email sending isn't set up on the server yet. Nothing was sent." },
   },
   {
     shown: 'Please sign in again.',

@@ -77,7 +77,6 @@ export class AIDocumentService {
     let templates = templateService.searchTemplates('', {
       categories: intent.category !== 'general' ? [intent.category] : [],
       licenses: [],
-      priceRange: [0, 1000],
       fileTypes: [],
       tags: [],
       rating: 0
@@ -90,8 +89,6 @@ export class AIDocumentService {
 
       // Prioritize based on business stage
       if (intent.businessStage === 'startup') {
-        if (a.price === 0) scoreA += 10;
-        if (b.price === 0) scoreB += 10;
         if (a.difficulty === 'Beginner') scoreA += 5;
         if (b.difficulty === 'Beginner') scoreB += 5;
       } else if (intent.businessStage === 'established') {
@@ -157,10 +154,6 @@ export class AIDocumentService {
   // Get quick action suggestions based on templates
   getQuickActions(templates: Template[]): string[] {
     const actions = [];
-    
-    if (templates.some(t => t.price === 0)) {
-      actions.push("Show me only free templates");
-    }
     
     if (templates.some(t => t.featured)) {
       actions.push("What makes these templates featured?");

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Produces the single-folder form of a Supabase Edge Function for deploying from the Supabase dashboard, which
 // uploads one folder only. In the repo, functions share code by importing from sibling folders
-// (e.g. "../workflow-send-email/smtp.ts"); here each such file is copied into the function's folder with a prefix
-// taken from the folder it came from ("wse_smtp.ts" for workflow-send-email, "shared_cors.ts" for _shared) and every
-// import is rewritten to the local copy. This is the same layout production already runs for send-document-email
-// (index.ts, handler.ts, wse_handler.ts, wse_smtp.ts). Test files (*_test.ts) are left out.
+// (e.g. "../workflow-send-email/handler.ts"); here each such file is copied into the function's folder with a prefix
+// taken from the folder it came from ("wse_handler.ts" for workflow-send-email, "shared_cors.ts" for _shared) and every
+// import is rewritten to the local copy. Test files (*_test.ts) are left out.
 //
 // Usage: node scripts/flatten-function.mjs <function-name> [out-dir]
 //   default out-dir: dist-functions/<function-name>   (git-ignored)

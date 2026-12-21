@@ -5,7 +5,6 @@ import { narrowServe } from '../_shared/cors.ts'; // Edge Functions CORS batch A
 const serve = guardedServe(narrowServe(stdServe));
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { providerFromEnv } from "../_shared/mail-provider.ts";
-import { sendSmtp } from "../workflow-send-email/smtp.ts";
 import { makeContactHandler } from "./handler.ts";
 
 // docs/security-2: sent through the shared mail provider; the confirmation goes only to the caller's own verified
@@ -24,5 +23,5 @@ serve(makeContactHandler({
     const { data, error } = await admin.auth.getUser(token);
     return error || !data.user ? null : { id: data.user.id, email: data.user.email ?? null, email_confirmed_at: data.user.email_confirmed_at ?? null };
   },
-  mail: () => providerFromEnv(env, { smtpSend: sendSmtp }),
+  mail: () => providerFromEnv(env),
 }, corsHeaders));

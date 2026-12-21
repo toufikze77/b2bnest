@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Slider } from '@/components/ui/slider';
 import { TemplateFilter } from '@/types/template';
 import { templateCategories, templateLicenses } from '@/data/templateData';
 
@@ -51,15 +50,10 @@ const AdvancedFilters = ({ filters, onFiltersChange, onClose }: AdvancedFiltersP
     onFiltersChange({ ...filters, tags: newTags });
   };
 
-  const handlePriceRangeChange = (value: number[]) => {
-    onFiltersChange({ ...filters, priceRange: [value[0], value[1]] });
-  };
-
   const clearAllFilters = () => {
     onFiltersChange({
       categories: [],
       licenses: [],
-      priceRange: [0, 100],
       fileTypes: [],
       tags: [],
       rating: 0,
@@ -136,20 +130,6 @@ const AdvancedFilters = ({ filters, onFiltersChange, onClose }: AdvancedFiltersP
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Price Range */}
-        <div>
-          <h4 className="font-medium mb-3">
-            Price Range: ${filters.priceRange[0]} - ${filters.priceRange[1]}
-          </h4>
-          <Slider
-            value={filters.priceRange}
-            onValueChange={handlePriceRangeChange}
-            max={100}
-            step={1}
-            className="w-full"
-          />
         </div>
 
         {/* File Types */}

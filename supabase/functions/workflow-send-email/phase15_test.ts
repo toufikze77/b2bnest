@@ -1,9 +1,8 @@
 // Phase 15: placeholders filled on the server, run history rows, rate limit.
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import type { Mail } from "./handler.ts";
 import { makeHandler as makeRaw, memoryRateLimit, RATE_LIMITED, RunLogRow } from "./request.ts";
 import { abuseFooter } from "../_shared/email-quota.ts";
-import { finish, TEST_ENV, TestDeps, VERIFIED_USER } from "./test_deps.ts";
+import { type FakeMail as Mail, finish, TEST_ENV, TestDeps, VERIFIED_USER } from "./test_deps.ts";
 
 const ENV: Record<string, string> = TEST_ENV;
 const makeHandler = (d: TestDeps) => makeRaw(finish(d));
@@ -31,14 +30,14 @@ Deno.test("template + values: the server fills them with the shared function and
   assertEquals(r.status, 200);
   assertEquals(mails.map((m) => [m.subject, m.content, m.html]), [["Invoice INV-7", "Hi Sam,\n£40.00 is due." + FOOTER, undefined]]);
   assertEquals(logs, [{
-    user_id: "u1", workflow_id: WF, run_id: RUN, step_index: 2, step: "email.send", status: "ok", provider: "smtp",
+    user_id: "u1", workflow_id: WF, run_id: RUN, step_index: 2, step: "email.send", status: "ok", provider: "resend",
     request_summary: { recipients: 2, subject_length: 13, body_length: 22, placeholders: 3 },
     response_summary: { code: "accepted", message: "Accepted by the email provider. Inbox delivery isn't confirmed." },
   }]);
 });
 
 Deno.test("the run history row never holds addresses, the subject or the message", async () => {
-  const { d, logs } = deps({ send: async () => { throw new Error("550 5.1.1 <a@x.test>: mailbox unavailable"); } });
+  const { d, logs } = deps({ send: async () => ({ status: 422, body: { name: "validation_error", message: "<a@x.test>: mailbox unavailable" } }) });
   await makeHandler(d)(req({ to: "a@x.test", ...rendered, template: tpl, values, runId: RUN }));
   const text = JSON.stringify(logs);
   for (const secret of ["a@x.test", "Invoice INV-7", "Hi Sam", "Sam", "£40.00", "sender@example.com"]) assertEquals(text.includes(secret), false, secret);

@@ -65,11 +65,11 @@ Deno.test("100%: the limit email", async () => {
   assertEquals(calls.finish, [["2026-12-01", "limit", true, null]]);
 });
 
-Deno.test("a failed send is recorded as failed (never sent), so the next run retries; no SMTP has its own code", async () => {
-  const a = fake(due("warning"), { send: async () => ({ status: "failed", provider: "smtp", stage: "config", code: "not_configured", reply: "x" }) });
-  assertEquals(await (await a.handler(cron())).json(), { checked: true, level: "warning", sent: false, reason: "smtp_not_configured" });
-  assertEquals(a.calls.finish, [["2026-12-01", "warning", false, "smtp_not_configured"]]);
-  const b = fake(due("limit"), { send: async () => ({ status: "failed", provider: "smtp", stage: "mail_from", code: "provider_temporary", reply: "454 4.7.0 temporary error for alerts@example.test" }) });
+Deno.test("a failed send is recorded as failed (never sent), so the next run retries; no key has its own code", async () => {
+  const a = fake(due("warning"), { send: async () => ({ status: "failed", provider: "resend", stage: "config", code: "not_configured", reply: "x" }) });
+  assertEquals(await (await a.handler(cron())).json(), { checked: true, level: "warning", sent: false, reason: "resend_not_configured" });
+  assertEquals(a.calls.finish, [["2026-12-01", "warning", false, "resend_not_configured"]]);
+  const b = fake(due("limit"), { send: async () => ({ status: "failed", provider: "resend", stage: "response", code: "provider_error", reply: "resend:500 error for alerts@example.test" }) });
   assertEquals((await (await b.handler(cron())).json()).reason, "send_failed");
   assertEquals(b.calls.finish, [["2026-12-01", "limit", false, "send_failed"]], "the server's reply (which can hold the address) is never stored");
   assert(!JSON.stringify(b.calls.logs).includes("example.test"), "nor logged");

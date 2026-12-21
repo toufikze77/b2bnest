@@ -1,5 +1,5 @@
 // Daily and hourly limits on the emails a signed-in person can make B2BNEST send (docs/security-2): share-project,
-// share-task and workflow-send-email. Counts live in public.email_send_log (docs/security-2/proposal-email-send-log.sql),
+// share-task and workflow-send-email; and the per-company daily cap on invitation emails (docs/cleanup-1). Counts live in public.email_send_log (docs/security-2/proposal-email-send-log.sql),
 // written and read only with the service role, so every instance of a function sees the same numbers.
 //
 // Before that table exists (the SQL is not applied yet) the functions keep working: the limit falls back to a SMALL
@@ -15,7 +15,8 @@ export const SITE_URL = "https://www.b2bnest.online";
 export const ABUSE_ADDRESS = "info@b2bnest.online";
 
 export interface SendLogRow {
-  user_id: string;
+  /** null for emails a scheduled job sends for a company (invitations, docs/cleanup-1). */
+  user_id: string | null;
   kind: string;
   recipient_count: number;
   organization_id?: string | null;

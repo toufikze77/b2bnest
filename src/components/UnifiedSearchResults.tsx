@@ -194,11 +194,7 @@ const UnifiedSearchResults = ({
                     </div>
 
                     <div className="flex items-center space-x-2">
-                      {result.price !== undefined && result.price > 0 ? (
-                        <span className="text-lg font-bold text-green-600">
-                          ${result.price}
-                        </span>
-                      ) : (
+                      {result.type === 'template' && (
                         <Badge variant="secondary" className="bg-green-100 text-green-800">
                           Free
                         </Badge>

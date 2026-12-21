@@ -16,7 +16,7 @@ import {
   QuotaRule, QuotaStore, reserveSend, SITE_URL,
 } from "./email-quota.ts";
 import { escapeHtml, escapeHtmlMultiline } from "./html.ts";
-import type { MailProvider } from "./mail-provider.ts";
+import { EMAIL_NOT_SET_UP, EMAIL_NOT_SET_UP_CODE, type MailProvider } from "./mail-provider.ts";
 import { isSafeReplyAddress, replyToAddress } from "./reply-to.ts";
 
 export type ShareKind = "project" | "task";
@@ -154,7 +154,7 @@ export function makeShareHandler(kind: ShareKind, deps: ShareDeps, corsHeaders: 
     }
 
     const provider = deps.mail();
-    if (!provider) return json(503, { error: "Email sending isn't set up on the server yet. Nothing was sent." });
+    if (!provider) return json(503, { code: EMAIL_NOT_SET_UP_CODE, error: EMAIL_NOT_SET_UP });
 
     const quota = await reserveSend({
       store: deps.quota, fallback: deps.quotaFallback, now: deps.now,

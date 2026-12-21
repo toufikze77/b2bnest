@@ -3,8 +3,7 @@
 // never does. Dependencies are injected so tests never touch the database or a mail server.
 //
 // 1. ai_spend_alert_due: the highest level this month has reached that has not been emailed, claimed for this run.
-// 2. Send ONE email to the alert address, through Resend, or the Microsoft 365 SMTP mailbox when MAIL_PROVIDER=smtp
-//    (docs/resend-mail). The Idempotency-Key "ai-spend-<month>-<level>" stops a retry from making a second email
+// 2. Send ONE email to the alert address, through Resend (docs/cleanup-1). The Idempotency-Key "ai-spend-<month>-<level>" stops a retry from making a second email
 //    within Resend's window.
 // 3. ai_spend_alert_finish: sent only when the provider accepted it; otherwise "failed" with a short code, and the
 //    next run tries again. The admin banner does not depend on any of this: it reads the spend directly.
@@ -23,7 +22,7 @@ export interface Deps {
   due: () => Promise<Due>;
   finish: (month: string, level: AlertLevel, ok: boolean, error: string | null) => Promise<void>;
   /**
-   * Sends through the chosen provider. A provider that is not set up answers status "failed" with code
+   * Sends through Resend (_shared/mail-provider.ts). A provider that is not set up answers status "failed" with code
    * "not_configured" (index.ts); a throw counts as a failed send.
    */
   send: (mail: MailMessage) => Promise<MailResult>;
@@ -32,10 +31,10 @@ export interface Deps {
 
 /** The code stored in ai_spend_alerts.last_error (^[a-z0-9_]{1,60}$): never the provider's reply, which can hold the address. */
 export function errorCode(r: MailResult): string {
-  if (r.code === "not_configured") return r.provider === "smtp" ? "smtp_not_configured" : "resend_not_configured";
+  if (r.code === "not_configured") return "resend_not_configured";
   if (r.status === "uncertain") return "send_uncertain";
   if (r.code === "rate_limited") return "rate_limited";
-  if (r.provider === "resend" && r.code === "auth") return "resend_auth_rejected";
+  if (r.code === "auth") return "resend_auth_rejected";
   return "send_failed";
 }
 

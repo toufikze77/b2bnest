@@ -5,8 +5,7 @@ import { narrowServe } from '../_shared/cors.ts'; // Edge Functions CORS batch A
 const serve = guardedServe(narrowServe(stdServe));
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { escapeHtml, escapeHtmlMultiline } from "../_shared/html.ts";
-import { providerFromEnv } from "../_shared/mail-provider.ts";
-import { sendSmtp } from "../workflow-send-email/smtp.ts";
+import { emailNotSetUpResponse, providerFromEnv } from "../_shared/mail-provider.ts";
 import { COMMENT_MAX, taskEmailFields } from "./fields.ts";
 
 const corsHeaders = {
@@ -96,14 +95,9 @@ const handler = async (req: Request): Promise<Response> => {
       recipientUserId 
     });
 
-    // docs/security-2: the shared mail provider (Resend by default; MAIL_PROVIDER=smtp switches back to Microsoft 365).
-    const provider = providerFromEnv((n) => Deno.env.get(n), { smtpSend: sendSmtp });
-    if (!provider) {
-      return new Response(
-        JSON.stringify({ error: "Email sending isn't set up on the server yet." }),
-        { status: 503, headers: { "Content-Type": "application/json", ...corsHeaders } },
-      );
-    }
+    // docs/cleanup-1: Resend is the only provider; without RESEND_API_KEY the answer is 503 and nothing is sent.
+    const provider = providerFromEnv((n) => Deno.env.get(n));
+    if (!provider) return emailNotSetUpResponse(corsHeaders);
 
     // Initialize Supabase client
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;

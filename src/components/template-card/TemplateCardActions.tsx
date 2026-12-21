@@ -4,12 +4,11 @@ import { Download, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface TemplateCardActionsProps {
-  price: number;
   onPreview: () => void;
-  onPurchase: () => void;
+  onDownload: () => void;
 }
 
-const TemplateCardActions = ({ price, onPreview, onPurchase }: TemplateCardActionsProps) => {
+const TemplateCardActions = ({ onPreview, onDownload }: TemplateCardActionsProps) => {
   return (
     <div className="flex gap-2 px-6 pb-6">
       <Button 
@@ -24,10 +23,10 @@ const TemplateCardActions = ({ price, onPreview, onPurchase }: TemplateCardActio
       <Button 
         size="sm" 
         className="flex-1"
-        onClick={onPurchase}
+        onClick={onDownload}
       >
         <Download className="h-4 w-4 mr-1" />
-        {price === 0 ? 'Download' : 'Buy Now'}
+        Download free
       </Button>
     </div>
   );

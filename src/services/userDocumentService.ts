@@ -2,47 +2,10 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 
-type UserDocumentInsert = Database['public']['Tables']['user_documents']['Insert'];
-type UserDocumentRow = Database['public']['Tables']['user_documents']['Row'];
 type UserFavoriteInsert = Database['public']['Tables']['user_favorites']['Insert'];
 type UserFavoriteRow = Database['public']['Tables']['user_favorites']['Row'];
 
 export const userDocumentService = {
-  // docs/security-1: there is no addPurchase or updateDownloadCount. A purchase is recorded only by the server
-  // (stripe-webhook, after Stripe says it is paid); the browser never writes to user_documents.
-
-  async getUserPurchases() {
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
-    const { data, error } = await supabase
-      .from('user_documents')
-      .select(`
-        *,
-        documents:document_id (
-          id,
-          title,
-          description,
-          category,
-          subcategory,
-          file_name,
-          price,
-          thumbnail_url
-        )
-      `)
-      .eq('user_id', user.id)
-      .order('purchased_at', { ascending: false });
-
-    if (error) {
-      throw error;
-    }
-
-    return data;
-  },
-
   async addToFavorites(documentId: string) {
     const { data: { user } } = await supabase.auth.getUser();
     
@@ -102,7 +65,6 @@ export const userDocumentService = {
           category,
           subcategory,
           file_name,
-          price,
           thumbnail_url
         )
       `)

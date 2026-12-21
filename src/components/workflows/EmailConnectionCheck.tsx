@@ -5,10 +5,10 @@ import { useSuperAdmin } from '@/hooks/useSuperAdmin';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-interface Probe { ok?: boolean; stage?: string; host?: string; port?: number; smtpCode?: number; reply?: string; exception?: string }
+interface Probe { ok?: boolean; stage?: string; host?: string; reply?: string }
 interface Result { success?: boolean; provider?: string; probe?: Probe; error?: string; code?: string; httpError?: string }
 
-/** Super-admin only: signs in to the mail server and quits. Never sends an email. */
+/** Super-admin only: asks the server whether Resend is set up. Never sends an email. */
 export function EmailConnectionCheck() {
   const { isSuperAdmin, loading } = useSuperAdmin();
   const [busy, setBusy] = useState(false);
@@ -31,15 +31,14 @@ export function EmailConnectionCheck() {
 
   const p = result?.probe;
   const rows: [string, string | number | undefined][] = p ? [
-    ['Result', p.ok ? 'Signed in successfully' : 'Failed'], ['Provider', result?.provider], ['Server', p.host ? `${p.host}:${p.port}` : undefined],
-    ['Stage', p.stage], ['SMTP code', p.smtpCode], ['Server reply', p.reply], ['Exception', p.exception],
+    ['Result', p.ok ? 'Set up' : 'Not set up'], ['Provider', result?.provider], ['Service', p.host], ['Detail', p.reply],
   ] : [['Error', result?.error], ['Code', result?.code], ['HTTP', result?.httpError]];
 
   return (
     <Card className="mb-6 border-dashed">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base"><PlugZap className="h-4 w-4 text-primary" />Email connection (super admin)</CardTitle>
-        <CardDescription>Signs in to the mail server and logs out. No email is sent.</CardDescription>
+        <CardDescription>Checks that email sending (Resend) is set up on the server. No email is sent.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <Button variant="outline" onClick={check} disabled={busy}>

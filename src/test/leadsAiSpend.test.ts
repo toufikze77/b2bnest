@@ -145,8 +145,8 @@ describe('AI spend: banner states, currency, alert status', () => {
   });
   it('alert email status, never the address', () => {
     expect(alertStatusText(s({ alert_email_set: false }))).toBe('No alert email set: add one in Admin, AI.');
-    expect(alertStatusText(s({ alert_email_set: true, alerts: [{ level: 'warning', status: 'failed', attempts: 2, last_error: 'smtp_not_configured', sent_at: null }] })))
-      .toMatch(/SMTP\) is not set up\. It is retried every 30 minutes/);
+    expect(alertStatusText(s({ alert_email_set: true, alerts: [{ level: 'warning', status: 'failed', attempts: 2, last_error: 'resend_not_configured', sent_at: null }] })))
+      .toMatch(/Resend\) is not set up\. It is retried every 30 minutes/);
     expect(alertStatusText(s({ alert_email_set: true, alerts: [{ level: 'limit', status: 'sent', attempts: 1, last_error: null, sent_at: 'x' }, { level: 'warning', status: 'sent', attempts: 1, last_error: null, sent_at: 'x' }] })))
       .toBe('Alert email sent this month: threshold and warning.');
     expect(alertStatusText(s({ alert_email_set: true, alerts: [] }))).toBeNull();

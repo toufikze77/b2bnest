@@ -32,29 +32,31 @@ describe('supabase/functions', () => {
     }
   });
 
-  // send-document-email is what production already runs flattened (index.ts, handler.ts, wse_handler.ts, wse_smtp.ts).
-  // Demo read-only: send-document-email also carries the demo guard (docs/demo-readonly), so two shared files are added.
-  // docs/resend-mail: and the shared mail module (Resend or SMTP), with the two files it reuses (the 2FA sender's From,
-  // the trial sender's text + HTML builder).
-  it.each(['onboarding-email-sender', 'support-email-sender', 'send-document-email'])('%s flattens to the production layout', (name) => {
+  // docs/cleanup-1: every email sender goes through the shared Resend module (with the 2FA sender's From). The old
+  // mail-server files (wse_smtp.ts, tes_mime.ts) are gone from every flattened layout.
+  it.each([
+    ['onboarding-email-sender', ['shared_email-quota.ts', 'shared_outbox-mail.ts']],
+    ['support-email-sender', ['shared_email-quota.ts', 'shared_outbox-mail.ts']],
+    ['send-document-email', ['shared_cors.ts', 'shared_demo-guard.ts', 'wse_handler.ts']],
+  ])('%s flattens to the expected layout', (name, extra) => {
     const files = flattenFunction(name);
-    const demo = name === 'send-document-email' ? ['shared_cors.ts', 'shared_demo-guard.ts', 'shared_mail-provider.ts', 's2e_send.ts', 'tes_mime.ts'] : [];
-    expect(Object.keys(files).sort()).toEqual(['handler.ts', 'index.ts', ...demo, 'wse_handler.ts', 'wse_smtp.ts'].sort());
-    expect(files['wse_smtp.ts']).toContain('from "./wse_handler.ts"');
-    expect(files['wse_handler.ts']).toBe(fs.readFileSync(path.join(FUNCTIONS_DIR, 'workflow-send-email', 'handler.ts'), 'utf8'));
+    expect(Object.keys(files).sort()).toEqual(['handler.ts', 'index.ts', 's2e_send.ts', 'shared_mail-provider.ts', ...extra].sort());
+    expect(Object.keys(files).some((f) => /smtp|mime/i.test(f))).toBe(false);
   });
 
-  it.each(['onboarding-email-sender', 'support-email-sender'])('%s keeps its handler byte-for-byte when flattened', (name) => {
-    expect(flattenFunction(name)['handler.ts']).toBe(fs.readFileSync(path.join(FUNCTIONS_DIR, name, 'handler.ts'), 'utf8'));
+  it.each(['onboarding-email-sender', 'support-email-sender'])('%s keeps its handler as written when flattened (only import paths change)', (name) => {
+    const local = (t: string) => t.replace(/from "\.\.\/_shared\/([\w-]+)\.ts"/g, 'from "./shared_$1.ts"');
+    expect(flattenFunction(name)['handler.ts']).toBe(local(fs.readFileSync(path.join(FUNCTIONS_DIR, name, 'handler.ts'), 'utf8')));
   });
 
-  it('the email senders stay off by default and refuse the Gmail fallback (source check)', () => {
+  it('the email senders stay off by default and send through Resend only (source check)', () => {
     for (const [name, flag] of [['onboarding-email-sender', 'ONBOARDING_EMAIL_ENABLED'], ['support-email-sender', 'SUPPORT_EMAIL_ENABLED']]) {
       const handler = fs.readFileSync(path.join(FUNCTIONS_DIR, name, 'handler.ts'), 'utf8');
       const index = fs.readFileSync(path.join(FUNCTIONS_DIR, name, 'index.ts'), 'utf8');
       expect(handler).toContain(`d.env("${flag}") !== "true"`);
-      expect(index).toContain('smtpOnly(resolveSmtp(');
-      expect(index).not.toMatch(/GMAIL_/);
+      expect(index).toContain('providerFromEnv(env)');
+      expect(index).toContain('emailNotSetUpResponse()');
+      expect(index).not.toMatch(/GMAIL_|SMTP|sendSmtp/);
     }
   });
 
@@ -83,10 +85,11 @@ describe('supabase/functions', () => {
 // oauth-gmail-callback, oauth-google-calendar, sync-note-to-email.
 // create-coinbase-charge, slack-commands and slack-interactions were removed from the repo on 21 Dec 2026 (docs/security-1;
 // the owner deletes the deployed copies), so they are not listed.
+// create-payment (paid templates) was removed from the repo on 21 Dec 2026 (docs/cleanup-1), so it is not listed.
 // firecrawl-scrape was removed from the repo on 28 Nov 2026 (the owner deletes the deployed copy), so it is not listed.
 // ---------------------------------------------------------------------------------------------------------------------
 const PRODUCTION_VERIFY_JWT_FALSE = [
-  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'create-payment',
+  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights',
   'generate-template', 'get-oauth-config', 'google-calendar-sync', 'notion-sync', 'oauth-facebook', 'oauth-gmail-init', 'oauth-icloud-calendar',
   'oauth-linkedin', 'oauth-onedrive', 'oauth-outlook-calendar', 'oauth-outlook-init', 'oauth-twitter', 'oauth-twitter-request', 'public-work-request',
   'send-2fa-email', 'share-project', 'share-task', 'sign-oauth-state', 'store-twitter-credentials', 'stripe-webhook', 'trello-import',

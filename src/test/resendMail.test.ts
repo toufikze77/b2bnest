@@ -1,8 +1,11 @@
-// Resend for the document, trial and AI spend emails (docs/resend-mail). Every dependency is a fake: no network, no
-// mail server, no database. The fake fetch records exactly what would have gone to api.resend.com.
+// Resend is the only way B2BNEST sends email (docs/resend-mail, docs/cleanup-1). Every dependency is a fake: no
+// network, no database. The fake fetch records exactly what would have gone to api.resend.com. The guard at the end
+// stops any mail-server or Gmail sending code from coming back.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import {
-  chooseProvider, MAIL_TIMEOUT_MS, providerFromEnv, RESEND_FROM, RESEND_FROM_ADDRESS, RESEND_URL, resendProvider, smtpProvider,
+  EMAIL_NOT_SET_UP, emailNotSetUpResponse, MAIL_TIMEOUT_MS, providerFromEnv, RESEND_FROM, RESEND_FROM_ADDRESS, RESEND_URL, resendProvider,
   type MailResult,
 } from '../../supabase/functions/_shared/mail-provider';
 import { makeHandler as documentHandler, type Deps as DocDeps, type DocRow, type LogRow, UNCERTAIN } from '../../supabase/functions/send-document-email/handler';
@@ -10,13 +13,11 @@ import { makeHandler as trialHandler, type Claimed, type Outcome } from '../../s
 import { makeHandler as spendHandler, CRON_HEADER } from '../../supabase/functions/ai-spend-check/handler';
 import { alertStatusText, type AiSpendMonth } from '@/lib/aiSpend';
 
-// The shared SMTP code (workflow-send-email/smtp.ts) uses Deno's network types inside sendSmtp, which these tests never
-// call. This lets the browser type-check follow the import; nothing here runs Deno code.
+// send-document-email's CORS helper reads Deno.env when it runs under Deno; these tests never call that part. This lets
+// the browser type-check follow the import.
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const Deno: any;
-  // eslint-disable-next-line @typescript-eslint/no-namespace, @typescript-eslint/no-explicit-any
-  namespace Deno { type Conn = any; type TcpConn = any }
 }
 
 const KEY = 're_test_not_a_real_key_1234567890';
@@ -91,31 +92,25 @@ describe('resendProvider', () => {
   });
 });
 
-describe('choosing the provider', () => {
-  const smtpEnv = { SMTP_USER: 'notifications@b2bnest.online', SMTP_PASSWORD: 'pw-not-real' };
+describe('Resend is the only provider', () => {
   const env = (v: Record<string, string>) => (n: string) => v[n];
-  it('MAIL_PROVIDER wins; unset → Resend when RESEND_API_KEY is set, else SMTP', () => {
-    expect(chooseProvider(env({ RESEND_API_KEY: KEY }))).toBe('resend');
-    expect(chooseProvider(env({}))).toBe('smtp');
-    expect(chooseProvider(env({ RESEND_API_KEY: KEY, MAIL_PROVIDER: 'smtp' }))).toBe('smtp');
-    expect(chooseProvider(env({ MAIL_PROVIDER: ' Resend ' }))).toBe('resend');
+  it('RESEND_API_KEY set → Resend; missing → null (the caller answers 503), whatever the retired settings say', () => {
+    expect(providerFromEnv(env({ RESEND_API_KEY: KEY }))?.name).toBe('resend');
+    for (const v of [{}, { RESEND_API_KEY: '  ' }, { MAIL_PROVIDER: 'smtp', ['SMTP_' + 'USER']: 'n@b2bnest.online', ['SMTP_' + 'PASSWORD']: 'p' }, { GMAIL_USER: 'x@gmail.com', GMAIL_APP_PASSWORD: 'p' }]) {
+      expect(providerFromEnv(env(v as Record<string, string>))).toBeNull();
+    }
   });
-  it('never falls back: Resend chosen without a key is "not configured", even with SMTP set up; Gmail is never used', () => {
-    const smtpSend = vi.fn();
-    expect(providerFromEnv(env({ ...smtpEnv, MAIL_PROVIDER: 'resend' }), { smtpSend })).toBeNull();
-    expect(providerFromEnv(env({ GMAIL_USER: 'x@gmail.com', GMAIL_APP_PASSWORD: 'p' }), { smtpSend })).toBeNull();
-    expect(providerFromEnv(env({ ...smtpEnv, RESEND_API_KEY: KEY, MAIL_PROVIDER: 'smtp' }), { smtpSend })?.name).toBe('smtp');
+  it('the 503 says email sending is not set up and that nothing was sent', async () => {
+    const r = emailNotSetUpResponse({ 'X-Test': '1' });
+    expect([r.status, r.headers.get('X-Test')]).toEqual([503, '1']);
+    expect(await r.json()).toEqual({ success: false, code: 'email_not_set_up', sent: 'not_sent', error: EMAIL_NOT_SET_UP });
+    expect(EMAIL_NOT_SET_UP).toBe("Email sending isn't set up on the server yet. Nothing was sent.");
   });
-  it('SMTP: the old path and message formats, unchanged', async () => {
-    const smtpSend = vi.fn(async () => ({ reply: '250 2.0.0 OK' }));
-    const p = smtpProvider({ cfg: { hostname: 'h', port: 587, tls: false, username: 'u', password: 'p', from: 'B2BNEST <notifications@b2bnest.online>', provider: 'smtp' }, send: smtpSend });
-    expect(await p.send({ ...msg, headers: { 'List-Unsubscribe': '<https://www.b2bnest.online/unsubscribe?token=t>' } })).toMatchObject({ status: 'accepted', reply: '250 2.0.0 OK' });
-    const [, mail, raw] = smtpSend.mock.calls[0] as unknown as [unknown, { from: string; to: string[] }, string];
-    expect(mail.from).toBe('B2BNEST <notifications@b2bnest.online>');
-    expect(mail.to).toEqual(['person@client.example']);
-    expect(raw).toContain('List-Unsubscribe: <https://www.b2bnest.online/unsubscribe?token=t>');
-    await p.send({ to: 'a@b.example', subject: 'Plain', text: 'Only text' });
-    expect((smtpSend.mock.calls[1] as unknown as [unknown, { content: string }, string | undefined])[2]).toBeUndefined(); // buildMessage, as before
+  it('a subject or header with line breaks is folded to one line (no header injection)', async () => {
+    const f = fakeFetch();
+    await resendProvider({ apiKey: KEY, fetch: f.fetch }).send({ ...msg, subject: 'Hi\r\nBcc: x@evil.example', headers: { 'X-A': 'a\r\nBcc: y@evil.example' } });
+    expect(f.calls[0].body.subject).toBe('Hi Bcc: x@evil.example');
+    expect(f.calls[0].body.headers).toEqual({ 'X-A': 'a Bcc: y@evil.example' });
   });
 });
 
@@ -129,17 +124,16 @@ const docRow: DocRow = {
   client_name: 'Priya Shah', company_name: 'Acme Trading Ltd', total_amount: 1250, currency: 'GBP', date: '2026-11-01',
 };
 function docDeps(f: { fetch: typeof fetch }, vars = DOC_ENV) {
-  const logs: LogRow[] = []; const smtp: unknown[] = [];
+  const logs: LogRow[] = [];
   const d: DocDeps = {
     env: (n) => vars[n],
     getUser: async (t) => (t === 'good' ? { id: 'u1', email: 'owner@acme.example', email_confirmed_at: '2026-10-01T09:00:00Z' } : null),
     loadDocument: async () => docRow,
     recentCounts: async () => ({ user: 0, document: 0 }),
     log: async (r) => { logs.push(r); },
-    send: async (...a) => { smtp.push(a); return { reply: '250 OK' }; },
     fetch: f.fetch, newAttemptId: () => ATTEMPT, timeoutMs: 30,
   };
-  return { d, logs, smtp };
+  return { d, logs };
 }
 const post = (body: Record<string, unknown>) => new Request('http://x', { method: 'POST', headers: { Authorization: 'Bearer good', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const callDoc = async (d: DocDeps, body: Record<string, unknown> = {}) => {
@@ -150,7 +144,7 @@ const callDoc = async (d: DocDeps, body: Record<string, unknown> = {}) => {
 describe('send-document-email with Resend', () => {
   it('accepted: logged accepted_by_provider with resend:<id> and the attempt id; From keeps the business display name', async () => {
     const f = fakeFetch(200, { id: 'em_1' });
-    const { d, logs, smtp } = docDeps(f);
+    const { d, logs } = docDeps(f);
     const r = await callDoc(d);
     expect([r.status, r.body.status, r.body.sent]).toEqual([200, 'accepted_by_provider', 'accepted']);
     expect(logs).toEqual([{ user_id: 'u1', document_kind: 'invoice', document_id: ID, recipient_domain: 'client.example', status: 'accepted_by_provider', error_stage: null, provider_reply: `resend:em_1 attempt=${ATTEMPT}` }]);
@@ -159,7 +153,6 @@ describe('send-document-email with Resend', () => {
     expect([b.to, b.reply_to]).toEqual([['accounts@client.example'], 'owner@acme.example']);
     expect((b.attachments as { filename: string; content: string }[])[0]).toMatchObject({ filename: 'INV-1001.pdf', content: PDF });
     expect(f.calls[0].headers['Idempotency-Key']).toBe(`doc-${ID}-${ATTEMPT}`);
-    expect(smtp).toHaveLength(0);
   });
 
   it('the browser attempt id gives the same key on a retry; a bad attempt id is refused', async () => {
@@ -188,15 +181,6 @@ describe('send-document-email with Resend', () => {
     const t = await callDoc(d);
     expect([t.status, t.body.code, t.body.stage, t.body.sent, t.body.error]).toEqual([504, 'uncertain', 'timeout', 'unknown', UNCERTAIN]);
     expect(logs.map((l) => [l.status, l.error_stage])).toEqual([['uncertain', 'timeout']]);
-  });
-
-  it('MAIL_PROVIDER=smtp: the old SMTP path, Resend never called', async () => {
-    const f = fakeFetch();
-    const { d, smtp, logs } = docDeps(f, { ...DOC_ENV, MAIL_PROVIDER: 'smtp', SMTP_USER: 'notifications@b2bnest.online', SMTP_PASSWORD: 'pw-not-real' });
-    const r = await callDoc(d);
-    expect(r.status).toBe(200);
-    expect([f.calls.length, smtp.length]).toEqual([0, 1]);
-    expect(logs[0].provider_reply).toBe(`250 OK attempt=${ATTEMPT}`);
   });
 
   it('no email address or key reaches the console', async () => {
@@ -264,6 +248,62 @@ describe('ai-spend-check with Resend', () => {
     const s = (last_error: string) => ({ alert_email_set: true, alerts: [{ level: 'limit', status: 'failed', attempts: 1, last_error, sent_at: null }] }) as unknown as AiSpendMonth;
     expect(alertStatusText(s('send_uncertain'))).toMatch(/may or may not have been sent/);
     expect(alertStatusText(s('resend_auth_rejected'))).toMatch(/sending key or domain/);
-    expect(alertStatusText(s('smtp_not_configured'))).toMatch(/SMTP\) is not set up/);
+    expect(alertStatusText(s('resend_not_configured'))).toMatch(/Resend\) is not set up/);
+  });
+});
+
+// ---------- the guard: no mail server, no Gmail sending, anywhere ----------
+// docs/cleanup-1: Resend is the only provider. This scans supabase/functions, src, scripts, index.html and
+// supabase/config.toml for any trace of a mail-server client (SMTP, nodemailer, denomailer, raw TLS sockets),
+// Microsoft 365's SMTP host, the SMTP_* or MAIL_PROVIDER settings, or Gmail sending settings.
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name.startsWith('.')) continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.(ts|tsx|js|mjs|cjs|toml|html|json)$/.test(name)) out.push(p);
+  }
+  return out;
+}
+const FORBIDDEN = /smtp|nodemailer|denomailer|connectTls|office365\.com|MAIL_PROVIDER|GMAIL_(USER|APP_PASSWORD|FROM)\b/i;
+const isTest = (f: string) => /(_test|_fixture|test_deps)\.ts$|\.test\.tsx?$|\/test\//.test(f);
+// Files allowed to name these words, each for a stated reason:
+const ALLOW = new Map<string, string>([
+  ['supabase/functions/_shared/mail-provider.ts', 'its header comment records that the mail-server path and MAIL_PROVIDER were retired'],
+]);
+
+describe('guard: Resend only (docs/cleanup-1)', () => {
+  it('the pattern catches what it should', () => {
+    for (const bad of ['import { SMTPClient } from "denomailer"', 'Deno.connectTls({ hostname })', 'smtp.office365.com', 'env("SMTP_HOST")', 'MAIL_PROVIDER=smtp', 'require("nodemailer")', 'GMAIL_APP_PASSWORD'])
+      expect(FORBIDDEN.test(bad), bad).toBe(true);
+    for (const fine of ['resendProvider', 'GMAIL_CLIENT_ID', 'Outlook Calendar', 'notifications@b2bnest.online']) expect(FORBIDDEN.test(fine), fine).toBe(false);
+  });
+
+  it('no file outside the tests and the allow-list names a mail server, the SMTP settings or Gmail sending', () => {
+    const scanned = [...walk('supabase/functions'), ...walk('src'), ...walk('scripts'), 'index.html', 'supabase/config.toml', 'package.json'];
+    const hits = scanned.filter((f) => !isTest(f) && !ALLOW.has(f)).filter((f) => FORBIDDEN.test(readFileSync(f, 'utf8')));
+    expect(hits).toEqual([]);
+  });
+
+  it('the old mail-server files are gone', () => {
+    for (const f of ['workflow-send-email/smtp.ts', 'workflow-send-email/probe.ts', 'trial-email-sender/mime.ts'])
+      expect(() => statSync(join('supabase/functions', f)), f).toThrow();
+  });
+
+  it('every email sender goes through the shared Resend module', () => {
+    for (const fn of ['onboarding-email-sender', 'support-email-sender', 'send-document-email', 'trial-email-sender', 'ai-spend-check',
+      'workflow-send-email', 'send-contact-email', 'send-task-notification']) {
+      const dir = join('supabase/functions', fn);
+      const src = readdirSync(dir).filter((f) => f.endsWith('.ts') && !isTest(f)).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
+      expect(src, fn).toMatch(/providerFromEnv\(/);
+    }
+    expect(readFileSync('supabase/functions/_shared/share-email-deps.ts', 'utf8')).toMatch(/providerFromEnv\(env\)/);
+  });
+
+  it('the only Gmail code left saves a draft in the person\'s own mailbox (Note Pro), never sends for B2BNEST', () => {
+    const gmail = walk('supabase/functions').filter((f) => !isTest(f) && /gmail\.googleapis\.com/.test(readFileSync(f, 'utf8')));
+    expect(gmail).toEqual(['supabase/functions/sync-note-to-email/index.ts']);
+    expect(readFileSync(gmail[0], 'utf8')).toContain('/gmail/v1/users/me/drafts');
+    expect(readFileSync(gmail[0], 'utf8')).not.toMatch(/messages\/send/);
   });
 });

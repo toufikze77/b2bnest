@@ -8,7 +8,6 @@ import { corsFor } from '../_shared/cors.ts'; // HMRC P7d: the demo refusal gets
 const serve = guardedServe(stdServe, { headersFor: (req) => corsFor(req) });
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { makeHandler, type DocRow } from "./handler.ts";
-import { sendSmtp } from "../workflow-send-email/smtp.ts";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
 const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -48,5 +47,4 @@ serve(makeHandler({
     const { error } = await admin.from("document_email_log").insert(row);
     if (error) throw new Error(error.message);
   },
-  send: (cfg, envelope, raw) => sendSmtp(cfg, { from: envelope.from, to: [envelope.to], subject: "" }, raw),
 }));

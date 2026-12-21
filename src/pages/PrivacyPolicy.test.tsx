@@ -13,10 +13,17 @@ const page = () => render(<MemoryRouter><PrivacyPolicy /></MemoryRouter>);
 describe('Privacy Policy (live page)', () => {
   it('last updated today, and the contact address is info@b2bnest.online', () => {
     page();
-    expect(screen.getByTestId('privacy-updated')).toHaveTextContent('Last updated: 10 December 2026');
-    expect(PRIVACY_LAST_UPDATED).toBe('10 December 2026');
+    expect(screen.getByTestId('privacy-updated')).toHaveTextContent('Last updated: 21 December 2026');
+    expect(PRIVACY_LAST_UPDATED).toBe('21 December 2026');
     expect(PRIVACY_CONTACT).toBe('info@b2bnest.online');
     expect(within(screen.getByTestId('privacy-contact')).getByText('Email: info@b2bnest.online')).toBeInTheDocument();
+  });
+
+  it('names Resend as the email delivery provider and Supabase for sign-up and password emails (docs/cleanup-1)', () => {
+    page();
+    expect(document.body).toHaveTextContent('are delivered by Resend, our email delivery provider.');
+    expect(document.body).toHaveTextContent('Emails to confirm your sign-up or reset your password are sent by our sign-in provider, Supabase.');
+    expect(document.body).not.toHaveTextContent(/SMTP|Office 365|Gmail/i);
   });
 
   it('the HMRC section: test environment only, fraud prevention information, what we keep, records that cannot change, live readings not stored', () => {

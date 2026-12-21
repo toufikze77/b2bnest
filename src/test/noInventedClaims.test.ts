@@ -148,7 +148,7 @@ describe('no invented claims in src or supabase/functions', () => {
   });
 
   // Phase 18: "replies go to your own account email" is only said because the server really sets that Reply-To: the
-  // address comes from the authenticated user (replyToAddress), never the request body, and buildMessage writes it.
+  // address comes from the authenticated user (replyToAddress), never the request body, and the mail provider sends it.
   it('workflow copy about replies going to the sender is backed by the server code', async () => {
     const fn = (f: string) => fs.readFileSync(path.join(FUNCTIONS, f), 'utf8');
     const request = fn('workflow-send-email/request.ts');
@@ -157,7 +157,8 @@ describe('no invented claims in src or supabase/functions', () => {
     expect(request).toMatch(/to, subject: rendered\.subject, replyTo,/);
     expect(request).not.toMatch(/body\.(replyTo|reply_to|from)\b|body\[["']reply/i);
     expect(fn('workflow-send-email/index.ts')).toMatch(/email_confirmed_at: data\.user\.email_confirmed_at/);
-    expect(fn('workflow-send-email/smtp.ts')).toMatch(/`Reply-To: \$\{mail\.replyTo\}`/);
+    // docs/cleanup-1: Resend receives it as reply_to (the shared provider), only when the message passes one.
+    expect(fn('_shared/mail-provider.ts')).toContain('...(m.replyTo ? { reply_to: m.replyTo } : {})');
     const { WORKFLOW_FAQS } = await import('../lib/workflowGuide');
     expect(WORKFLOW_FAQS.find((f) => f.question === 'Where do replies go?')!.answer).toMatch(/^To your own account email\./);
   });

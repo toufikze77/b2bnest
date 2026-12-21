@@ -1,13 +1,10 @@
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
 import { defaultMessage, defaultSubject, type Deps, type DocRow, LIMITS, type LogRow, makeHandler, UNCERTAIN, userDailyLimit } from "./handler.ts";
-import { SmtpStageError } from "../workflow-send-email/smtp.ts";
 
-// Every dependency is a fake: no mail server, no database, no network.
-// The sending mailbox is whatever SMTP_FROM / SMTP_USER say (the owner's: notifications@b2bnest.online).
-const ENV: Record<string, string> = {
-  SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "pw-not-real", SMTP_FROM: "B2BNEST Notifications <notifications@b2bnest.online>",
-  SMTP_HOST: "smtp.office365.com", DOCUMENT_EMAIL_ENABLED: "true", DOCUMENT_EMAIL_ALLOWED_USERS: "u1",
-};
+// Every dependency is a fake: no database, no network. Email goes through the real Resend provider over a fake fetch
+// (docs/cleanup-1), which records exactly what would have gone to api.resend.com.
+const KEY = "re_test_not_a_real_key";
+const ENV: Record<string, string> = { RESEND_API_KEY: KEY, DOCUMENT_EMAIL_ENABLED: "true", DOCUMENT_EMAIL_ALLOWED_USERS: "u1" };
 const VERIFIED = "2026-10-01T09:00:00Z";
 const ATTEMPT = "11111111-2222-4333-8444-555555555555";
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
@@ -21,8 +18,23 @@ const req = (body: unknown, auth = "Bearer good", method = "POST") =>
   new Request("http://x", { method, headers: { Authorization: auth, "Content-Type": "application/json" }, ...(method === "POST" ? { body: JSON.stringify(body) } : {}) });
 const ok = (o: Record<string, unknown> = {}) => ({ kind: "invoice", id: ID, pdf_base64: PDF, ...o });
 
-type Fake = Deps & { sent: { to: string; from: string; raw: string }[]; logs: LogRow[]; loads: number };
-const deps = (over: Partial<Omit<Deps, "env">> & { row?: DocRow | null; vars?: Record<string, string> } = {}): Fake => {
+type Sent = { to: string; from: string; key: string; body: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Answer = { status: number; body?: unknown };
+/** The fake Resend: `answer` may return an error answer, throw (lost connection) or never settle (timeout). */
+type Over = Partial<Omit<Deps, "env">> & { row?: DocRow | null; vars?: Record<string, string>; answer?: (s: Sent) => Promise<void | Answer> };
+type Fake = Deps & { sent: Sent[]; logs: LogRow[]; loads: number };
+const deps = (over: Over = {}): Fake => {
+  const fetch = (async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    const s: Sent = { to: body.to[0], from: body.from, key: (init.headers as Record<string, string>)["Idempotency-Key"], body };
+    d.sent.push(s);
+    const a = await new Promise<void | Answer>((res, rej) => {
+      init.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError")));
+      Promise.resolve(over.answer?.(s)).then(res, rej);
+    });
+    const out = a ?? { status: 200, body: { id: "em_123" } };
+    return new Response(JSON.stringify(out.body ?? {}), { status: out.status });
+  }) as unknown as typeof globalThis.fetch;
   const d: Fake = {
     sent: [], logs: [], loads: 0,
     env: (n) => (over.vars ?? ENV)[n],
@@ -30,7 +42,7 @@ const deps = (over: Partial<Omit<Deps, "env">> & { row?: DocRow | null; vars?: R
     loadDocument: async () => { d.loads++; return over.row === undefined ? doc() : over.row; },
     recentCounts: async () => ({ user: 0, document: 0 }),
     log: async (r) => { d.logs.push(r); },
-    send: async (_cfg, env, raw) => { d.sent.push({ ...env, raw }); return { reply: "250 2.0.0 OK <abc@client.example> queued as 123" }; },
+    fetch,
     timeoutMs: 50,
     newAttemptId: () => ATTEMPT,
     ...over,
@@ -38,9 +50,6 @@ const deps = (over: Partial<Omit<Deps, "env">> & { row?: DocRow | null; vars?: R
   return d;
 };
 const call = async (d: Deps, r: Request) => { const res = await makeHandler(d)(r); return { status: res.status, body: await res.json() }; };
-const decodeParts = (raw: string) => raw.split("\r\n\r\n").slice(1).map((p) => p.split("\r\n--")[0].replace(/\r\n/g, "")).filter((p) => /^[A-Za-z0-9+/=]+$/.test(p) && p.length > 8)
-  .map((p) => { try { return new TextDecoder().decode(Uint8Array.from(atob(p), (c) => c.charCodeAt(0))); } catch { return ""; } });
-const headers = (raw: string) => raw.split("\r\n\r\n")[0].split("\r\n");
 
 Deno.test("no auth or bad token → 401, nothing loaded, sent or logged", async () => {
   const d = deps();
@@ -49,17 +58,17 @@ Deno.test("no auth or bad token → 401, nothing loaded, sent or logged", async 
   assertEquals([d.loads, d.sent.length, d.logs.length], [0, 0, 0]);
 });
 
-Deno.test("GET says whether this user may send, without connecting to the mail server", async () => {
+Deno.test("GET says whether this user may send, without contacting Resend", async () => {
   const on = deps(); assertEquals((await call(on, req(null, "Bearer good", "GET"))).body, { configured: true, sender: "notifications@b2bnest.online" });
   const off = deps({ vars: { ...ENV, DOCUMENT_EMAIL_ENABLED: "" } }); assertEquals((await call(off, req(null, "Bearer good", "GET"))).body, { configured: false, reason: "not_configured" });
   const none = deps({ vars: {} }); assertEquals((await call(none, req(null, "Bearer good", "GET"))).body, { configured: false, reason: "not_configured" });
-  const gmail = deps({ vars: { GMAIL_USER: "x@gmail.com", GMAIL_APP_PASSWORD: "p", DOCUMENT_EMAIL_ENABLED: "true", DOCUMENT_EMAIL_ALLOWED_USERS: "*" } });
+  const gmail = deps({ vars: { GMAIL_USER: "x@gmail.com", GMAIL_APP_PASSWORD: "p", ["SMTP_" + "USER"]: "n@b2bnest.online", ["SMTP_" + "PASSWORD"]: "p", MAIL_PROVIDER: "smtp", DOCUMENT_EMAIL_ENABLED: "true", DOCUMENT_EMAIL_ALLOWED_USERS: "*" } });
   assertEquals((await call(gmail, req(null, "Bearer good", "GET"))).body, { configured: false, reason: "not_configured" });
   assertEquals((await call(on, req(null, "", "GET"))).status, 401);
   assertEquals([on.sent.length, on.loads], [0, 0]);
 });
 
-Deno.test("missing config (no SMTP_*, Gmail only, or switch off) → 503 not_configured, nothing loaded or sent", async () => {
+Deno.test("missing config (no RESEND_API_KEY, retired Gmail settings only, or switch off) → 503 not_configured, nothing loaded or sent", async () => {
   const envs: Record<string, string>[] = [{}, { GMAIL_USER: "x@gmail.com", GMAIL_APP_PASSWORD: "p", DOCUMENT_EMAIL_ENABLED: "true" }, { ...ENV, DOCUMENT_EMAIL_ENABLED: "false" }];
   for (const vars of envs) {
     const d = deps({ vars }); const r = await call(d, req(ok()));
@@ -80,8 +89,8 @@ Deno.test("the recipient is the document's client_email from the database, never
   assertEquals(r.status, 200);
   assertEquals(d.sent.length, 1);
   assertEquals(d.sent[0].to, "accounts@client.example");
-  assert(headers(d.sent[0].raw).includes("To: accounts@client.example"));
-  assertEquals(d.sent[0].raw.includes("evil.example"), false);
+  assertEquals(d.sent[0].body.to, ["accounts@client.example"]);
+  assertEquals(JSON.stringify(d.sent[0].body).includes("evil.example"), false);
   assertEquals(r.body.recipient, "accounts@client.example");
 });
 
@@ -114,23 +123,21 @@ Deno.test("header injection in business name, subject and client name cannot add
   const d = deps({ row: doc({ company_name: "Acme\r\nBcc: evil@evil.example <x>\"", client_name: "Priya\r\nX-Evil: 1" }) });
   const r = await call(d, req(ok({ subject: "Hello\r\nBcc: evil@evil.example\nCc: evil2@evil.example" })));
   assertEquals(r.status, 200);
-  const h = headers(d.sent[0].raw);
-  assertEquals(h.filter((l) => /^(Bcc|Cc|X-Evil):/i.test(l)).length, 0);
-  const from = h.find((l) => l.startsWith("From: "))!;
-  assertEquals(from, `From: "B2BNEST on behalf of Acme Bcc: evil@evil.example x" <notifications@b2bnest.online>`);
-  assertEquals((from.match(/</g) || []).length, 1);
-  assert(h.includes("Subject: Hello Bcc: evil@evil.example Cc: evil2@evil.example"));
-  assertEquals(h.filter((l) => l.startsWith("To: ")), ["To: accounts@client.example"]);
+  const b = d.sent[0].body;
+  assertEquals(Object.keys(b).filter((k) => /^(bcc|cc|headers)$/i.test(k)), []);
+  assertEquals(b.from, `"B2BNEST on behalf of Acme Bcc: evil@evil.example x" <notifications@b2bnest.online>`);
+  assertEquals((b.from.match(/</g) || []).length, 1);
+  assertEquals(b.subject, "Hello Bcc: evil@evil.example Cc: evil2@evil.example");
+  assertEquals(b.to, ["accounts@client.example"]);
 });
 
-Deno.test("Reply-To is the signed-in owner's email; From is the SMTP_FROM address with the business as display name", async () => {
+Deno.test("Reply-To is the signed-in owner's email; From is notifications@b2bnest.online with the business as display name", async () => {
   const d = deps(); await call(d, req(ok()));
-  const h = headers(d.sent[0].raw);
-  assert(h.includes("Reply-To: owner@acme.example"));
-  assert(h.includes(`From: "B2BNEST on behalf of Acme Trading Ltd" <notifications@b2bnest.online>`));
-  assertEquals(d.sent[0].from, "notifications@b2bnest.online");
+  assertEquals(d.sent[0].body.reply_to, "owner@acme.example");
+  assertEquals(d.sent[0].from, `"B2BNEST on behalf of Acme Trading Ltd" <notifications@b2bnest.online>`);
+  assertEquals(d.sent[0].key, `doc-${ID}-${ATTEMPT}`);
   const noMail = deps({ getUser: async () => ({ id: "u1", email: "bad\r\naddress", email_confirmed_at: VERIFIED }) }); await call(noMail, req(ok()));
-  assertEquals(headers(noMail.sent[0].raw).some((l) => l.startsWith("Reply-To:")), false);
+  assertEquals("reply_to" in noMail.sent[0].body, false);
 });
 
 Deno.test("attachment: must be a PDF of at most 5 MB", async () => {
@@ -143,21 +150,22 @@ Deno.test("attachment: must be a PDF of at most 5 MB", async () => {
     assertEquals([r.status, r.body.code, r.body.error], [400, "bad_attachment", error]); assertEquals(d.sent.length, 0);
   }
   const d = deps(); await call(d, req(ok()));
-  assert(d.sent[0].raw.includes(`Content-Disposition: attachment; filename="INV-1001.pdf"`));
+  assertEquals(d.sent[0].body.attachments.map((a: { filename: string; content_type: string }) => [a.filename, a.content_type]), [["INV-1001.pdf", "application/pdf"]]);
   const odd = deps({ row: doc({ number: "../../etc/pass wd\r\n\"x" }) }); await call(odd, req(ok()));
-  assert(odd.sent[0].raw.includes(`filename="etc-pass-wd-x.pdf"`));
+  assertEquals(odd.sent[0].body.attachments[0].filename, "etc-pass-wd-x.pdf");
 });
 
 Deno.test("message: at most 2,000 characters, escaped in HTML, no links or tracking added", async () => {
   const long = deps(); const r = await call(long, req(ok({ message: "x".repeat(2001) })));
   assertEquals([r.status, r.body.code, long.sent.length], [400, "message_too_long", 0]);
   const d = deps(); await call(d, req(ok({ message: "Hi <b>there</b> & see https://pay.example/x <img src=x>" })));
-  const parts = decodeParts(d.sent[0].raw);
-  const html = parts.find((p) => p.startsWith("<!doctype html>"))!;
+  const html: string = d.sent[0].body.html;
+  assert(html.startsWith("<!doctype html>"));
   assert(html.includes("Hi &lt;b&gt;there&lt;/b&gt; &amp; see https://pay.example/x &lt;img src=x&gt;"));
   assertEquals(/<a\s|<img|href=/i.test(html), false);
   assert(html.includes("This email was sent via B2BNEST on behalf of Acme Trading Ltd."));
-  const text = parts.find((p) => p.startsWith("Hi <b>"))!;
+  const text: string = d.sent[0].body.text;
+  assert(text.startsWith("Hi <b>"));
   assert(text.endsWith("This email was sent via B2BNEST on behalf of Acme Trading Ltd. Reply to this email to contact them."));
 });
 
@@ -186,7 +194,7 @@ Deno.test("success: accepted_by_provider is logged with ids, domain and a redact
   const d = deps(); const r = await call(d, req(ok({ message: "Secret body text 12345", subject: "Private subject" })));
   assertEquals([r.status, r.body.success, r.body.status, r.body.sent], [200, true, "accepted_by_provider", "accepted"]);
   assertEquals(/delivered/i.test(JSON.stringify(r.body)), false);
-  assertEquals(d.logs, [{ user_id: "u1", document_kind: "invoice", document_id: ID, recipient_domain: "client.example", status: "accepted_by_provider", error_stage: null, provider_reply: `250 2.0.0 OK <[email]> queued as 123 attempt=${ATTEMPT}` }]);
+  assertEquals(d.logs, [{ user_id: "u1", document_kind: "invoice", document_id: ID, recipient_domain: "client.example", status: "accepted_by_provider", error_stage: null, provider_reply: `resend:em_123 attempt=${ATTEMPT}` }]);
   const logged = JSON.stringify(d.logs);
   for (const s of ["Secret body", "Private subject", "accounts@", "owner@acme"]) assertEquals(logged.includes(s), false, s);
 });
@@ -196,30 +204,34 @@ Deno.test("a log write failing after the server accepted still reports the truth
   assertEquals([r.status, r.body.success, d.sent.length], [200, true, 1]);
 });
 
-Deno.test("SMTP failures before the message is handed over → failed, nothing sent, plain reason, status untouched", async () => {
-  const cases: [Error, string, string, RegExp][] = [
-    [new SmtpStageError("auth", 535, "535 5.7.139 Authentication unsuccessful"), "auth", "provider_auth_rejected", /couldn't sign in/],
-    [new SmtpStageError("dns_connect", undefined, "ConnectionRefused: Connection refused"), "dns_connect", "provider_unreachable", /Couldn't connect/],
-    [new SmtpStageError("rcpt_to", 550, "550 5.1.1 <accounts@client.example> recipient rejected"), "rcpt_to", "recipient_rejected", /refused the customer's email address/],
-    [new SmtpStageError("mail_from", 451, "451 4.7.500 Server busy"), "mail_from", "provider_temporary", /temporarily/],
+Deno.test("Resend refusals → failed, nothing sent, plain reason, status untouched", async () => {
+  const cases: [number, string, string, RegExp][] = [
+    [401, "invalid_api_key", "provider_auth_rejected", /sending key or the sending domain/],
+    [403, "invalid_from_address", "provider_auth_rejected", /needs fixing by B2BNEST/],
+    [422, "validation_error", "recipient_rejected", /customer's email address/],
+    [429, "rate_limit_exceeded", "provider_rate_limited", /busy/],
+    [500, "internal_server_error", "provider_error", /refused the message/],
   ];
-  for (const [err, stage, code, msg] of cases) {
-    const d = deps({ send: async () => { throw err; } }); const r = await call(d, req(ok()));
-    assertEquals([r.status, r.body.success, r.body.code, r.body.stage, r.body.sent], [502, false, code, stage, "not_sent"]);
+  for (const [status, name, code, msg] of cases) {
+    const d = deps({ answer: async () => ({ status, body: { name, message: "The to address accounts@client.example is invalid" } }) });
+    const r = await call(d, req(ok()));
+    assertEquals([r.status, r.body.success, r.body.code, r.body.stage, r.body.sent], [502, false, code, "response", "not_sent"]);
     assert(msg.test(r.body.error), r.body.error);
-    assertEquals(d.logs.map((l) => [l.status, l.error_stage]), [["failed", stage]]);
+    assertEquals(d.logs.map((l) => [l.status, l.error_stage]), [["failed", "response"]]);
     assertEquals(JSON.stringify([r.body, d.logs]).includes("accounts@client.example"), false);
-    assertEquals(JSON.stringify([r.body, d.logs]).includes("pw-not-real"), false);
+    assertEquals(JSON.stringify([r.body, d.logs]).includes(KEY), false);
   }
 });
 
-Deno.test("connection lost after DATA, or a timeout → uncertain: logged, user told to check before retrying", async () => {
-  let d = deps({ send: async () => { throw new SmtpStageError("data_end", undefined, "Connection closed by server", true); } });
-  let r = await call(d, req(ok()));
-  assertEquals([r.status, r.body.code, r.body.sent, r.body.error], [504, "uncertain", "unknown", UNCERTAIN]);
-  assertEquals(d.logs[0].status, "uncertain");
-  d = deps({ send: () => new Promise((res) => setTimeout(() => res({ reply: "late" }), 120)) });
-  r = await call(d, req(ok()));
+Deno.test("connection lost, a 409, or a timeout → uncertain: logged, user told to check before retrying", async () => {
+  for (const answer of [async () => { throw new TypeError("connection reset"); }, async () => ({ status: 409, body: { name: "invalid_idempotent_request" } })]) {
+    const d = deps({ answer });
+    const r = await call(d, req(ok()));
+    assertEquals([r.status, r.body.code, r.body.sent, r.body.error], [504, "uncertain", "unknown", UNCERTAIN]);
+    assertEquals(d.logs[0].status, "uncertain");
+  }
+  const d = deps({ answer: () => new Promise((res) => setTimeout(res, 120)) });
+  const r = await call(d, req(ok()));
   assertEquals([r.status, r.body.code, r.body.stage], [504, "uncertain", "timeout"]);
   assertEquals(d.logs.map((l) => l.status), ["uncertain"]);
   await new Promise((res) => setTimeout(res, 150));
@@ -289,19 +301,10 @@ Deno.test("the per-user limit setting is used in the check and in the message", 
   assert(r.body.error.startsWith("You can email up to 50 documents in 24 hours."));
 });
 
-Deno.test("GET reveals only the sender address: no display name, host, port, user name or secret", async () => {
-  const vars = { ...ENV, SMTP_USER: "smtp-login-name@b2bnest.online", SMTP_PASSWORD: "S3cr3t-pass-123", SMTP_FROM: "Platform Display Name <notifications@b2bnest.online>", SMTP_PORT: "587" };
-  const body = await get(deps({ vars }));
+Deno.test("GET reveals only the sender address: never the key or anything else", async () => {
+  const body = await get(deps());
   assertEquals(body, { configured: true, sender: "notifications@b2bnest.online" });
-  const text = JSON.stringify(body);
-  for (const leak of ["Platform Display Name", "smtp.office365.com", "587", "smtp-login-name", "S3cr3t", "pw-not-real"]) assertEquals(text.includes(leak), false, leak);
-  // SMTP_FROM unset: the address falls back to SMTP_USER.
-  const fallback = { ...ENV, SMTP_FROM: "" }; delete (fallback as Record<string, string>).SMTP_FROM;
-  assertEquals(await get(deps({ vars: fallback })), { configured: true, sender: "notifications@b2bnest.online" });
-  // A From without a usable address counts as not configured: nothing echoed, nothing sent.
-  const broken = deps({ vars: { ...ENV, SMTP_FROM: "Just a name" } });
-  assertEquals(await get(broken), { configured: false, reason: "not_configured" });
-  assertEquals([(await call(broken, req(ok()))).status, broken.sent.length], [503, 0]);
+  assertEquals(JSON.stringify(body).includes(KEY), false);
   // Not allowed: no sender at all.
   assertEquals(await get(deps({ vars: { ...ENV, DOCUMENT_EMAIL_ALLOWED_USERS: "" } })), { configured: false, reason: "not_allowed" });
 });

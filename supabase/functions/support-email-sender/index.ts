@@ -1,15 +1,16 @@
-// In supabase/functions, not deployed. Invoke only with the service role key (the scheduled job in docs/phase10-email-senders, after approval).
+// Invoke only with the service role key (the scheduled job in docs/phase10-email-senders, after approval).
+// Resend only (docs/cleanup-1): without RESEND_API_KEY every call answers 503 "email sending isn't set up" and no row is claimed.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { makeHandler, BeforeDataError, smtpOnly } from "./handler.ts";
-import { sendSmtp, SmtpStageError } from "../workflow-send-email/smtp.ts";
-import { resolveSmtp } from "../workflow-send-email/handler.ts";
+import { makeHandler } from "./handler.ts";
+import { emailNotSetUpResponse, providerFromEnv } from "../_shared/mail-provider.ts";
 
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", key, { auth: { persistSession: false } });
+const env = (n: string) => Deno.env.get(n);
 
-serve(makeHandler({
-  env: (n) => Deno.env.get(n),
+const handler = makeHandler({
+  env,
   isServiceCall: (h) => !!key && h === `Bearer ${key}`,
   claim: async (limit) => {
     const { data, error } = await admin.rpc("support_outbox_claim", { _limit: limit });
@@ -24,14 +25,10 @@ serve(makeHandler({
     const { data } = await admin.auth.admin.getUserById(userId);
     return data?.user?.email_confirmed_at ? data.user.email ?? null : null;
   },
-  send: async (to, subject, text) => {
-    const cfg = smtpOnly(resolveSmtp((n) => Deno.env.get(n))); // Microsoft 365 SMTP_* only, never the Gmail fallback
-    try {
-      const r = await sendSmtp(cfg, { from: cfg.from, to: [to], subject, content: text });
-      return r.reply;
-    } catch (e) {
-      if (e instanceof SmtpStageError && !e.afterData) throw new BeforeDataError(e.message);
-      throw e;
-    }
+  send: async (m) => {
+    const provider = providerFromEnv(env);
+    if (!provider) return { status: "failed", provider: "resend", stage: "config", code: "not_configured", reply: "email provider not configured" };
+    return provider.send(m);
   },
-}));
+});
+serve((req) => (providerFromEnv(env) ? handler(req) : emailNotSetUpResponse()));

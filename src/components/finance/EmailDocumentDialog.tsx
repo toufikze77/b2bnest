@@ -18,7 +18,7 @@ interface Props {
   again: boolean;
   /** Where customer replies go (the signed-in owner's email). */
   ownerEmail: string | null;
-  /** The address the server sends from (its SMTP_FROM / SMTP_USER), as the server reported it. */
+  /** The address the server sends from (notifications@b2bnest.online, through Resend), as the server reported it. */
   sender?: string;
   /** Builds the same PDF as "Download PDF". */
   preparePdf: () => Promise<Uint8Array>;

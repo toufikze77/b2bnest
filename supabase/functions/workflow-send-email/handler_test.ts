@@ -26,22 +26,27 @@ Deno.test("accepted by provider → success, labelled as accepted not delivered"
   assertEquals(r.status, 200); assertEquals(b.success, true); assertEquals(b.status, "accepted"); assertEquals(d.sent, 1);
 });
 
-Deno.test("provider rejects sign-in (Gmail 534 WebLoginRequired) → failure with safe reason, sent once", async () => {
-  let calls = 0;
-  const d = deps({ send: async () => { calls++; throw new Error("534: 5.7.9 Please log in with your web browser WebLoginRequired"); } });
-  const r = await makeHandler(d)(req(ok)); const b = await r.json();
-  assertEquals(r.status, 502); assertEquals(b.success, false); assertEquals(b.code, "provider_auth_rejected"); assertEquals(calls, 1);
-  assertEquals(JSON.stringify(b).includes("WebLoginRequired"), false);
+Deno.test("Resend refuses the key or domain (401/403) → failure with a safe reason, nothing sent, sent once", async () => {
+  for (const status of [401, 403]) {
+    let calls = 0;
+    const d = deps({ send: async () => { calls++; return { status, body: { name: "invalid_api_key", message: "bad key for me@example.com" } }; } });
+    const r = await makeHandler(d)(req(ok)); const b = await r.json();
+    assertEquals([r.status, b.success, b.code, b.sent, calls], [502, false, "provider_auth_rejected", "not_sent", 1]);
+    assertEquals(JSON.stringify(b).includes("me@example.com"), false);
+  }
 });
 
-Deno.test("provider refuses message (550) → failure", async () => {
-  const r = await makeHandler(deps({ send: async () => { throw new Error("550 5.1.1 mailbox unavailable"); } }))(req(ok));
-  assertEquals(r.status, 502); assertEquals((await r.json()).code, "provider_rejected");
+Deno.test("Resend refuses the message (422) → provider_rejected; busy (429) → provider_temporary", async () => {
+  let r = await makeHandler(deps({ send: async () => ({ status: 422, body: { name: "validation_error" } }) }))(req(ok));
+  assertEquals([r.status, (await r.json()).code], [502, "provider_rejected"]);
+  r = await makeHandler(deps({ send: async () => ({ status: 429, body: { name: "rate_limit_exceeded" } }) }))(req(ok));
+  assertEquals([r.status, (await r.json()).code], [502, "provider_temporary"]);
 });
 
-Deno.test("missing configuration → 503, nothing sent", async () => {
+Deno.test("no RESEND_API_KEY → 503 'email sending isn't set up', nothing sent, nothing else tried", async () => {
   const d = deps({ env: (n) => (n === "WORKFLOW_EMAIL_ENABLED" ? "true" : undefined) }); const r = await makeHandler(d)(req(ok)); const b = await r.json();
-  assertEquals(r.status, 503); assertEquals(b.code, "not_configured"); assertEquals(d.sent, 0);
+  assertEquals([r.status, b.code, b.sent, d.sent], [503, "email_not_set_up", "not_sent", 0]);
+  assertEquals(b.error, EMAIL_NOT_SET_UP);
 });
 
 Deno.test("provider timeout → 504, no retry", async () => {
@@ -59,14 +64,15 @@ Deno.test("signed-out or bad token → 401, nothing sent", async () => {
   assertEquals(d.sent, 0);
 });
 
-Deno.test("the retired Gmail app-password settings are never used (docs/security-2)", async () => {
-  const env: Record<string, string> = { WORKFLOW_EMAIL_ENABLED: "true", GMAIL_USER: "x@example.com", GMAIL_APP_PASSWORD: "p" };
+Deno.test("the retired mailbox and Gmail settings are never used: without RESEND_API_KEY it is 503 (docs/cleanup-1)", async () => {
+  const env: Record<string, string> = { WORKFLOW_EMAIL_ENABLED: "true", GMAIL_USER: "x@example.com", GMAIL_APP_PASSWORD: "p", ["SMTP_" + "USER"]: "n@b2bnest.online", ["SMTP_" + "PASSWORD"]: "p", MAIL_PROVIDER: "smtp" };
   const d = deps({ env: (n) => env[n] });
   const r = await makeHandler(d)(req(ok));
-  assertEquals([r.status, (await r.json()).code, d.sent], [503, "not_configured", 0]);
+  assertEquals([r.status, (await r.json()).code, d.sent], [503, "email_not_set_up", 0]);
 });
 
-import { closeQuietly, classifySmtpError, sanitizeError, UNKNOWN_STATUS } from "./handler.ts";
+import { sanitizeError, UNKNOWN_STATUS } from "./handler.ts";
+import { EMAIL_NOT_SET_UP } from "../_shared/mail-provider.ts";
 
 Deno.test("timeout → 'Delivery status unknown', never 'Nothing was sent'", async () => {
   const d = deps({ send: () => new Promise((res) => setTimeout(res, 200)) });
@@ -75,48 +81,27 @@ Deno.test("timeout → 'Delivery status unknown', never 'Nothing was sent'", asy
   await new Promise((res) => setTimeout(res, 220));
 });
 
-Deno.test("unexplained exception → status unknown, not 'Nothing was sent'", async () => {
+Deno.test("a lost connection after the request left → status unknown, not 'Nothing was sent'", async () => {
   const r = await makeHandler(deps({ send: async () => { throw new TypeError("Cannot read properties of undefined (reading 'catch')"); } }))(req(ok));
   const b = await r.json();
   assertEquals(r.status, 502); assertEquals(b.sent, "unknown"); assertEquals(b.error.includes("Nothing was sent"), false);
   assertEquals(b.error.includes(UNKNOWN_STATUS), true);
 });
 
-Deno.test("DNS / connection refused / TLS → confirmed not sent", () => {
-  assertEquals(classifySmtpError(Object.assign(new Error("failed to lookup address"), { name: "NotFound" })).code, "provider_unreachable");
-  assertEquals(classifySmtpError(Object.assign(new Error("Connection refused (os error 111)"), { name: "ConnectionRefused" })).sent, "not_sent");
-  assertEquals(classifySmtpError(Object.assign(new Error("invalid peer certificate"), { name: "InvalidData" })).code, "provider_tls_error");
-});
-
-Deno.test("real Gmail 534 text from the live server → auth rejected, not sent", () => {
-  const c = classifySmtpError(new Error("534: 5.7.9 Please log in with your web browser and then try again. For more,5.7.9 information, go to,5.7.9 https://support.google.com/mail/?p=WebLoginRequired x - gsmtp"));
-  assertEquals(c.code, "provider_auth_rejected"); assertEquals(c.sent, "not_sent");
-});
-
-Deno.test("sanitizeError removes the password and username, plain and base64", () => {
-  const s = sanitizeError(new Error(`bad pw hunter2 ${btoa("hunter2")} user me@x.co`), { username: "me@x.co", password: "hunter2" });
-  assertEquals(s.includes("hunter2"), false); assertEquals(s.includes(btoa("hunter2")), false); assertEquals(s.includes("me@x.co"), false);
-});
-
-Deno.test("closeQuietly copes with a synchronous close() (the live bug) and a throwing one", async () => {
-  await closeQuietly({ close: () => undefined });
-  await closeQuietly({ close: () => { throw new Error("closed"); } });
-  await closeQuietly({ close: async () => { throw new Error("closed"); } });
-});
-
-Deno.test("connection check: admins only, never sends mail", async () => {
-  let probed = 0;
-  const base = { probe: async () => { probed++; return { ok: false, stage: "auth", host: "h", port: 465, smtpCode: 534 }; } };
-  const noAdmin = deps({ ...base, isSuperAdmin: async () => false });
+Deno.test("connection check: admins only, says whether Resend is set up, never sends mail", async () => {
+  const noAdmin = deps({ isSuperAdmin: async () => false });
   assertEquals((await makeHandler(noAdmin)(req({ probe: true }))).status, 403);
-  const admin = deps({ ...base, isSuperAdmin: async () => true });
+  const admin = deps({ isSuperAdmin: async () => true });
   const b = await (await makeHandler(admin)(req({ probe: true }))).json();
-  assertEquals(b.probe.smtpCode, 534); assertEquals(b.sent, false); assertEquals(probed, 1);
-  assertEquals(noAdmin.sent + admin.sent, 0);
+  assertEquals([b.provider, b.probe.stage, b.probe.host, b.sent], ["resend", "configured", "api.resend.com", false]);
+  const off = deps({ isSuperAdmin: async () => true, env: (n) => (n === "WORKFLOW_EMAIL_ENABLED" ? "true" : undefined) });
+  const r = await makeHandler(off)(req({ probe: true }));
+  assertEquals([r.status, (await r.json()).code], [503, "email_not_set_up"]);
+  assertEquals(noAdmin.sent + admin.sent + off.sent, 0);
 });
 
 import { redactEmails } from "./handler.ts";
 Deno.test("email addresses are redacted from provider replies and logged errors", () => {
   assertEquals(redactEmails("550 5.1.1 <bob.smith+x@example.co.uk> unknown"), "550 5.1.1 <[email]> unknown");
-  assertEquals(sanitizeError(new Error("stage=rcpt_to 550 jane@corp.com rejected")).includes("jane@corp.com"), false);
+  assertEquals(sanitizeError(new Error("resend 422 jane@corp.com rejected")).includes("jane@corp.com"), false);
 });
