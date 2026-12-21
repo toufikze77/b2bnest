@@ -271,7 +271,7 @@ const BusinessTools = () => {
     {
       id: 'integrations' as ToolType,
       title: 'Integration Hub',
-      description: 'Connect with Google Workspace, Slack, DocuSign & more',
+      description: 'Connect your Google, Outlook or iCloud calendar',
       icon: Zap,
       color: 'bg-purple-500',
       benefits: ['Streamline workflows', 'Automate processes', 'Boost productivity']

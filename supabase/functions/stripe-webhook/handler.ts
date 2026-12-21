@@ -68,6 +68,12 @@ export interface Store {
   /** Idempotent: sets a payment's status by session / payment-intent id; never inserts a second record. */
   updatePaymentStatus(eventId: string, token: string, args: Record<string, unknown>): Promise<void>;
   // Read-only lookups used to decide whose account a subscription belongs to (Phase 14).
+  /**
+   * docs/security-1: records a paid template purchase for the buyer (service role). Idempotent: the same buyer and
+   * template are recorded once, however often Stripe delivers the event. 'not_a_document' = the template is not a
+   * row of public.documents (every built-in template today), so the payments row is the purchase record.
+   */
+  recordTemplatePurchase?(eventId: string, token: string, args: { userId: string; templateId: string; sessionId: string }): Promise<"recorded" | "duplicate" | "not_a_document">;
   /** public.subscribers rows whose stripe_customer_id is this customer. */
   subscribersForCustomer(customerId: string): Promise<{ email: string; user_id: string | null }[]>;
   /** The public.subscribers row with exactly this email, if any. */
@@ -124,6 +130,9 @@ export interface TopupStore {
   /** public.void_ai_topup. Returns its JSON: { success, duplicate?, removed?, lot_id?, error? }. */
   void(args: { sessionId: string | null; paymentIntentId: string | null; reason: string }): Promise<Any>;
 }
+
+/** A Checkout Session started by create-payment for a template (docs/security-1). */
+export const isTemplateSession = (obj: Any): boolean => obj?.mode === "payment" && obj?.metadata?.type === "template_purchase";
 
 /** A Checkout Session started by create-ai-topup-checkout (Phase 37). */
 export const isTopupSession = (obj: Any): boolean => obj?.mode === "payment" && obj?.metadata?.type === "ai_topup";
@@ -225,6 +234,35 @@ export function makeHandler(deps: Deps) {
     if (r?.success) log(r.duplicate ? "Top-up already granted" : "Top-up granted", { session, lot: r.lot_id ?? null, credits: r.granted ?? 0 });
     else alert(String(r?.error ?? "unknown"));
   };
+  // docs/security-1: a template purchase is recorded ONLY here, after Stripe says the session is paid; the browser never
+  // records one. The session's metadata was set by create-payment (server price, buyer, template). The payments row is
+  // marked completed with the template and buyer, and a user_documents row is added when the template is a document.
+  // A paid session that cannot be attached to its buyer is logged as an ALERT and the event completes (a retry would not
+  // change it); a database error throws, so Stripe retries.
+  const recordTemplatePurchase = async (eventId: string, token: string, obj: Any, type: string) => {
+    const session = obj.id as string;
+    if (obj.payment_status !== "paid") {
+      log("Template purchase awaiting payment", { session, payment_status: obj.payment_status ?? null, type });
+      return; // checkout.session.async_payment_succeeded records it later; an unpaid session records nothing
+    }
+    const meta = obj.metadata ?? {};
+    const alert = (code: string) => log("ALERT template paid but not recorded: check by hand", { session, code });
+    if (typeof meta.user_id !== "string" || !meta.user_id || obj.client_reference_id !== meta.user_id) return alert("user_mismatch");
+    if (typeof meta.template_id !== "string" || !meta.template_id) return alert("template_missing");
+    if (obj.currency !== "gbp") return alert("currency_mismatch");
+    await store.updatePaymentStatus(eventId, token, {
+      p_status: "completed", p_stripe_session_id: session, p_stripe_payment_intent_id: idOf(obj.payment_intent),
+      p_payment_method: obj.payment_method_types?.[0] || "card",
+      p_metadata: {
+        webhook_event_id: eventId, payment_status: obj.payment_status, amount_total: obj.amount_total, currency: obj.currency,
+        type: "template_purchase", template_id: meta.template_id, user_id: meta.user_id,
+      },
+    });
+    if (!store.recordTemplatePurchase) throw new Error("purchases_not_configured"); // retried; never silently dropped
+    const r = await store.recordTemplatePurchase(eventId, token, { userId: meta.user_id, templateId: meta.template_id, sessionId: session });
+    log(r === "recorded" ? "Template purchase recorded" : r === "duplicate" ? "Template purchase already recorded" : "Template purchase recorded on the payment", { session, template: meta.template_id });
+  };
+
   const voidTopup = async (obj: Any, type: string) => {
     const paymentIntentId = idOf(obj.payment_intent);
     if (!paymentIntentId) { log("Refund or dispute without payment intent", { id: obj.id, type }); return; }
@@ -269,6 +307,7 @@ export function makeHandler(deps: Deps) {
       switch (event.type) {
         case "checkout.session.completed":
           if (isTopupSession(obj)) { await grantTopup(obj, event.type); break; }
+          if (isTemplateSession(obj)) { await recordTemplatePurchase(event.id, token, obj, event.type); break; }
           // `subscription` is still top level on Checkout Sessions (a string in webhook payloads; an object if expanded).
           if (obj.mode === "subscription" && idOf(obj.subscription)) await sync(idOf(obj.subscription)!, created);
           else {
@@ -300,6 +339,7 @@ export function makeHandler(deps: Deps) {
           break;
         case "checkout.session.async_payment_succeeded":
           if (isTopupSession(obj)) await grantTopup(obj, event.type);
+          else if (isTemplateSession(obj)) await recordTemplatePurchase(event.id, token, obj, event.type);
           else log("Unhandled event type", { type: event.type });
           break;
         case "charge.refunded":

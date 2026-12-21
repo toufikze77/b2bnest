@@ -5,7 +5,9 @@ import { narrowServe } from '../_shared/cors.ts'; // Edge Functions CORS batch A
 const serve = guardedServe(narrowServe(stdServe));
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { createPayment } from "./handler.ts";
+import { createPayment, type AccessState } from "./handler.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +37,25 @@ serve(async (req) => {
       storedCustomerId: async (userId) => {
         const { data } = await service.from("subscribers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
         return (data?.stripe_customer_id as string | null) ?? null;
+      },
+      // docs/security-1: a catalogue template is sold only when its published row carries a price (data.price, in pounds).
+      catalogTemplate: async (id) => {
+        const q = service.from("template_catalog").select("id, slug, status, data").eq("status", "published");
+        const { data, error } = await (UUID.test(id) ? q.eq("id", id) : q.eq("slug", id)).maybeSingle();
+        if (error) throw new Error(`template_catalog: ${error.message}`);
+        if (!data) return null;
+        const d = (data.data ?? {}) as Record<string, unknown>;
+        const pounds = typeof d.price === "number" ? d.price : Number.NaN;
+        if (!Number.isFinite(pounds)) return null;
+        const title = [d.title, d.name, data.slug].find((v) => typeof v === "string" && v.trim()) as string;
+        return { id: String(data.id), title: title.trim().slice(0, 200), pence: Math.round(pounds * 100) };
+      },
+      // The same answer the app gets from my_access_state(), for this person (service role only).
+      accessState: async (userId) => {
+        const { data, error } = await service.rpc("_access_state_for", { _uid: userId });
+        if (error) throw new Error(`access: ${error.message}`);
+        const row = Array.isArray(data) ? data[0] : data;
+        return (row?.state as AccessState | undefined) ?? null;
       },
       recordPayment: async (args) => {
         const { error } = await service.rpc("create_payment_record", args);

@@ -80,11 +80,13 @@ describe('supabase/functions', () => {
 // functions production runs with verify_jwt = false (owner-maintained list; read with list_edge_functions on
 // 22 Nov 2026). Each must have an explicit `verify_jwt = false` entry, or a plain deploy turns the gateway check on.
 // Also false in production on 22 Nov 2026 but not yet recorded in config.toml (owner to decide; see the PR):
-// oauth-gmail-callback, oauth-google-calendar, slack-commands, slack-interactions, sync-note-to-email.
+// oauth-gmail-callback, oauth-google-calendar, sync-note-to-email.
+// create-coinbase-charge, slack-commands and slack-interactions were removed from the repo on 21 Dec 2026 (docs/security-1;
+// the owner deletes the deployed copies), so they are not listed.
 // firecrawl-scrape was removed from the repo on 28 Nov 2026 (the owner deletes the deployed copy), so it is not listed.
 // ---------------------------------------------------------------------------------------------------------------------
 const PRODUCTION_VERIFY_JWT_FALSE = [
-  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'create-coinbase-charge', 'create-payment',
+  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'create-payment',
   'generate-template', 'get-oauth-config', 'google-calendar-sync', 'notion-sync', 'oauth-facebook', 'oauth-gmail-init', 'oauth-icloud-calendar',
   'oauth-linkedin', 'oauth-onedrive', 'oauth-outlook-calendar', 'oauth-outlook-init', 'oauth-twitter', 'oauth-twitter-request', 'public-work-request',
   'send-2fa-email', 'share-project', 'share-task', 'sign-oauth-state', 'store-twitter-credentials', 'stripe-webhook', 'trello-import',

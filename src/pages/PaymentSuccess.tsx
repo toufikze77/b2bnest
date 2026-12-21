@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, Loader2, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
+import TemplatePurchaseStatus from '@/components/checkout/TemplatePurchaseStatus';
 
 const PaymentSuccess = () => {
   const [searchParams] = useSearchParams();
@@ -13,6 +14,8 @@ const PaymentSuccess = () => {
   const [invoiceCreated, setInvoiceCreated] = useState(false);
   const sessionId = searchParams.get('session_id');
   const createInvoice = searchParams.get('create_invoice');
+  // docs/security-1: a one-off template purchase (create-payment adds template_id to the return address).
+  const templateId = searchParams.get('template_id');
 
   useEffect(() => {
     const processPayment = async () => {
@@ -107,6 +110,9 @@ const PaymentSuccess = () => {
                 </span>
               )}
             </p>
+            {sessionId && templateId && (
+              <div className="mt-3"><TemplatePurchaseStatus sessionId={sessionId} templateId={templateId} /></div>
+            )}
             {sessionId && (
               <p className="text-sm text-muted-foreground mt-2">
                 Transaction ID: {sessionId}

@@ -7,6 +7,8 @@ import { useToast } from '@/hooks/use-toast';
 import { BILLING_LINK_ERROR, isBillingLinkError, readFunctionError } from '@/lib/billingErrors';
 
 interface StripeCheckoutProps {
+  /** The template being bought. The server looks up its price (docs/security-1); `amount` is shown only. */
+  templateId: string;
   amount: number;
   currency: string;
   itemName: string;
@@ -22,6 +24,7 @@ interface StripeCheckoutProps {
 }
 
 const StripeCheckout = ({
+  templateId,
   amount,
   currency,
   itemName,
@@ -36,25 +39,10 @@ const StripeCheckout = ({
   const handlePayment = async () => {
     setLoading(true);
     try {
-      // Check if user is authenticated
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      // For anonymous users, we'll need to handle this differently
-      // The buyer information should be available from the CheckoutModal context
-      
-      // Ensure minimum amount for Stripe (30 pence for GBP, 50 cents for USD)
-      const minAmount = currency.toLowerCase() === 'gbp' ? 0.30 : 0.50;
-      const finalAmount = Math.max(amount, minAmount);
-      
+      // docs/security-1: only the template is sent. The server decides the price, the name and the currency (GBP);
+      // the amount on this screen is a display only.
       const { data, error } = await supabase.functions.invoke('create-payment', {
-        body: {
-          amount: Math.round(finalAmount * 100), // Convert to cents
-          currency: currency.toLowerCase(),
-          itemName: itemName,
-          // Include user info if available, otherwise payment will use guest flow
-          isAuthenticated: !!user,
-          buyerInfo: buyerInfo,
-        }
+        body: { template_id: templateId, buyerInfo },
       });
 
       if (error) {
@@ -64,6 +52,12 @@ const StripeCheckout = ({
           return;
         }
         onError(error.message || 'Failed to create payment session');
+        return;
+      }
+
+      if (data?.included) {
+        // The person's plan or trial already includes this template: nothing is charged.
+        onSuccess({ included: true, message: data.message });
         return;
       }
 

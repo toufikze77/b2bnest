@@ -20,3 +20,5 @@ news_articles: 7,388 rows (4,711 crypto-related) fed by fetch-news cron — no l
 
 ## Checks
 Build OK; typecheck clean; browser: 5 retired URLs render 404 + noindex, /, /about, /pricing, /business-tools load with no crypto nav links and no page errors. Post-publish checks pending.
+
+_21 Dec 2026: `create-coinbase-charge` was removed from the repo, and dropping `news_articles` is proposed (not applied). See docs/security-1/README.md._

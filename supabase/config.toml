@@ -155,9 +155,6 @@ verify_jwt = false
 [functions.business-insights]
 verify_jwt = false
 
-[functions.create-coinbase-charge]
-verify_jwt = false
-
 [functions.create-payment]
 verify_jwt = false
 

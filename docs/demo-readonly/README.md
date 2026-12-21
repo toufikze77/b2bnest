@@ -101,7 +101,7 @@ All of them use one helper, `supabase/functions/_shared/demo-guard.ts`.
 |---|---|---|
 | ai-assistant, business-insights, generate-legal-document, generate-template | **refuse** | They spend AI credits. Refused by default: the demo person shouldn't use up the owner's credits or model budget. |
 | activate-trial | **refuse** | Writes the trial |
-| change-subscription-plan, create-ai-topup-checkout, create-coinbase-charge, create-payment, create-subscription-checkout, create-subscription-invoice, customer-portal | **refuse** | Checkout, portal and subscription changes |
+| change-subscription-plan, create-ai-topup-checkout, create-payment, create-subscription-checkout, create-subscription-invoice, customer-portal | **refuse** | Checkout, portal and subscription changes |
 | send-contact-email, send-document-email, send-invitation-email, send-task-notification, sync-note-to-email | **refuse** | They send email |
 | share-project, share-task | **refuse** | They share and send |
 | workflow-execute, workflow-send-email, workflow-linkedin-post, workflow-twitter-post | **refuse** | They run workflows, send and post |
@@ -118,9 +118,11 @@ All of them use one helper, `supabase/functions/_shared/demo-guard.ts`.
 | get-oauth-config | not refused | Read only |
 | oauth-outlook-init | not refused | Builds an address only; its callback refuses |
 | b2b-form-submit, public-work-request | not refused | Public forms for signed-out visitors |
-| stripe-webhook, slack-commands, slack-interactions | not user-facing | Signed calls from Stripe or Slack. A demo person can't link Slack, because connecting is refused. |
+| stripe-webhook | not user-facing | Signed calls from Stripe. |
 | onboarding-email-sender, trial-email-sender, support-email-sender | not user-facing | Scheduled senders with the service role. Their queues are written only through guarded tables. |
 | public-help-ai | not refused | Public help for signed-out visitors. Its tables (counters, leads) carry the demo trigger. |
+
+Removed on 21 Dec 2026 (docs/security-1): `create-coinbase-charge` (was refused), `slack-commands` and `slack-interactions` (were not user-facing). Their deployed copies are deleted by the owner.
 | ai-spend-check | not user-facing | Called by pg_cron with its own secret header, not by a person. |
 
 ## Frontend

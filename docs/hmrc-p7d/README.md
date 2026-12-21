@@ -9,6 +9,9 @@ No secret was read or set. This PR claims no HMRC approval, penetration test, ac
 
 ## What changed
 
+> **Update 21 Dec 2026 (docs/security-1):** `create-coinbase-charge`, `slack-commands` and `slack-interactions` were removed from
+> the repo after this was written. The tables below are kept as they were; those three rows are history.
+
 1. **CORS (Edge Functions), in code.** `supabase/functions/_shared/cors.ts` gains:
    - `corsFor(req)`: echoes the request's `Origin` only when it is allowed, sends no `Access-Control-Allow-Origin` otherwise, and always sends `Vary: Origin`. It keeps the allowed headers (`authorization, x-client-info, apikey, content-type`) and adds `Access-Control-Allow-Methods: POST, GET, OPTIONS`;
    - `preflight(req)`: the answer to an OPTIONS request, 200 as before;

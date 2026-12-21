@@ -7,7 +7,7 @@ import { DEMO_READONLY_MESSAGE, isDemoNow, isDemoReadonlyError } from '@/lib/dem
 export const OAUTH_START_FAILED = 'Could not start the connection. Please try again.';
 
 interface OAuthOptions {
-  provider: 'slack' | 'notion' | 'trello' | 'google_calendar' | 'twitter' | 'linkedin' | 'facebook' | 'onedrive' | 'icloud_calendar' | 'outlook_calendar';
+  provider: 'notion' | 'trello' | 'google_calendar' | 'twitter' | 'linkedin' | 'facebook' | 'onedrive' | 'icloud_calendar' | 'outlook_calendar';
   redirectPath?: string;
   scope?: string;
   authType?: 'code' | 'token';
@@ -103,18 +103,6 @@ export const useOAuthConnect = () => {
             expiration: 'never',
             name: 'B2B Nest',
             key: clientId,
-            state,
-            ...params,
-          })}`;
-          break;
-        }
-        case 'slack': {
-          if (!clientId) throw new Error('Slack Client ID is required');
-          const redirectUri = `${baseUrl}/oauth-slack`;
-          authUrl = `https://slack.com/oauth/v2/authorize?${new URLSearchParams({
-            client_id: clientId,
-            redirect_uri: redirectUri,
-            scope: scope || 'channels:read,chat:write,users:read',
             state,
             ...params,
           })}`;

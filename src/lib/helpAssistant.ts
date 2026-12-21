@@ -96,7 +96,7 @@ export function answerQuestion(input: string): HelpAnswer {
     };
   }
 
-  if (has(q, ['integrat', 'connect', 'api', 'slack', 'google', 'outlook', 'xero', 'quickbooks', 'zapier'])) {
+  if (has(q, ['integrat', 'connect', 'api', 'google', 'outlook', 'xero', 'quickbooks', 'zapier'])) {
     return {
       text:
         "After you sign in, integrations are listed in the CRM under Integrations. A service shows a Connect button only " +
