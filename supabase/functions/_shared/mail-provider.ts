@@ -26,7 +26,8 @@ export type MailStatus = "accepted" | "failed" | "uncertain";
 export interface MailMessage {
   /** Display name and address. Omitted: the provider's usual sender (Resend: RESEND_FROM; SMTP: SMTP_FROM as today). */
   from?: { name?: string; address: string };
-  to: string;
+  /** One address, or a few (workflow emails: at most 5) that all go in one email's To line. */
+  to: string | string[];
   subject: string;
   html?: string;
   text?: string;
@@ -91,7 +92,7 @@ export interface ProviderDeps {
 
 /**
  * The provider the settings choose, or null when that provider is not set up (Resend without RESEND_API_KEY, or SMTP
- * without the Microsoft 365 SMTP_* settings: the old Gmail fallback is never used). Never falls back to the other one.
+ * without the Microsoft 365 SMTP_* settings: the retired app-password fallback is gone). Never falls back to the other one.
  */
 export function providerFromEnv(env: (name: string) => string | undefined, deps: ProviderDeps): MailProvider | null {
   if (chooseProvider(env) === "resend") {
@@ -125,7 +126,7 @@ export function resendProvider(o: { apiKey: string; fetch?: typeof fetch; timeou
       const address = m.from ? m.from.address : RESEND_FROM_ADDRESS;
       const body: Record<string, unknown> = {
         from: name ? `"${name}" <${address}>` : address,
-        to: [m.to],
+        to: Array.isArray(m.to) ? m.to : [m.to],
         subject: oneLine(m.subject),
         ...(m.html !== undefined ? { html: m.html } : {}),
         ...(m.text !== undefined ? { text: m.text } : {}),
@@ -192,23 +193,26 @@ export function smtpProvider(o: { cfg: SmtpConfig; send: SmtpSend; timeoutMs?: n
     name: "smtp",
     fromAddress: addressOf(cfg.from),
     async send(m) {
+      const toList = Array.isArray(m.to) ? m.to : [m.to];
+      const toLine = toList.join(", ");
       const fromHeader = m.from ? (m.from.name ? `${encodeName(safeName(m.from.name))} <${m.from.address}>` : m.from.address) : cfg.from;
       let raw: string | undefined;
       const att = m.attachments?.[0];
       if (att) {
         raw = buildMixedMessage({
-          from: fromHeader, to: m.to, ...(m.replyTo ? { replyTo: m.replyTo } : {}), subject: m.subject,
+          from: fromHeader, to: toLine, ...(m.replyTo ? { replyTo: m.replyTo } : {}), subject: m.subject,
           text: m.text ?? "", html: m.html ?? "", attachment: { filename: att.filename, contentType: att.contentType, bytes: att.bytes },
         });
       } else if (m.text !== undefined && m.html !== undefined) {
         const lu = m.headers?.["List-Unsubscribe"];
         raw = buildAlternativeMessage({
-          from: fromHeader, to: m.to, subject: m.subject, text: m.text, html: m.html,
+          from: fromHeader, to: toLine, subject: m.subject, text: m.text, html: m.html, ...(m.replyTo ? { replyTo: m.replyTo } : {}),
           ...(lu ? { listUnsubscribe: lu.replace(/^<|>$/g, "") } : {}),
         });
       }
       // Without a prebuilt message, sendSmtp builds buildMessage(mail) itself, exactly as before.
-      const mail: Mail = { from: fromHeader, to: [m.to], subject: m.subject, ...(raw ? {} : { content: m.text, ...(m.html !== undefined ? { html: m.html } : {}) }) };
+      // A Reply-To only when the caller passes one (workflow and share emails); the other senders never do.
+      const mail: Mail = { from: fromHeader, to: toList, subject: m.subject, ...(raw ? {} : { content: m.text, ...(m.html !== undefined ? { html: m.html } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}) }) };
 
       let timer: number | undefined;
       try {

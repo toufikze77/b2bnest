@@ -11,13 +11,18 @@ const wrap76 = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
 const encWord = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64utf8(s)}?=`);
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
 
-export interface AlternativeMail { from: string; to: string; subject: string; text: string; html: string; listUnsubscribe?: string }
+export interface AlternativeMail { from: string; to: string; subject: string; text: string; html: string; listUnsubscribe?: string; replyTo?: string }
+
+// A Reply-To is only ever one plain address (docs/security-2: share emails); anything else is refused, never folded in.
+const PLAIN_ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$/;
 
 export function buildAlternativeMessage(m: AlternativeMail, domain = "b2bnest.online"): string {
+  if (m.replyTo !== undefined && !PLAIN_ADDRESS.test(m.replyTo)) throw new Error("Unsafe Reply-To address refused");
   const alt = `alt_${crypto.randomUUID().replace(/-/g, "")}`;
   return [
     `From: ${oneLine(m.from)}`,
     `To: ${oneLine(m.to)}`,
+    ...(m.replyTo !== undefined ? [`Reply-To: ${m.replyTo}`] : []),
     `Subject: ${encWord(oneLine(m.subject))}`,
     `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${crypto.randomUUID()}@${domain}>`,

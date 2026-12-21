@@ -1,15 +1,17 @@
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { Deps, makeHandler } from "./request.ts";
+import { makeHandler as makeRaw } from "./request.ts";
+import { finish, TEST_ENV, TestDeps, VERIFIED_USER } from "./test_deps.ts";
 
-const ENV: Record<string, string> = { GMAIL_USER: "sender@example.com", GMAIL_APP_PASSWORD: "x" };
+const ENV: Record<string, string> = TEST_ENV;
+const makeHandler = (d: TestDeps) => makeRaw(finish(d));
 const req = (body: unknown, auth = "Bearer good") =>
   new Request("http://x", { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const ok = { to: "me@example.com", subject: "Hi", body: "Hello" };
-const deps = (over: Partial<Deps> = {}): Deps & { sent: number } => {
+const deps = (over: Partial<TestDeps> = {}): TestDeps & { sent: number } => {
   const d = {
     sent: 0,
     env: (n: string) => ENV[n],
-    getUser: async (t: string) => (t === "good" ? { id: "u1" } : null),
+    getUser: async (t: string) => (t === "good" ? VERIFIED_USER : null),
     // A Business subscriber: workflows included (Phase 19 rule tested in phase19_test.ts).
     accessState: () => Promise.resolve({ state: "subscribed", plan_key: "professional", via: "self" }),
     send: async () => { d.sent++; },
@@ -38,7 +40,7 @@ Deno.test("provider refuses message (550) → failure", async () => {
 });
 
 Deno.test("missing configuration → 503, nothing sent", async () => {
-  const d = deps({ env: () => undefined }); const r = await makeHandler(d)(req(ok)); const b = await r.json();
+  const d = deps({ env: (n) => (n === "WORKFLOW_EMAIL_ENABLED" ? "true" : undefined) }); const r = await makeHandler(d)(req(ok)); const b = await r.json();
   assertEquals(r.status, 503); assertEquals(b.code, "not_configured"); assertEquals(d.sent, 0);
 });
 
@@ -57,11 +59,11 @@ Deno.test("signed-out or bad token → 401, nothing sent", async () => {
   assertEquals(d.sent, 0);
 });
 
-Deno.test("SMTP_* (Office 365) settings take priority over Gmail", async () => {
-  let host = "";
-  const env: Record<string, string> = { ...ENV, SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "p" };
-  await makeHandler(deps({ env: (n) => env[n], send: async (c) => { host = c.hostname; } }))(req(ok));
-  assertEquals(host, "smtp.office365.com");
+Deno.test("the retired Gmail app-password settings are never used (docs/security-2)", async () => {
+  const env: Record<string, string> = { WORKFLOW_EMAIL_ENABLED: "true", GMAIL_USER: "x@example.com", GMAIL_APP_PASSWORD: "p" };
+  const d = deps({ env: (n) => env[n] });
+  const r = await makeHandler(d)(req(ok));
+  assertEquals([r.status, (await r.json()).code, d.sent], [503, "not_configured", 0]);
 });
 
 import { closeQuietly, classifySmtpError, sanitizeError, UNKNOWN_STATUS } from "./handler.ts";

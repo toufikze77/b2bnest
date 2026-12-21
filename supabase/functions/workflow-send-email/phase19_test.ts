@@ -1,19 +1,21 @@
 // Phase 19: workflows are a Business and Scale feature (plus the trial and owners). The server is the gate.
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
 import type { Mail } from "./handler.ts";
-import { Deps, makeHandler, RunLogRow } from "./request.ts";
+import { Deps, makeHandler as makeRaw, RunLogRow } from "./request.ts";
+import { finish, TestDeps } from "./test_deps.ts";
+const makeHandler = (d: TestDeps) => makeRaw(finish(d));
 import { WORKFLOW_PLAN_CHECK_FAILED, WORKFLOWS_NOT_INCLUDED_COMPANY_MESSAGE, WORKFLOWS_NOT_INCLUDED_MESSAGE } from "../_shared/workflow-access.ts";
 import { SUSPENDED_MESSAGE, TRIAL_ENDED_MESSAGE } from "../_shared/access.ts";
 
-const ENV: Record<string, string> = { SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "pw-secret" };
+const ENV: Record<string, string> = { SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "pw-secret", WORKFLOW_EMAIL_ENABLED: "true" };
 const RUN = "11111111-2222-4333-8444-555555555555";
 const email = { to: "customer@client.example", subject: "Hello", body: "Hi there", runId: RUN, stepIndex: 0 };
 const req = (body: unknown) =>
   new Request("http://x", { method: "POST", headers: { Authorization: "Bearer good", "Content-Type": "application/json" }, body: JSON.stringify(body) });
 type Row = Awaited<ReturnType<Deps["accessState"]>>;
-function deps(accessState: Deps["accessState"], over: Partial<Deps> = {}) {
+function deps(accessState: Deps["accessState"], over: Partial<TestDeps> = {}) {
   const mails: Mail[] = []; const logs: RunLogRow[] = []; const asked: string[] = []; let limited = 0;
-  const d: Deps = {
+  const d: TestDeps = {
     env: (n) => ENV[n], getUser: (t) => Promise.resolve(t === "good" ? { id: "u1", email: "o@acme.example", email_confirmed_at: "2026-10-01" } : null),
     accessState: (id) => { asked.push(id); return accessState(id); },
     send: (_c, m) => { mails.push(m); return Promise.resolve(); }, logRun: (r) => { logs.push(r); return Promise.resolve(); },

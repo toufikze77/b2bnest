@@ -7,8 +7,9 @@ import { isSafeReplyAddress, NO_REPLY_ADDRESS } from '../../supabase/functions/_
 
 export type StepKind = 'email' | 'x' | 'linkedin' | 'whatsapp';
 
-/** Recipients one "Send an email" step may have (the server checks the same number). */
-export const MAX_RECIPIENTS = 10;
+/** Recipients one "Send an email" step may have, and the default daily limits (the server uses the same file). */
+export { DAILY_LIMITS, MAX_RECIPIENTS } from '../../supabase/functions/_shared/workflow-email-limits.ts';
+import { MAX_RECIPIENTS } from '../../supabase/functions/_shared/workflow-email-limits.ts';
 
 export interface StepField { key: string; label: string; placeholder?: string; multiline?: boolean; required?: boolean }
 

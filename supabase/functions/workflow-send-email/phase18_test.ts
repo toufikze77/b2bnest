@@ -2,17 +2,19 @@
 // from the request, and buildMessage is byte-identical for every sender that passes no reply address.
 import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.190.0/testing/asserts.ts";
 import type { Mail } from "./handler.ts";
-import { Deps, makeHandler } from "./request.ts";
+import { Deps, makeHandler as makeRaw, NOT_VERIFIED_MESSAGE } from "./request.ts";
+import { finish, TestDeps } from "./test_deps.ts";
+const makeHandler = (d: TestDeps) => makeRaw(finish(d));
 import { buildMessage } from "./smtp.ts";
 import { isSafeReplyAddress, NO_REPLY_ADDRESS, replyToAddress } from "../_shared/reply-to.ts";
 
-const ENV: Record<string, string> = { SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "pw-secret", SMTP_FROM: "B2BNEST <notifications@b2bnest.online>" };
+const ENV: Record<string, string> = { SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "pw-secret", SMTP_FROM: "B2BNEST <notifications@b2bnest.online>", WORKFLOW_EMAIL_ENABLED: "true" };
 const VERIFIED = { id: "u1", email: "owner@acme.example", email_confirmed_at: "2026-10-01T10:00:00Z" };
 const req = (body: unknown) =>
   new Request("http://x", { method: "POST", headers: { Authorization: "Bearer good", "Content-Type": "application/json" }, body: JSON.stringify(body) });
 function deps(user: Awaited<ReturnType<Deps["getUser"]>> = VERIFIED) {
   const mails: Mail[] = [];
-  const d: Deps = { env: (n) => ENV[n], getUser: (t) => Promise.resolve(t === "good" ? user : null),
+  const d: TestDeps = { env: (n) => ENV[n], getUser: (t) => Promise.resolve(t === "good" ? user : null),
     accessState: () => Promise.resolve({ state: "subscribed", plan_key: "professional", via: "self" }), send: (_c, m) => { mails.push(m); return Promise.resolve(); }, timeoutMs: 50 };
   return { d, mails };
 }
@@ -34,7 +36,7 @@ Deno.test("Reply-To is the signed-in sender's own verified email; From is unchan
   ]);
 });
 
-Deno.test("no verified email: no Reply-To header, the email still goes, and the response says where replies go", async () => {
+Deno.test("no verified email: refused (docs/security-2), nothing sent, and the answer says why", async () => {
   for (const user of [
     { id: "u1", email: "owner@acme.example", email_confirmed_at: null },
     { id: "u1", email: null, email_confirmed_at: "2026-10-01T10:00:00Z" },
@@ -42,12 +44,10 @@ Deno.test("no verified email: no Reply-To header, the email still goes, and the 
   ]) {
     const { d, mails } = deps(user);
     const r = await makeHandler(d)(req(email));
-    assertEquals(r.status, 200);
+    assertEquals(r.status, 403);
     const json = await r.json();
-    assertEquals(json.replyTo, null);
-    assertEquals(json.replyNote, NO_REPLY_ADDRESS);
-    assertEquals("replyTo" in mails[0], false);
-    assertEquals(buildMessage(mails[0]).includes("Reply-To"), false);
+    assertEquals([json.code, json.error, json.replyNote], ["email_not_verified", NOT_VERIFIED_MESSAGE, NO_REPLY_ADDRESS]);
+    assertEquals(mails.length, 0);
   }
 });
 
@@ -63,10 +63,10 @@ Deno.test("a reply address in the request body is ignored (cannot aim replies at
     const raw = buildMessage(mails[0]);
     assertEquals(raw.includes("evil.example") || raw.includes("victim.example"), false, JSON.stringify(extra));
   }
-  // And with an unverified account, the body still can't supply one.
+  // And with an unverified account, the body still can't supply one: nothing is sent at all.
   const { d, mails } = deps({ id: "u1", email: "owner@acme.example", email_confirmed_at: null });
-  await makeHandler(d)(req({ ...email, replyTo: "attacker@evil.example" }));
-  assertEquals(buildMessage(mails[0]).includes("Reply-To"), false);
+  const r = await makeHandler(d)(req({ ...email, replyTo: "attacker@evil.example" }));
+  assertEquals([r.status, mails.length], [403, 0]);
 });
 
 const INJECTIONS = [
@@ -83,12 +83,11 @@ Deno.test("header injection: an unsafe account email is never used, and the send
     const { d, mails } = deps({ id: "u1", email: bad, email_confirmed_at: "2026-10-01T10:00:00Z" });
     const r = await makeHandler(d)(req(email));
     assertEquals(replyToAddress({ email: bad, email_confirmed_at: "x" }), null, JSON.stringify(bad));
-    assertEquals(r.status, 200);
+    // docs/security-2: an account email that isn't one safe, verified address can't send workflow emails at all.
+    assertEquals(r.status, 403);
     const json = await r.json();
-    assertEquals([json.replyTo, json.replyNote], [null, NO_REPLY_ADDRESS], JSON.stringify(bad));
-    const raw = buildMessage(mails[0]);
-    assertEquals(/\r\n(Bcc|Cc):/i.test(raw), false);
-    assertEquals(raw.includes("Reply-To"), false);
+    assertEquals([json.code, json.replyNote], ["email_not_verified", NO_REPLY_ADDRESS], JSON.stringify(bad));
+    assertEquals(mails.length, 0);
   }
 });
 
@@ -146,7 +145,14 @@ Deno.test("other senders never pass a reply address to buildMessage", async () =
   const trial = await Deno.readTextFile(new URL("../trial-email-sender/index.ts", import.meta.url));
   assert(/smtpSend: sendSmtp/.test(trial), "trial-email-sender sends SMTP through the shared mail module");
   const shared = await Deno.readTextFile(new URL("../_shared/mail-provider.ts", import.meta.url));
+  // docs/security-2: the single-body Mail carries a Reply-To only when the message passes one (m.replyTo), which the
+  // trial and spend senders never do.
   const mails = shared.match(/const mail: Mail = \{[^\n]*\};/g) ?? [];
   assertEquals(mails.length, 1);
-  assertEquals(/replyTo/i.test(mails[0]), false, mails[0]);
+  assertEquals((mails[0].match(/replyTo/g) ?? []).length, 3, mails[0]);
+  assert(mails[0].includes("...(m.replyTo ? { replyTo: m.replyTo } : {})"), mails[0]);
+  for (const f of ["trial-email-sender/index.ts", "ai-spend-check/index.ts"]) {
+    const src = await Deno.readTextFile(new URL(`../${f}`, import.meta.url));
+    assertEquals(/replyTo/.test(src), false, f);
+  }
 });

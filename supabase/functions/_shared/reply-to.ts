@@ -24,4 +24,4 @@ export function replyToAddress(user: ReplyUser | null | undefined): string | nul
 
 /** Shown, and returned by the server, when there is no reply address to set. */
 export const NO_REPLY_ADDRESS =
-  "Your account email address isn't verified, so replies will go to B2BNEST's sending address. Verify your email to have replies come to you.";
+  "Your account email address isn't verified, so workflow emails can't be sent yet. Verify your email; replies will then come to you.";

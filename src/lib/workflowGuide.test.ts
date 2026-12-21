@@ -29,7 +29,8 @@ describe('workflows guide facts come from the code (Phase 17)', () => {
 
   it('the server uses the same numbers', () => {
     expect(read('supabase/functions/workflow-send-email/index.ts')).toContain(`memoryRateLimit(${SENDS_PER_MINUTE}, 60_000)`);
-    expect(read('supabase/functions/workflow-send-email/request.ts')).toContain(`to.length > ${MAX_RECIPIENTS}`);
+    expect(read('supabase/functions/workflow-send-email/request.ts')).toContain('to.length > MAX_RECIPIENTS');
+    expect(read('supabase/functions/_shared/workflow-email-limits.ts')).toContain(`MAX_RECIPIENTS = ${MAX_RECIPIENTS};`);
     expect(read('supabase/functions/workflow-execute/handler.ts')).toContain(`const MAX_STEPS = ${MAX_STEPS};`);
   });
 

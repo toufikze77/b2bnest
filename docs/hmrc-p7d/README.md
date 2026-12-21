@@ -98,7 +98,7 @@ The full Deno suite passes with 513 tests.
 | `send-2fa-email/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below |
 | `send-contact-email/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below |
 | `send-document-email/handler.ts` | migrated (wrapped with `withNarrowCors`; GET and POST) |
-| `send-invitation-email/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below |
+| `send-invitation-email/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below. **Removed on 21 Dec 2026** (docs/security-2). |
 | `send-task-notification/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below |
 | `share-project/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below |
 | `share-task/index.ts` | migrated in CORS batch A (22 Nov 2026): its `index.ts` serves through a narrow CORS wrapper; see "CORS batch A" below |
@@ -173,7 +173,7 @@ Nothing else changes:
 | `public-work-request` | C → migrated | yes | true (default) | Public work-request form, only on our own page `/forms/work-request`; no third-party caller. |
 | `send-2fa-email` | A | yes | true (default) | Sign-in step: `useAuth.tsx` invokes it from our site. **Sign-in path: test it first after deploy.** |
 | `send-contact-email` | C → migrated | yes | true | Public contact form (`ContactForm.tsx`) on our own site only. |
-| `send-invitation-email` | A | yes | true | Signed-in call. The app no longer calls it (phase 10 senders); only a server-side e2e test does, which sends no Origin and is unaffected. |
+| `send-invitation-email` | A | yes | true | Signed-in call. The app no longer calls it (phase 10 senders); only a server-side e2e test does, which sends no Origin and is unaffected. **Removed on 21 Dec 2026** (docs/security-2). |
 | `send-task-notification` | A | yes | true | Tasks (`taskNotificationService.ts`), `invoke` with the JWT. |
 | `share-project` | A | yes | true (default) | Share project dialog, `invoke` with the JWT. |
 | `share-task` | A | yes | true (default) | Share task dialog, `invoke` with the JWT. |
@@ -241,7 +241,7 @@ npx.cmd supabase functions deploy oauth-twitter-request --project-ref gvftvswyre
 npx.cmd supabase functions deploy public-work-request --project-ref gvftvswyrevummbvyhxa --use-api
 npx.cmd supabase functions deploy send-2fa-email --project-ref gvftvswyrevummbvyhxa --use-api
 npx.cmd supabase functions deploy send-contact-email --project-ref gvftvswyrevummbvyhxa --use-api
-npx.cmd supabase functions deploy send-invitation-email --project-ref gvftvswyrevummbvyhxa --use-api
+npx.cmd supabase functions deploy send-invitation-email --project-ref gvftvswyrevummbvyhxa --use-api   # removed 21 Dec 2026 (docs/security-2): do not deploy
 npx.cmd supabase functions deploy send-task-notification --project-ref gvftvswyrevummbvyhxa --use-api
 npx.cmd supabase functions deploy share-project --project-ref gvftvswyrevummbvyhxa --use-api
 npx.cmd supabase functions deploy share-task --project-ref gvftvswyrevummbvyhxa --use-api

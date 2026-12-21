@@ -4,10 +4,14 @@ import { narrowServe } from '../_shared/cors.ts'; // Edge Functions CORS batch A
 // Demo read-only: a demo person is refused (403) before the handler runs (docs/demo-readonly).
 const serve = guardedServe(narrowServe(stdServe));
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { redactEmails } from "./handler.ts";
 import { makeHandler, memoryRateLimit } from "./request.ts";
 import { probeSmtp } from "./probe.ts";
 import { sendSmtp } from "./smtp.ts";
+import { providerFromEnv } from "../_shared/mail-provider.ts";
+import { memoryQuotaStore, supabaseQuotaStore } from "../_shared/email-quota.ts";
+
+// One per instance: the stand-in limit while public.email_send_log does not exist yet (docs/security-2).
+const quotaFallback = memoryQuotaStore();
 
 const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
 
@@ -37,9 +41,18 @@ serve(makeHandler({
     const { error } = await admin.from("workflow_run_logs").insert(row);
     if (error) throw new Error(error.message);
   },
-  // Own SMTP sender (denomailer hid the failing command behind "invalid cmd").
-  send: async (cfg, mail) => {
-    const r = await sendSmtp(cfg, mail);
-    console.log("workflow-send-email: server queued", { reply: redactEmails(r.reply).slice(0, 200) });
+  // docs/security-2: the shared mail provider (Resend by default; MAIL_PROVIDER=smtp switches back to Microsoft 365).
+  mail: () => providerFromEnv((n) => Deno.env.get(n), { smtpSend: sendSmtp }),
+  quota: supabaseQuotaStore(admin),
+  quotaFallback,
+  // The first active company membership: the per-company daily limit.
+  companyOf: async (userId) => {
+    const { data } = await admin.from("organization_members").select("organization_id")
+      .eq("user_id", userId).eq("is_active", true).order("joined_at", { ascending: true }).limit(1);
+    return data?.[0]?.organization_id ?? null;
+  },
+  senderName: async (userId) => {
+    const { data } = await admin.from("profiles").select("display_name, full_name").eq("id", userId).maybeSingle();
+    return data?.display_name || data?.full_name || null;
   },
 }));

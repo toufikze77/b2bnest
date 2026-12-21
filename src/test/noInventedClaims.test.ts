@@ -153,7 +153,8 @@ describe('no invented claims in src or supabase/functions', () => {
     const fn = (f: string) => fs.readFileSync(path.join(FUNCTIONS, f), 'utf8');
     const request = fn('workflow-send-email/request.ts');
     expect(request).toMatch(/const replyTo = replyToAddress\(user\);/);
-    expect(request).toMatch(/\.\.\.\(replyTo \? \{ replyTo \} : \{\}\)/);
+    expect(request).toMatch(/if \(!replyTo\) return respond\(403/);
+    expect(request).toMatch(/to, subject: rendered\.subject, replyTo,/);
     expect(request).not.toMatch(/body\.(replyTo|reply_to|from)\b|body\[["']reply/i);
     expect(fn('workflow-send-email/index.ts')).toMatch(/email_confirmed_at: data\.user\.email_confirmed_at/);
     expect(fn('workflow-send-email/smtp.ts')).toMatch(/`Reply-To: \$\{mail\.replyTo\}`/);
