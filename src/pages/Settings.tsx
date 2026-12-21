@@ -21,6 +21,7 @@ import { DemoReadonlyNote } from '@/components/demo/DemoBanner';
 import { useHmrcCustomerAccess } from '@/lib/hmrcAccess';
 import { useRegion } from '@/hooks/useRegion';
 import RegionSettings from '@/components/settings/RegionSettings';
+import BusinessDetailsSettings from '@/components/settings/BusinessDetailsSettings';
 
 const TABS = ['account', 'security', 'billing', 'notifications', 'region', 'hmrc', 'members', 'company-security', 'companies', 'data'] as const;
 
@@ -76,7 +77,7 @@ const Settings = () => {
           ) : <BillingSettings />}
         </TabsContent>
         <TabsContent value="notifications" className="space-y-4"><InAppNotificationPreferences /><NotificationPreferences /><MarketingConsentSwitch /></TabsContent>
-        {region.organizationId && <TabsContent value="region"><RegionSettings /></TabsContent>}
+        {region.organizationId && <TabsContent value="region" className="space-y-4"><RegionSettings /><BusinessDetailsSettings /></TabsContent>}
         {showHmrc && <TabsContent value="hmrc"><HMRCSettings /></TabsContent>}
         <TabsContent value="data"><YourData /></TabsContent>
         <TabsContent value="companies">

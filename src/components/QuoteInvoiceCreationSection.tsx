@@ -25,6 +25,9 @@ import {
 } from '@/lib/vat';
 import { useRegion } from '@/hooks/useRegion';
 import { calculateSalesTax, US_SALES_TAX_DISCLAIMER } from '@/lib/usSalesTax';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { useBusinessDetails } from '@/hooks/useBusinessDetails';
+import { BUSINESS_DETAILS_SETTINGS_PATH, businessFill } from '@/lib/businessDetails';
 
 // tax_rate: docs/us-region, US and other-country documents only: this line's own tax rate ('' = the document rate).
 type DocItem = { id: string; description: string; quantity: number; rate: number; amount: number; vat_treatment: VatTreatment | ''; tax_rate: string };
@@ -104,6 +107,31 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingDocument?.id, org?.organizationId]);
   const askCompany = isInvoice && companies.length > 0 && (!editingDocument || ('organization_id' in editingDocument && !editingDocument.organization_id));
+
+  // docs/business-details: "Your Information" on a NEW document starts with the saved business details of the company
+  // in use (invoices: the company chosen in the picker; quotes: the active company); with nothing saved, the company's
+  // name and no address. A field the person has typed in is never overwritten. An existing document keeps its own copy:
+  // it is never refilled, and later changes in Settings never change it.
+  const fillOrgId = (isInvoice ? companyId : org?.organizationId) || null;
+  const businessDetails = useBusinessDetails(fillOrgId);
+  const fill = businessFill(businessDetails.details, companies.find((c) => c.organizationId === fillOrgId)?.name);
+  const editedByHand = useRef({ name: false, address: false });
+  useEffect(() => {
+    if (editingDocument) return;
+    setFormData((prev) => ({
+      ...prev,
+      ...(editedByHand.current.name ? {} : { company_name: fill.name }),
+      ...(editedByHand.current.address ? {} : { company_address: fill.address }),
+    }));
+  }, [editingDocument, fill.name, fill.address, resetCount]);
+  const useBusinessDetailsAgain = () => {
+    editedByHand.current = { name: false, address: false };
+    setFormData((prev) => ({ ...prev, company_name: fill.name, company_address: fill.address }));
+  };
+  const inRouter = useInRouterContext();
+  const settingsLink = inRouter
+    ? <Link to={BUSINESS_DETAILS_SETTINGS_PATH} className="underline">business details</Link>
+    : <a href={BUSINESS_DETAILS_SETTINGS_PATH} className="underline">business details</a>;
 
   // Load products on mount and when the signed-in person changes (by id: a session refresh gives a new user object).
   useEffect(() => {
@@ -216,6 +244,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
     setSaveAsDraft(true);
     setLogoUrl('');
     setLogoSuggested(false);
+    editedByHand.current = { name: false, address: false };
     setResetCount((n) => n + 1);
   };
 
@@ -569,7 +598,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
               <Input
                 id="company_name"
                 value={formData.company_name}
-                onChange={(e) => setFormData(prev => ({ ...prev, company_name: e.target.value }))}
+                onChange={(e) => { editedByHand.current.name = true; setFormData(prev => ({ ...prev, company_name: e.target.value })); }}
                 placeholder="Your company name"
               />
             </div>
@@ -578,10 +607,24 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
               <Textarea
                 id="company_address"
                 value={formData.company_address}
-                onChange={(e) => setFormData(prev => ({ ...prev, company_address: e.target.value }))}
+                onChange={(e) => { editedByHand.current.address = true; setFormData(prev => ({ ...prev, company_address: e.target.value })); }}
                 placeholder="Your company address"
                 rows={3}
               />
+            </div>
+            <div className="space-y-2" data-testid="business-details-note">
+              <p className="text-small text-muted-foreground">
+                {editingDocument
+                  ? <>Saved with this document. Changing your {settingsLink} in Settings doesn't change it.</>
+                  : businessDetails.details?.isSet
+                    ? <>Filled from your {settingsLink}. Change them here for this document only.</>
+                    : fill.name
+                      ? <>Filled from your company name. Add your address in your {settingsLink} to fill it in too. Change them here for this document only.</>
+                      : <>Save your {settingsLink} in Settings to fill these in automatically.</>}
+              </p>
+              <Button type="button" variant="outline" size="sm" onClick={useBusinessDetailsAgain} disabled={!fill.name && !fill.address}>
+                Use my business details again
+              </Button>
             </div>
             {(!isInvoice || salesTaxMode) && <div>
               <Label htmlFor="tax_rate">{region.isUS ? 'Sales tax rate (%)' : 'Tax Rate (%)'}</Label>
