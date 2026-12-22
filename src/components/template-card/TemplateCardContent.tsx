@@ -11,8 +11,6 @@ interface TemplateCardContentProps {
   licenseType: string;
   isRoyaltyFree: boolean;
   canResell: boolean;
-  price: number;
-  currency: string;
   tags: string[];
   rating: number;
   reviewCount: number;
@@ -28,8 +26,6 @@ const TemplateCardContent = ({
   licenseType,
   isRoyaltyFree,
   canResell,
-  price,
-  currency,
   tags,
   rating,
   reviewCount,
@@ -37,11 +33,6 @@ const TemplateCardContent = ({
   difficulty,
   searchQuery = ''
 }: TemplateCardContentProps) => {
-  const formatPrice = (price: number) => {
-    if (price === 0) return 'Free';
-    return `£${price.toFixed(2)}`;
-  };
-
   const getLicenseBadgeColor = (licenseType: string) => {
     switch (licenseType) {
       case 'Free': return 'bg-green-100 text-green-800';
@@ -98,7 +89,7 @@ const TemplateCardContent = ({
           )}
         </div>
         <div className="text-lg font-bold text-green-600">
-          {formatPrice(price)}
+          Free
         </div>
       </div>
 

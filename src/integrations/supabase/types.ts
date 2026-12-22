@@ -1273,7 +1273,6 @@ export type Database = {
           id: string
           is_public: boolean
           preview_url: string | null
-          price: number | null
           subcategory: string | null
           tags: string[] | null
           thumbnail_url: string | null
@@ -1292,7 +1291,6 @@ export type Database = {
           id?: string
           is_public?: boolean
           preview_url?: string | null
-          price?: number | null
           subcategory?: string | null
           tags?: string[] | null
           thumbnail_url?: string | null
@@ -1310,7 +1308,6 @@ export type Database = {
           id?: string
           is_public?: boolean
           preview_url?: string | null
-          price?: number | null
           subcategory?: string | null
           tags?: string[] | null
           thumbnail_url?: string | null
@@ -3066,49 +3063,6 @@ export type Database = {
           read_at?: string | null
           receiver_id?: string
           sender_id?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      news_articles: {
-        Row: {
-          category: string | null
-          content: string | null
-          created_at: string
-          description: string | null
-          id: string
-          image_url: string | null
-          link: string
-          published_at: string | null
-          source: string
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          category?: string | null
-          content?: string | null
-          created_at?: string
-          description?: string | null
-          id?: string
-          image_url?: string | null
-          link: string
-          published_at?: string | null
-          source?: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          category?: string | null
-          content?: string | null
-          created_at?: string
-          description?: string | null
-          id?: string
-          image_url?: string | null
-          link?: string
-          published_at?: string | null
-          source?: string
-          title?: string
           updated_at?: string
         }
         Relationships: []
@@ -5562,246 +5516,6 @@ export type Database = {
           },
         ]
       }
-      staking_reward_pools: {
-        Row: {
-          created_at: string
-          description: string | null
-          emission_per_second: number
-          emitted_amount: number
-          end_date: string
-          id: string
-          is_active: boolean
-          name: string
-          reward_token: string
-          start_date: string
-          total_budget: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          description?: string | null
-          emission_per_second: number
-          emitted_amount?: number
-          end_date: string
-          id?: string
-          is_active?: boolean
-          name: string
-          reward_token?: string
-          start_date?: string
-          total_budget: number
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          description?: string | null
-          emission_per_second?: number
-          emitted_amount?: number
-          end_date?: string
-          id?: string
-          is_active?: boolean
-          name?: string
-          reward_token?: string
-          start_date?: string
-          total_budget?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      staking_rewards: {
-        Row: {
-          amount: number
-          claimed: boolean
-          claimed_at: string | null
-          created_at: string
-          description: string | null
-          earned_at: string
-          id: string
-          reward_type: string
-          stake_id: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount?: number
-          claimed?: boolean
-          claimed_at?: string | null
-          created_at?: string
-          description?: string | null
-          earned_at?: string
-          id?: string
-          reward_type: string
-          stake_id?: string | null
-          user_id: string
-        }
-        Update: {
-          amount?: number
-          claimed?: boolean
-          claimed_at?: string | null
-          created_at?: string
-          description?: string | null
-          earned_at?: string
-          id?: string
-          reward_type?: string
-          stake_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "staking_rewards_stake_id_fkey"
-            columns: ["stake_id"]
-            isOneToOne: false
-            referencedRelation: "user_stakes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      staking_tiers: {
-        Row: {
-          apy_percentage: number
-          badge_color: string
-          created_at: string
-          id: string
-          is_active: boolean
-          min_stake_amount: number
-          monthly_credits: number
-          name: string
-          perks: NonNullable<Json>
-          sort_order: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          apy_percentage?: number
-          badge_color?: string
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          min_stake_amount: number
-          monthly_credits?: number
-          name: string
-          perks?: NonNullable<Json>
-          sort_order?: number
-          updated_at?: string
-        }
-        Update: {
-          apy_percentage?: number
-          badge_color?: string
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          min_stake_amount?: number
-          monthly_credits?: number
-          name?: string
-          perks?: NonNullable<Json>
-          sort_order?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      staking_transactions: {
-        Row: {
-          amount: number
-          block_number: number | null
-          chain_id: number | null
-          confirmed_at: string | null
-          created_at: string
-          error_message: string | null
-          id: string
-          stake_id: string | null
-          status: string
-          submitted_at: string | null
-          tx_hash: string | null
-          tx_type: string
-          updated_at: string
-          user_id: string
-          wallet_address: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          amount?: number
-          block_number?: number | null
-          chain_id?: number | null
-          confirmed_at?: string | null
-          created_at?: string
-          error_message?: string | null
-          id?: string
-          stake_id?: string | null
-          status?: string
-          submitted_at?: string | null
-          tx_hash?: string | null
-          tx_type: string
-          updated_at?: string
-          user_id: string
-          wallet_address?: string | null
-        }
-        Update: {
-          amount?: number
-          block_number?: number | null
-          chain_id?: number | null
-          confirmed_at?: string | null
-          created_at?: string
-          error_message?: string | null
-          id?: string
-          stake_id?: string | null
-          status?: string
-          submitted_at?: string | null
-          tx_hash?: string | null
-          tx_type?: string
-          updated_at?: string
-          user_id?: string
-          wallet_address?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "staking_transactions_stake_id_fkey"
-            columns: ["stake_id"]
-            isOneToOne: false
-            referencedRelation: "user_stakes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      staking_wallet_links: {
-        Row: {
-          chain_id: number
-          created_at: string
-          id: string
-          is_active: boolean
-          signature: string
-          signed_message: string
-          updated_at: string
-          user_id: string
-          verified_at: string
-          wallet_address: string
-        }
-        ComputedFields: never
-        Insert: {
-          chain_id?: number
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          signature: string
-          signed_message: string
-          updated_at?: string
-          user_id: string
-          verified_at?: string
-          wallet_address: string
-        }
-        Update: {
-          chain_id?: number
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          signature?: string
-          signed_message?: string
-          updated_at?: string
-          user_id?: string
-          verified_at?: string
-          wallet_address?: string
-        }
-        Relationships: []
-      }
       stripe_webhook_events: {
         Row: {
           attempts: number
@@ -7135,42 +6849,6 @@ export type Database = {
         }
         Relationships: []
       }
-      user_documents: {
-        Row: {
-          document_id: string
-          download_count: number
-          id: string
-          last_downloaded_at: string | null
-          purchased_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          document_id: string
-          download_count?: number
-          id?: string
-          last_downloaded_at?: string | null
-          purchased_at?: string
-          user_id: string
-        }
-        Update: {
-          document_id?: string
-          download_count?: number
-          id?: string
-          last_downloaded_at?: string | null
-          purchased_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_documents_document_id_fkey"
-            columns: ["document_id"]
-            isOneToOne: false
-            referencedRelation: "documents"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       user_favorite_tools: {
         Row: {
           created_at: string
@@ -7339,72 +7017,6 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
-      }
-      user_stakes: {
-        Row: {
-          accrued_rewards: number
-          amount: number
-          apy_percentage: number
-          created_at: string
-          id: string
-          last_claim_at: string | null
-          lock_period_days: number
-          staked_at: string
-          status: string
-          transaction_hash: string | null
-          unlocks_at: string
-          unstaked_at: string | null
-          updated_at: string
-          user_id: string
-          wallet_address: string | null
-          wallet_link_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          accrued_rewards?: number
-          amount: number
-          apy_percentage?: number
-          created_at?: string
-          id?: string
-          last_claim_at?: string | null
-          lock_period_days?: number
-          staked_at?: string
-          status?: string
-          transaction_hash?: string | null
-          unlocks_at: string
-          unstaked_at?: string | null
-          updated_at?: string
-          user_id: string
-          wallet_address?: string | null
-          wallet_link_id?: string | null
-        }
-        Update: {
-          accrued_rewards?: number
-          amount?: number
-          apy_percentage?: number
-          created_at?: string
-          id?: string
-          last_claim_at?: string | null
-          lock_period_days?: number
-          staked_at?: string
-          status?: string
-          transaction_hash?: string | null
-          unlocks_at?: string
-          unstaked_at?: string | null
-          updated_at?: string
-          user_id?: string
-          wallet_address?: string | null
-          wallet_link_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_stakes_wallet_link_id_fkey"
-            columns: ["wallet_link_id"]
-            isOneToOne: false
-            referencedRelation: "staking_wallet_links"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       wave1_backfill_journal: {
         Row: {
@@ -8351,18 +7963,6 @@ export type Database = {
         }[]
       }
       get_user_projects: { Args: { p_user_id: string }; Returns: Json }
-      get_user_staking_tier: {
-        Args: { _user_id: string }
-        Returns: {
-          apy_percentage: number
-          badge_color: string
-          monthly_credits: number
-          perks: Json
-          tier_id: string
-          tier_name: string
-          total_staked: number
-        }[]
-      }
       get_user_teams: { Args: { p_user_id: string }; Returns: Json }
       grant_ai_topup: {
         Args: {
@@ -8834,21 +8434,6 @@ export type Database = {
       platform_set_billing_owner: {
         Args: { _note: string; _org: string; _user: string }
         Returns: undefined
-      }
-      preview_user_emissions: {
-        Args: { _user_id: string }
-        Returns: {
-          emission_per_second: number
-          next_claim_available_at: string
-          pool_id: string
-          pool_name: string
-          pool_remaining: number
-          total_weighted_stake: number
-          user_emission_per_day: number
-          user_pending_since_last_claim: number
-          user_share_percent: number
-          user_weighted_stake: number
-        }[]
       }
       public_help_ai_done: {
         Args: {

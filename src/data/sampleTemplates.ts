@@ -20,8 +20,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/legal/nda-thumb.jpg',
     
     license: templateLicenses[1],
-    price: 19.99,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -57,8 +55,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/hr/onboarding-thumb.jpg',
     
     license: templateLicenses[0],
-    price: 0,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -94,8 +90,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/finance/invoice-thumb.jpg',
     
     license: templateLicenses[1],
-    price: 12.99,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -131,8 +125,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/marketing/social-thumb.jpg',
     
     license: templateLicenses[2],
-    price: 29.99,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: true,
     commercialUse: true,
@@ -168,8 +160,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/operations/business-plan-thumb.jpg',
     
     license: templateLicenses[1],
-    price: 49.99,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -205,8 +195,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/legal/service-agreement-thumb.jpg',
     
     license: templateLicenses[0],
-    price: 0,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -242,8 +230,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/business-resources/software-thumb.jpg',
     
     license: templateLicenses[0],
-    price: 0,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -279,8 +265,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/business-resources/hardware-thumb.jpg',
     
     license: templateLicenses[1],
-    price: 24.99,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -316,8 +300,6 @@ export const sampleTemplates: Template[] = [
     thumbnailUrl: '/thumbnails/project-management/dashboard-thumb.jpg',
     
     license: templateLicenses[1],
-    price: 34.99,
-    currency: 'GBP',
     isRoyaltyFree: true,
     canResell: false,
     commercialUse: true,
@@ -336,338 +318,5 @@ export const sampleTemplates: Template[] = [
     
     softwareRequired: ['Microsoft Excel 2019+', 'Google Sheets'],
     instructions: 'Customize project phases, assign team members, and track progress using the built-in formulas and charts.'
-  },
-  {
-    id: '10',
-    title: 'Professional Web Development Services - Premium Package',
-    description: 'Full-stack web development services including custom design, responsive development, and ongoing maintenance. Available from verified professional developer.',
-    category: templateCategories[7],
-    subcategory: 'Development',
-    tags: ['Web Development', 'Professional Service', 'Custom Design', 'Full-Stack', 'Maintenance'],
-    
-    fileType: 'PDF',
-    fileSize: '890 KB',
-    fileName: 'web-development-service-package.pdf',
-    fileUrl: '/templates/professional-services/web-development-package.pdf',
-    previewUrl: '/previews/professional-services/web-dev-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 2999.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'TechCraft Solutions (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-25',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: false,
-    isNew: true,
-    difficulty: 'Beginner',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Contact the professional directly through the provided details. Service includes consultation, development, and 3 months support. Subject to terms and conditions for yearly subscribers.'
-  },
-  {
-    id: '12',
-    title: 'Stripe Payment Integration Service',
-    description: 'Complete Stripe payment processing integration for merchants. Accept credit cards, digital wallets, and bank transfers with global reach. Features recurring billing, subscription management, fraud protection, and real-time analytics dashboard.',
-    category: templateCategories[7],
-    subcategory: 'Payment Integration',
-    tags: ['Stripe', 'Payment Processing', 'Credit Cards', 'Subscriptions', 'E-commerce', 'Digital Wallets'],
-    
-    fileType: 'PDF',
-    fileSize: '1.1 MB',
-    fileName: 'stripe-integration-service-package.pdf',
-    fileUrl: '/templates/professional-services/stripe-integration-package.pdf',
-    previewUrl: '/previews/professional-services/stripe-integration-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1483058712412-4245e9b90334?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 199,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'PaymentTech Solutions (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Intermediate',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional Stripe payment integration service includes: Accept credit cards and digital wallets globally, recurring billing and subscription management, advanced fraud protection, real-time analytics dashboard, multi-currency support, and webhook integration. Contact for consultation and implementation.'
-  },
-  {
-    id: '13',
-    title: 'SumUp Merchant Integration Service',
-    description: 'Complete SumUp payment solution integration for merchants. Accept card payments in-person and online with competitive rates. Features point-of-sale integration, inventory management, sales analytics, and multi-location support.',
-    category: templateCategories[7],
-    subcategory: 'Payment Integration',
-    tags: ['SumUp', 'Point of Sale', 'Card Payments', 'Merchant Services', 'Inventory', 'Analytics'],
-    
-    fileType: 'PDF',
-    fileSize: '950 KB',
-    fileName: 'sumup-integration-service-package.pdf',
-    fileUrl: '/templates/professional-services/sumup-integration-package.pdf',
-    previewUrl: '/previews/professional-services/sumup-integration-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1483058712412-4245e9b90334?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 199.00,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'RetailTech Solutions (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Beginner',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional SumUp merchant integration service includes: Accept card payments in-person and online, point-of-sale system integration, inventory management system, sales analytics and reporting, multi-location support, and competitive processing rates. Contact for consultation and implementation.'
-  },
-  {
-    id: '14',
-    title: 'E-commerce Platform Integration Service',
-    description: 'Complete e-commerce solution setup with full online store development, inventory management, and multi-channel selling. Includes payment integration, shipping automation, and mobile-responsive design for maximum conversions.',
-    category: templateCategories[7],
-    subcategory: 'E-commerce Development',
-    tags: ['E-commerce', 'Online Store', 'Shopify', 'WooCommerce', 'Inventory Management', 'Multi-channel'],
-    
-    fileType: 'PDF',
-    fileSize: '1.8 MB',
-    fileName: 'ecommerce-integration-service-package.pdf',
-    fileUrl: '/templates/professional-services/ecommerce-integration-package.pdf',
-    previewUrl: '/previews/professional-services/ecommerce-integration-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1487058792275-0ad4aaf24ca7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 4999.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'E-commerce Experts (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Advanced',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional e-commerce platform integration includes: Full online store setup, inventory management system, multi-channel selling integration (Amazon, eBay, social media), payment gateway integration, shipping automation, mobile optimization, and conversion rate optimization. Contact for consultation and implementation.'
-  },
-  {
-    id: '15',
-    title: 'SEO & Analytics Optimization Service',
-    description: 'Comprehensive SEO audit and optimization service with Google Analytics 4 setup, conversion tracking, and search engine marketing. Boost your online visibility and drive qualified traffic with data-driven strategies.',
-    category: templateCategories[7],
-    subcategory: 'Digital Marketing',
-    tags: ['SEO', 'Google Analytics', 'Search Marketing', 'Conversion Tracking', 'Digital Marketing', 'PPC'],
-    
-    fileType: 'PDF',
-    fileSize: '1.5 MB',
-    fileName: 'seo-analytics-service-package.pdf',
-    fileUrl: '/templates/professional-services/seo-analytics-package.pdf',
-    previewUrl: '/previews/professional-services/seo-analytics-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1487058792275-0ad4aaf24ca7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 3499.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'SEO Masters Agency (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Intermediate',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional SEO & Analytics optimization includes: Complete SEO audit and optimization, Google Analytics 4 setup and conversion tracking, search engine marketing and PPC campaign management, keyword research and content strategy, technical SEO improvements, and monthly performance reporting. Contact for consultation and implementation.'
-  },
-  {
-    id: '16',
-    title: 'Business Automation & Workflow Service',
-    description: 'Custom workflow automation and process optimization service. Streamline operations with API integrations, data synchronization, and automated workflows between your business applications.',
-    category: templateCategories[7],
-    subcategory: 'Business Automation',
-    tags: ['Automation', 'Workflow', 'API Integration', 'Process Optimization', 'Zapier', 'Business Efficiency'],
-    
-    fileType: 'PDF',
-    fileSize: '1.3 MB',
-    fileName: 'automation-workflow-service-package.pdf',
-    fileUrl: '/templates/professional-services/automation-workflow-package.pdf',
-    previewUrl: '/previews/professional-services/automation-workflow-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1473091534298-04dcbce3278c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 2799.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'Automation Solutions Pro (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Advanced',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional business automation service includes: Custom workflow automation between apps, API integrations and data synchronization, process optimization and efficiency consulting, automated reporting and notifications, CRM and sales automation, and ongoing optimization support. Contact for consultation and implementation.'
-  },
-  {
-    id: '17',
-    title: 'Cloud Infrastructure & Security Service',
-    description: 'Enterprise-grade cloud infrastructure setup and security implementation. Includes cloud migration, server optimization, security audits, compliance implementation, and disaster recovery planning.',
-    category: templateCategories[7],
-    subcategory: 'Cloud & Security',
-    tags: ['Cloud Infrastructure', 'Security', 'AWS', 'Azure', 'Compliance', 'Disaster Recovery'],
-    
-    fileType: 'PDF',
-    fileSize: '2.1 MB',
-    fileName: 'cloud-security-service-package.pdf',
-    fileUrl: '/templates/professional-services/cloud-security-package.pdf',
-    previewUrl: '/previews/professional-services/cloud-security-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1492321936769-b49830bc1d1e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 4499.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'CloudSec Solutions (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Advanced',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional cloud infrastructure & security service includes: Cloud migration and server setup, security reviews, backup and disaster recovery planning, performance optimisation and monitoring, and SSL certificates and security hardening. Contact for consultation and implementation.'
-  },
-  {
-    id: '18',
-    title: 'Customer Support System Integration',
-    description: 'Complete customer support solution with live chat, helpdesk setup, knowledge base creation, and chatbot integration. Enhance customer satisfaction with professional support systems.',
-    category: templateCategories[7],
-    subcategory: 'Customer Support',
-    tags: ['Customer Support', 'Live Chat', 'Helpdesk', 'Chatbot', 'Knowledge Base', 'Customer Service'],
-    
-    fileType: 'PDF',
-    fileSize: '1.4 MB',
-    fileName: 'customer-support-service-package.pdf',
-    fileUrl: '/templates/professional-services/customer-support-package.pdf',
-    previewUrl: '/previews/professional-services/customer-support-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1483058712412-4245e9b90334?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 2199.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'SupportTech Solutions (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Intermediate',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional customer support system integration includes: Live chat and helpdesk setup, knowledge base creation and chatbot integration, customer feedback and review management systems, ticket routing and escalation workflows, multi-channel support integration, and staff training materials. Contact for consultation and implementation.'
-  },
-  {
-    id: '19',
-    title: 'Digital Marketing Automation Service',
-    description: 'Comprehensive digital marketing automation solution with email campaigns, lead nurturing, CRM integration, social media management, and analytics. Maximize your marketing ROI with automated workflows.',
-    category: templateCategories[7],
-    subcategory: 'Marketing Automation',
-    tags: ['Marketing Automation', 'Email Marketing', 'CRM', 'Social Media', 'Lead Generation', 'Analytics'],
-    
-    fileType: 'PDF',
-    fileSize: '1.7 MB',
-    fileName: 'marketing-automation-service-package.pdf',
-    fileUrl: '/templates/professional-services/marketing-automation-package.pdf',
-    previewUrl: '/previews/professional-services/marketing-automation-preview.pdf',
-    thumbnailUrl: 'https://images.unsplash.com/photo-1581090464777-f3220bbe1b8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    
-    license: templateLicenses[2],
-    price: 3299.99,
-    currency: 'GBP',
-    isRoyaltyFree: false,
-    canResell: false,
-    commercialUse: true,
-    
-    author: 'MarketingTech Pro (Verified Professional)',
-    version: '1.0',
-    lastUpdated: '2024-02-28',
-    downloads: 0,
-    rating: 0, // no real ratings yet
-    reviewCount: 0,
-    
-    featured: true,
-    trending: true,
-    isNew: true,
-    difficulty: 'Intermediate',
-    
-    softwareRequired: ['PDF Reader'],
-    instructions: 'Professional digital marketing automation service includes: Email marketing campaigns and lead nurturing, CRM integration and customer journey mapping, social media management and analytics, landing page optimization and A/B testing, automated sales funnels and conversion tracking, and comprehensive performance reporting. Contact for consultation and implementation.'
   }
 ];

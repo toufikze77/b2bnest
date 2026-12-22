@@ -10,15 +10,15 @@
 //   the message was handed over, or a timeout, is "uncertain": the user is told to check before retrying.
 // - The document status is never changed here. The browser records "sent" only after a success reply.
 //
-// Transport (docs/resend-mail): Resend by default, or the Microsoft 365 mailbox over SMTP when MAIL_PROVIDER=smtp
-// (or when RESEND_API_KEY is not set). Never both for one send. Every rule above is the same for either.
+// Transport (docs/cleanup-1): Resend only (_shared/mail-provider.ts). Without RESEND_API_KEY the answer is 503
+// "not configured" and nothing is sent; there is no other provider to fall back to.
 // Idempotency: each send carries an attempt id (from the browser, which reuses it only to retry an "uncertain" send,
 // else made here). Resend gets "Idempotency-Key: doc-<document id>-<attempt id>", so a retry with the same attempt id
 // within Resend's window returns the first email instead of sending a second. The attempt id is stored in the log
 // row's provider_reply ("attempt=<id>"), so no new column is needed.
-import { classifySmtpError, corsHeaders, redactEmails, type SmtpConfig } from "../workflow-send-email/handler.ts";
+import { corsHeaders, redactEmails } from "../workflow-send-email/handler.ts";
 import { withNarrowCors } from "../_shared/cors.ts";
-import { addressOf, MAIL_TIMEOUT_MS, providerFromEnv, type MailProvider, type MailResult } from "../_shared/mail-provider.ts";
+import { MAIL_TIMEOUT_MS, providerFromEnv, type MailProvider, type MailResult } from "../_shared/mail-provider.ts";
 
 export type Kind = "invoice" | "quote";
 export interface DocRow {
@@ -42,9 +42,7 @@ export interface Deps {
   /** Emails accepted (or possibly sent) in the last 24 hours, for the user and for this document. */
   recentCounts: (userId: string, documentId: string, sinceIso: string) => Promise<{ user: number; document: number }>;
   log: (row: LogRow) => Promise<void>;
-  /** SMTP only (MAIL_PROVIDER=smtp): sends the prebuilt message; resolves with the server's final reply text. */
-  send: (cfg: SmtpConfig, envelope: { from: string; to: string }, raw: string) => Promise<{ reply: string }>;
-  /** Resend only: fetch (tests pass a fake). */
+  /** fetch for Resend (tests pass a fake). */
   fetch?: typeof fetch;
   /** A new attempt id when the browser sent none (tests pass a fixed one). */
   newAttemptId?: () => string;
@@ -83,7 +81,7 @@ export function userDailyLimit(env: Deps["env"]): number {
   return Math.min(n, USER_DAILY.max);
 }
 
-/** The address emails go out from (Resend: notifications@b2bnest.online; SMTP: the SMTP_FROM, else SMTP_USER, address). */
+/** The address emails go out from: notifications@b2bnest.online. */
 export function senderAddress(provider: MailProvider): string | undefined {
   const a = provider.fromAddress;
   return isEmail(a) ? a : undefined;
@@ -100,16 +98,12 @@ function access(deps: Deps, user: { id: string; email_confirmed_at?: string | nu
   return { ok: true, provider };
 }
 
-/**
- * Email sending for documents needs the on switch and the chosen provider set up: Resend (RESEND_API_KEY), or the
- * Microsoft 365 SMTP_* settings when MAIL_PROVIDER=smtp (never the old Gmail fallback). null = not configured.
- */
+/** Email sending for documents needs the on switch and RESEND_API_KEY. null = not configured. */
 export function documentMailProvider(deps: Deps): MailProvider | null {
   const env = deps.env;
   if (env("DOCUMENT_EMAIL_ENABLED") !== "true") return null;
   const provider = providerFromEnv(env, {
     fetch: deps.fetch,
-    smtpSend: (cfg, mail, raw) => deps.send(cfg, { from: addressOf(mail.from), to: mail.to[0] }, raw ?? ""),
     timeoutMs: deps.timeoutMs ?? MAIL_TIMEOUT_MS,
   });
   if (!provider || !isEmail(provider.fromAddress)) return null; // a From without a usable address would send a broken message
@@ -180,21 +174,7 @@ export function decodePdf(b64: unknown): { bytes: Uint8Array } | { error: string
   return { bytes };
 }
 
-/** Plain reason for an SMTP failure, and whether the message may have been sent. */
-export function describeFailure(e: unknown): { stage: string; code: string; message: string; uncertain: boolean } {
-  const err = e as { stage?: string; afterData?: boolean; message?: string };
-  const stage = typeof err?.stage === "string" ? err.stage : (String(err?.message ?? "").match(/stage=(\w+)/)?.[1] ?? "unknown");
-  const c = classifySmtpError(e);
-  const uncertain = err?.afterData === true || c.sent === "unknown";
-  if (uncertain) return { stage, code: "uncertain", message: UNCERTAIN, uncertain };
-  if (stage === "rcpt_to" && c.code === "provider_rejected")
-    return { stage, code: "recipient_rejected", uncertain, message: `The mail server refused the customer's email address. Check the address on this document and try again. Nothing was sent.` };
-  if (c.code === "provider_auth_rejected")
-    return { stage, code: c.code, uncertain, message: "The B2BNEST sending account couldn't sign in to the mail server (wrong password or sign-in blocked). Nothing was sent. This needs fixing by B2BNEST, not by you." };
-  return { stage, code: c.code, uncertain, message: c.message };
-}
-
-/** The same for a Resend answer: plain reason, and whether the message may have been sent. */
+/** A Resend answer as a plain reason, and whether the message may have been sent. */
 export function describeResendFailure(r: Pick<MailResult, "status" | "stage" | "code">): { stage: string; code: string; message: string; uncertain: boolean } {
   const stage = r.stage;
   if (r.status === "uncertain") return { stage, code: "uncertain", message: UNCERTAIN, uncertain: true };
@@ -299,11 +279,11 @@ function makeInnerHandler(deps: Deps) {
       });
     }
     if (r.stage === "timeout") {
-      await record("uncertain", "timeout", r.provider === "smtp" ? "No answer from the mail server in time" : r.reply);
+      await record("uncertain", "timeout", r.reply);
       console.error("send-document-email: timeout", { kind, id: doc.id, provider: r.provider, ms: deps.timeoutMs ?? MAIL_TIMEOUT_MS });
       return json(504, { success: false, code: "uncertain", stage: "timeout", sent: "unknown", error: UNCERTAIN });
     }
-    const f = r.provider === "smtp" ? describeFailure(r.error) : describeResendFailure(r);
+    const f = describeResendFailure(r);
     await record(f.uncertain ? "uncertain" : "failed", f.stage, r.reply);
     console.error("send-document-email: provider error", { kind, id: doc.id, provider: r.provider, stage: f.stage, code: f.code, exception: r.reply });
     return json(f.uncertain ? 504 : 502, { success: false, code: f.code, stage: f.stage, sent: f.uncertain ? "unknown" : "not_sent", error: f.message });

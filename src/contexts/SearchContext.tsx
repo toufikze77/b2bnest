@@ -29,7 +29,6 @@ export const SearchProvider = ({ children }: { children: React.ReactNode }) => {
   const [filters, setFiltersState] = useState<TemplateFilter>({
     categories: [],
     licenses: [],
-    priceRange: [0, 100],
     fileTypes: [],
     tags: [],
     rating: 0,

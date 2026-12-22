@@ -1,5 +1,13 @@
 # Security batch 1 (21 Dec 2026)
 
+> **Superseded on 21 Dec 2026 by `docs/cleanup-1/`.** Paid templates are retired and the crypto data is wiped, so the
+> SQL in this folder is no longer needed and was removed (none of it had been applied): `proposal-user-documents.sql`
+> is replaced by `docs/cleanup-1/proposal-templates.sql` (which drops `user_documents` instead of tightening it), and
+> `proposal-news-articles.sql` by `docs/cleanup-1/proposal-crypto.sql`. Their rollbacks, `fixture.sql`, `test.sql` and
+> `run-test.sh` went with them. The `create-payment` deploy below no longer applies: the function is deleted. The rest
+> of this file is kept as the record of what batch 1 found.
+
+
 Three high-severity fixes in one change:
 
 1. one-off template payments: the server now sets the price;

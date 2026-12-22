@@ -1,15 +1,14 @@
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
 import { BATCH, type Claimed, type Deps, makeHandler, type Outcome } from "./handler.ts";
 import type { MailMessage, MailResult } from "../_shared/mail-provider.ts";
-import { buildAlternativeMessage } from "./mime.ts";
 
 const KEY = "Bearer service-role";
 const TOKEN = "a".repeat(64);
 const row = (over: Partial<Claimed> = {}): Claimed => ({ id: crypto.randomUUID(), kind: "ending_soon", recipient_email: "person@example.test",
   first_name: "Sam", trial_ends_at: "2026-11-01T09:00:00Z", days_left: 3, unsubscribe_token: TOKEN, attempts: 1, ...over });
 
-const accepted = (reply = "250 2.0.0 OK"): MailResult => ({ status: "accepted", provider: "smtp", stage: "sent", reply });
-const failed = (reply: string, code = "provider_rejected"): MailResult => ({ status: "failed", provider: "smtp", stage: "auth", code, reply });
+const accepted = (reply = "250 2.0.0 OK"): MailResult => ({ status: "accepted", provider: "resend", stage: "sent", reply });
+const failed = (reply: string, code = "provider_rejected"): MailResult => ({ status: "failed", provider: "resend", stage: "auth", code, reply });
 function fake(rows: Claimed[], send: (m: MailMessage) => Promise<MailResult> = async () => accepted()) {
   const finished: [string, Outcome, string][] = [];
   const sent: MailMessage[] = [];
@@ -63,7 +62,7 @@ Deno.test("a failed send (before DATA) is 'failed', never marked sent; the datab
 
 Deno.test("a crash during or after DATA is 'uncertain' and is not resent in the same run", async () => {
   const r = row();
-  const f = fake([r], async () => ({ status: "uncertain", provider: "smtp", stage: "data_end", reply: "stage=data_end Connection closed by server" }));
+  const f = fake([r], async () => ({ status: "uncertain", provider: "resend", stage: "data_end", reply: "stage=data_end Connection closed by server" }));
   const body = await (await call(f.deps)).json();
   assertEquals([body.uncertain, f.sent.length], [1, 1]);
   assertEquals(f.finished.map(([, o]) => o), ["uncertain"]);
@@ -85,15 +84,6 @@ Deno.test("each kind sends its own subject", async () => {
   const f = fake([row({ kind: "ending_soon", days_left: 3 }), row({ kind: "ended", days_left: 0 }), row({ kind: "follow_up", days_left: 0 })]);
   await call(f.deps);
   assertEquals(f.sent.map((m) => m.subject), ["Your B2BNEST trial ends in 3 days", "Your B2BNEST trial has ended", "Your B2BNEST information is still here"]);
-});
-
-Deno.test("MIME: text and HTML alternatives, List-Unsubscribe, and no header injection", () => {
-  const raw = buildAlternativeMessage({ from: "B2BNEST <notifications@b2bnest.online>", to: "a@example.test\r\nBcc: x@evil.test", subject: "Hi\r\nBcc: y@evil.test",
-    text: "plain", html: "<p>html</p>", listUnsubscribe: "https://www.b2bnest.online/unsubscribe?token=" + TOKEN });
-  const headers = raw.split("\r\n\r\n")[0];
-  assert(!/^Bcc:/m.test(headers), headers);
-  assert(headers.includes(`List-Unsubscribe: <https://www.b2bnest.online/unsubscribe?token=${TOKEN}>`));
-  assert(raw.includes("Content-Type: multipart/alternative") && raw.includes("Content-Type: text/plain; charset=UTF-8") && raw.includes("Content-Type: text/html; charset=UTF-8"));
 });
 
 Deno.test("dates read the British way under Deno too: 'Sunday 1 November 2026'", async () => {

@@ -10,7 +10,6 @@ export interface SearchResult {
   type: 'document' | 'template' | 'tool';
   url?: string;
   thumbnail?: string;
-  price?: number;
   tags?: string[];
   rating?: number;
   featured?: boolean;
@@ -217,7 +216,6 @@ class UnifiedSearchService {
         category: doc.category,
         type: 'document' as const,
         thumbnail: doc.thumbnail_url || undefined,
-        price: doc.price ? Number(doc.price) : 0,
         tags: doc.tags || [],
         featured: false
       }));
@@ -232,7 +230,6 @@ class UnifiedSearchService {
       const templates = templateService.searchTemplates(query, {
         categories: [],
         licenses: [],
-        priceRange: [0, 1000],
         fileTypes: [],
         tags: [],
         rating: 0
@@ -245,7 +242,6 @@ class UnifiedSearchService {
         category: template.category.toString(),
         type: 'template' as const,
         thumbnail: template.thumbnailUrl,
-        price: template.price,
         tags: template.tags,
         rating: template.rating,
         featured: template.featured

@@ -15,10 +15,8 @@ export interface Template {
   previewUrl?: string;
   thumbnailUrl?: string;
   
-  // Licensing and pricing
+  // Licensing (templates are free: docs/cleanup-1)
   license: TemplateLicense;
-  price: number;
-  currency: string;
   isRoyaltyFree: boolean;
   canResell: boolean;
   commercialUse: boolean;
@@ -66,7 +64,6 @@ export interface TemplateLicense {
 export interface TemplateFilter {
   categories: string[];
   licenses: string[];
-  priceRange: [number, number];
   fileTypes: string[];
   tags: string[];
   rating: number;

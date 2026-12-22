@@ -1,13 +1,12 @@
 // Phase 19: workflows are a Business and Scale feature (plus the trial and owners). The server is the gate.
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import type { Mail } from "./handler.ts";
 import { Deps, makeHandler as makeRaw, RunLogRow } from "./request.ts";
-import { finish, TestDeps } from "./test_deps.ts";
+import { type FakeMail as Mail, finish, TEST_ENV, TestDeps } from "./test_deps.ts";
 const makeHandler = (d: TestDeps) => makeRaw(finish(d));
 import { WORKFLOW_PLAN_CHECK_FAILED, WORKFLOWS_NOT_INCLUDED_COMPANY_MESSAGE, WORKFLOWS_NOT_INCLUDED_MESSAGE } from "../_shared/workflow-access.ts";
 import { SUSPENDED_MESSAGE, TRIAL_ENDED_MESSAGE } from "../_shared/access.ts";
 
-const ENV: Record<string, string> = { SMTP_USER: "notifications@b2bnest.online", SMTP_PASSWORD: "pw-secret", WORKFLOW_EMAIL_ENABLED: "true" };
+const ENV: Record<string, string> = TEST_ENV;
 const RUN = "11111111-2222-4333-8444-555555555555";
 const email = { to: "customer@client.example", subject: "Hello", body: "Hi there", runId: RUN, stepIndex: 0 };
 const req = (body: unknown) =>
@@ -91,7 +90,6 @@ Deno.test("a refused call doesn't use up the rate limit; an allowed one still do
 Deno.test("the admin connection check (no mail) isn't a workflow and doesn't ask for the plan", async () => {
   const { d, asked } = deps(row({ state: "subscribed", plan_key: "starter", via: "self" }), {
     isSuperAdmin: () => Promise.resolve(true),
-    probe: () => Promise.resolve({ ok: true, stage: "done", host: "h", port: 587 }),
   });
   const res = await makeHandler(d)(req({ probe: true }));
   assertEquals(res.status, 200);

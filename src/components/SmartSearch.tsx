@@ -298,11 +298,6 @@ const SmartSearch = ({
                           <span className="text-xs text-muted-foreground">
                             {result.category}
                           </span>
-                          {result.price !== undefined && result.price > 0 && (
-                            <span className="text-xs font-medium text-foreground">
-                              ${result.price}
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>

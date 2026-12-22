@@ -29,7 +29,8 @@ describe('billing-link error (Phase 14)', () => {
   });
 
   it('is shown by every screen that starts a Stripe checkout', () => {
-    for (const file of ['src/components/PricingPlans.tsx', 'src/components/checkout/StripeCheckout.tsx']) {
+    // docs/cleanup-1: the template checkout (StripeCheckout.tsx) was removed with paid templates.
+    for (const file of ['src/components/PricingPlans.tsx']) {
       const src = readFileSync(file, 'utf8');
       expect(src, file).toContain('isBillingLinkError(');
       expect(src, file).toContain('BILLING_LINK_ERROR');

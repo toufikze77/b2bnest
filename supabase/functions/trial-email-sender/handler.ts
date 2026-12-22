@@ -1,8 +1,7 @@
 // Trial emails sender (Phase 13). Same pattern as onboarding-email-sender: service-role callers only; claims a bounded
 // batch from public.trial_email_claim (which re-checks every rule and returns nothing while
 // public.trial_email_settings.enabled is false); reports each outcome with public.trial_email_finish.
-// Transport (docs/resend-mail): Resend by default, or the Microsoft 365 SMTP_* mailbox when MAIL_PROVIDER=smtp; never
-// both for one email. A refusal before the message was taken is "failed" (retried later by the database with backoff;
+// Transport (docs/cleanup-1): Resend only (_shared/mail-provider.ts). A refusal before the message was taken is "failed" (retried later by the database with backoff;
 // Resend's 429 "too many requests" is one of these, so the row is NOT marked sent); a lost connection or no answer
 // after the request left is "uncertain" and is never resent automatically. A row is marked sent only after the
 // provider accepted it. Emails go one at a time with a short pause: Resend's default limit is about 2 a second.
@@ -52,7 +51,7 @@ export const makeHandler = (d: Deps) => async (req: Request): Promise<Response> 
         idempotencyKey: `trial-${c.id}-${c.attempts}`,
       });
     } catch (e) {
-      res = { status: "uncertain", provider: "smtp", stage: "unknown", reply: String((e as Error)?.message ?? e) }; // never resent automatically
+      res = { status: "uncertain", provider: "resend", stage: "unknown", reply: String((e as Error)?.message ?? e) }; // never resent automatically
     }
     if (res.status === "accepted") { await d.finish(c.id, "accepted_by_provider", scrub(res.reply)); r.accepted++; continue; }
     if (res.status === "failed") {

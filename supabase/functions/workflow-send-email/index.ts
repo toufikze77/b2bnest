@@ -5,8 +5,6 @@ import { narrowServe } from '../_shared/cors.ts'; // Edge Functions CORS batch A
 const serve = guardedServe(narrowServe(stdServe));
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { makeHandler, memoryRateLimit } from "./request.ts";
-import { probeSmtp } from "./probe.ts";
-import { sendSmtp } from "./smtp.ts";
 import { providerFromEnv } from "../_shared/mail-provider.ts";
 import { memoryQuotaStore, supabaseQuotaStore } from "../_shared/email-quota.ts";
 
@@ -33,7 +31,6 @@ serve(makeHandler({
     if (error) throw new Error(`_access_state_for: ${error.code ?? ""} ${error.message}`);
     return (Array.isArray(data) ? data[0] : data) ?? null;
   },
-  probe: (cfg) => probeSmtp(cfg),
   // 30 email steps a minute per user, per instance (same style as workflow-execute).
   rateLimit: memoryRateLimit(30, 60_000),
   // Run history rows are written with the service role, so a browser can't forge a "sent" row (docs/phase15).
@@ -41,8 +38,8 @@ serve(makeHandler({
     const { error } = await admin.from("workflow_run_logs").insert(row);
     if (error) throw new Error(error.message);
   },
-  // docs/security-2: the shared mail provider (Resend by default; MAIL_PROVIDER=smtp switches back to Microsoft 365).
-  mail: () => providerFromEnv((n) => Deno.env.get(n), { smtpSend: sendSmtp }),
+  // docs/cleanup-1: Resend only. Without RESEND_API_KEY the step answers 503 and sends nothing.
+  mail: () => providerFromEnv((n) => Deno.env.get(n)),
   quota: supabaseQuotaStore(admin),
   quotaFallback,
   // The first active company membership: the per-company daily limit.

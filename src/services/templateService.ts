@@ -49,13 +49,6 @@ export class TemplateService {
         );
       }
 
-      if (filters.priceRange[0] > 0 || filters.priceRange[1] < 1000) {
-        results = results.filter(template => 
-          template.price >= filters.priceRange[0] && 
-          template.price <= filters.priceRange[1]
-        );
-      }
-
       if (filters.rating > 0) {
         results = results.filter(template => template.rating >= filters.rating);
       }
@@ -104,11 +97,6 @@ export class TemplateService {
   // Get trending templates
   getTrendingTemplates(): Template[] {
     return this.templates.filter(template => template.trending);
-  }
-
-  // Get free templates
-  getFreeTemplates(): Template[] {
-    return this.templates.filter(template => template.price === 0);
   }
 
   // Get royalty-free templates

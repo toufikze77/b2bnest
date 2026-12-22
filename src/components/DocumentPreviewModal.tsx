@@ -27,11 +27,6 @@ const DocumentPreviewModal = ({
 }: DocumentPreviewModalProps) => {
   if (!template) return null;
 
-  const formatPrice = (price: number) => {
-    if (price === 0) return 'Free';
-    return `£${price.toFixed(2)}`;
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
@@ -45,7 +40,7 @@ const DocumentPreviewModal = ({
                   <Badge variant="secondary">{template.subcategory}</Badge>
                 )}
                 <Badge className="bg-green-100 text-green-800">
-                  {formatPrice(template.price)}
+                  Free
                 </Badge>
               </div>
             </div>
@@ -124,7 +119,7 @@ const DocumentPreviewModal = ({
               onClick={() => onDownload?.(template)}
             >
               <Download className="h-4 w-4 mr-2" />
-              {template.price === 0 ? 'Download Free' : `Buy Now - ${formatPrice(template.price)}`}
+              Download free
             </Button>
             <Button
               variant="outline"

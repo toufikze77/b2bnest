@@ -6,10 +6,8 @@ import { COMPANY_TRIAL_ENDED_MESSAGE, SUSPENDED_MESSAGE, TRIAL_ENDED_MESSAGE } f
 import {
   WORKFLOW_PLAN_CHECK_FAILED, WORKFLOWS_NOT_INCLUDED_COMPANY_MESSAGE, WORKFLOWS_NOT_INCLUDED_MESSAGE, workflowAccess, WorkflowAccessInput,
 } from "../_shared/workflow-access.ts";
-import {
-  classifySmtpError, corsHeaders, Deps as BaseDeps, redactEmails, resolveSmtp, sanitizeError, UNKNOWN_STATUS,
-} from "./handler.ts";
-import type { MailProvider, MailResult } from "../_shared/mail-provider.ts";
+import { corsHeaders, Deps as BaseDeps, redactEmails, sanitizeError, UNKNOWN_STATUS } from "./handler.ts";
+import { EMAIL_NOT_SET_UP, EMAIL_NOT_SET_UP_CODE, type MailProvider, type MailResult } from "../_shared/mail-provider.ts";
 import { DAILY_LIMITS, MAX_RECIPIENTS } from "../_shared/workflow-email-limits.ts";
 
 export { DAILY_LIMITS, MAX_RECIPIENTS };
@@ -17,8 +15,8 @@ import {
   abuseFooter, DAY_MS, envLimit, LIMIT_UNAVAILABLE_MESSAGE, plainLine, QuotaRule, QuotaStore, reserveSend,
 } from "../_shared/email-quota.ts";
 
-export interface Deps extends Omit<BaseDeps, "send"> {
-  /** The shared mail provider (Resend by default, MAIL_PROVIDER=smtp to switch back). null = not set up. */
+export interface Deps extends BaseDeps {
+  /** Resend (_shared/mail-provider.ts). null = RESEND_API_KEY is not set: 503, nothing sent. */
   mail: () => MailProvider | null;
   /** Daily counts (public.email_send_log, service role), and the in-memory stand-in while that table is missing. */
   quota: QuotaStore;
@@ -92,11 +90,6 @@ export function workflowRules(env: (n: string) => string | undefined, tier: Limi
 /** A provider result as the response the Studio shows: never "Nothing was sent" unless that is certain. */
 function describeResult(r: MailResult): { status: number; code: string; sent: "not_sent" | "unknown"; error: string } {
   if (r.status === "uncertain" && r.stage === "timeout") return { status: 504, code: "timeout", sent: "unknown", error: UNKNOWN_STATUS };
-  if (r.provider === "smtp" && r.error !== undefined) {
-    const c = classifySmtpError(r.error);
-    const sent = r.status === "uncertain" ? "unknown" : c.sent;
-    return { status: 502, code: c.code, sent, error: sent === "unknown" && !c.message.includes(UNKNOWN_STATUS) ? UNKNOWN_STATUS : c.message };
-  }
   if (r.status === "uncertain") return { status: 502, code: "provider_error", sent: "unknown", error: UNKNOWN_STATUS };
   if (r.code === "auth") return { status: 502, code: "provider_auth_rejected", sent: "not_sent", error: "The email provider rejected B2BNEST's sending account. Nothing was sent." };
   if (r.code === "invalid") return { status: 502, code: "provider_rejected", sent: "not_sent", error: "The email provider refused the message. Check the addresses. Nothing was sent." };
@@ -124,23 +117,14 @@ export function makeHandler(deps: Deps) {
     };
     try { body = await req.json(); } catch { return json(400, { success: false, error: "Invalid request." }); }
 
-    // Connection check for platform admins: signs in to the mail server and quits. Never sends mail.
+    // Connection check for platform admins: says whether Resend is set up. Never sends mail.
     if (body.probe === true) {
       const admin = deps.isSuperAdmin ? await deps.isSuperAdmin(user.id).catch(() => false) : false;
       if (!admin) return json(403, { success: false, error: "Only platform admins can run the connection check." });
       // Resend has no sign-in to test without sending: report whether it is set up, and never send.
-      const chosen = deps.mail();
-      if (chosen?.name === "resend") {
-        return json(200, { success: true, provider: "resend", sent: false,
-          probe: { ok: true, stage: "configured", host: "api.resend.com", port: 443, reply: "Resend is set up. No test email was sent." } });
-      }
-      const cfg = resolveSmtp(deps.env);
-      if (!cfg) return json(503, { success: false, code: "not_configured", error: "Email sending isn't set up on the server yet." });
-      if (!deps.probe) return json(501, { success: false, error: "Connection check unavailable." });
-      const raw = await deps.probe(cfg);
-      const p = { ...raw, ...(raw.reply ? { reply: redactEmails(raw.reply) } : {}), ...(raw.exception ? { exception: redactEmails(raw.exception) } : {}) };
-      console.log("workflow-send-email: probe", { provider: cfg.provider, ...p });
-      return json(200, { success: p.ok, provider: cfg.provider, probe: p, sent: false });
+      if (!deps.mail()) return json(503, { success: false, code: EMAIL_NOT_SET_UP_CODE, sent: false, error: EMAIL_NOT_SET_UP });
+      return json(200, { success: true, provider: "resend", sent: false,
+        probe: { ok: true, stage: "configured", host: "api.resend.com", port: 443, reply: "Resend is set up. No test email was sent." } });
     }
 
     const to = (Array.isArray(body.to) ? body.to : String(body.to ?? "").split(","))
@@ -210,7 +194,7 @@ export function makeHandler(deps: Deps) {
     }
 
     const provider = deps.mail();
-    if (!provider) return respond(503, { success: false, code: "not_configured", sent: "not_sent", error: "Email sending isn't set up on the server yet. Nothing was sent." }, "error");
+    if (!provider) return respond(503, { success: false, code: EMAIL_NOT_SET_UP_CODE, sent: "not_sent", error: EMAIL_NOT_SET_UP }, "error");
 
     // Replies go to the sender's own verified account email (from the auth server, never the request body). The From
     // address stays B2BNEST's. Since docs/security-2 a verified, safe address is required to send at all.

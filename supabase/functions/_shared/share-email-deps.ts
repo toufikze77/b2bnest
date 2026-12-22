@@ -3,7 +3,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { memoryQuotaStore, supabaseQuotaStore } from "./email-quota.ts";
 import { providerFromEnv } from "./mail-provider.ts";
 import type { ShareDeps, ShareItem, ShareKind } from "./share-email.ts";
-import { sendSmtp } from "../workflow-send-email/smtp.ts";
 
 // One per instance: the stand-in limit while public.email_send_log does not exist yet.
 const fallback = memoryQuotaStore();
@@ -47,7 +46,7 @@ export function shareDeps(kind: ShareKind): ShareDeps {
       : {}),
     quota: supabaseQuotaStore(admin),
     quotaFallback: fallback,
-    mail: () => providerFromEnv(env, { smtpSend: sendSmtp }),
+    mail: () => providerFromEnv(env),
   };
 }
 

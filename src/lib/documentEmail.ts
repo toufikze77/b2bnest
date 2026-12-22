@@ -17,7 +17,7 @@ export const isValidEmail = (s: string | null | undefined): boolean => !!s && s.
 
 /**
  * What the server says about this user (GET send-document-email). `sender` is the address emails are sent from,
- * as configured on the server (SMTP_FROM / SMTP_USER); it is only given to a user who may send.
+ * as the server reports it (notifications@b2bnest.online, through Resend); it is only given to a user who may send.
  */
 export type EmailBlock = 'not_configured' | 'not_allowed' | 'email_not_verified';
 export interface EmailAccess { configured: boolean; sender?: string; reason?: EmailBlock }

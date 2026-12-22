@@ -49,12 +49,12 @@ describe('Platform overview: AI spend and leads', () => {
   });
 
   it('100%: red banner, even when the alert email could not be sent', async () => {
-    stub(spend({ gbp: 55, percent: 110, level: 'limit', alerts: [{ level: 'limit', status: 'failed', attempts: 3, last_error: 'smtp_not_configured', sent_at: null }] }));
+    stub(spend({ gbp: 55, percent: 110, level: 'limit', alerts: [{ level: 'limit', status: 'failed', attempts: 3, last_error: 'resend_not_configured', sent_at: null }] }));
     render(<MemoryRouter><AdminDashboard /></MemoryRouter>);
     const b = await screen.findByTestId('ai-spend-banner');
     expect(b).toHaveAttribute('data-tone', 'limit');
     expect(b).toHaveTextContent('AI spend over the threshold.');
-    expect(screen.getByTestId('ai-spend-card')).toHaveTextContent('email sending (SMTP) is not set up');
+    expect(screen.getByTestId('ai-spend-card')).toHaveTextContent('email sending (Resend) is not set up');
   });
 
   it('the Leads card: the five counts and a link to /admin/leads', async () => {

@@ -23,7 +23,6 @@ const HumanResources = () => {
     description: '',
     subcategory: '',
     tags: '',
-    price: '',
     file: null as File | null
   });
 
@@ -58,7 +57,6 @@ const HumanResources = () => {
         category: 'hr',
         subcategory: formData.subcategory,
         tags: tagsArray,
-        price: formData.price ? parseFloat(formData.price) : 0,
         file_name: formData.file?.name,
         file_size: formData.file?.size
       });
@@ -74,8 +72,7 @@ const HumanResources = () => {
         description: '',
         subcategory: '',
         tags: '',
-        price: '',
-        file: null
+            file: null
       });
       setUploadMode(false);
     } catch (error) {
@@ -205,18 +202,6 @@ const HumanResources = () => {
                     />
                   </div>
                   
-                  <div>
-                    <Label htmlFor="price">Price ($)</Label>
-                    <Input
-                      id="price"
-                      type="number"
-                      value={formData.price}
-                      onChange={(e) => setFormData({...formData, price: e.target.value})}
-                      placeholder="0 for free"
-                      min="0"
-                      step="0.01"
-                    />
-                  </div>
                 </div>
 
                 <div>

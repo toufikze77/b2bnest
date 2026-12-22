@@ -1,12 +1,12 @@
 // The signed-in contact form (docs/security-2). Dependencies are injected so the tests never send email.
 //
-// Two emails, both through the shared mail provider (Resend by default; MAIL_PROVIDER=smtp switches back):
+// Two emails, both through the shared mail provider (Resend only, docs/cleanup-1):
 // - the message to B2BNEST's own inbox (CONTACT_EMAIL_TO, default info@b2bnest.online), Reply-To the address the
 //   person typed;
 // - a confirmation to the person's OWN verified account email. Until 21 Dec 2026 it went to whatever address the form
 //   held, so anyone signed in could make B2BNEST email their text to any address. Not verified: no confirmation.
 import { escapeHtml, escapeHtmlMultiline } from "../_shared/html.ts";
-import type { MailProvider } from "../_shared/mail-provider.ts";
+import { EMAIL_NOT_SET_UP, EMAIL_NOT_SET_UP_CODE, type MailProvider } from "../_shared/mail-provider.ts";
 import { isSafeReplyAddress, replyToAddress } from "../_shared/reply-to.ts";
 
 export const DEFAULT_INBOX = "info@b2bnest.online";
@@ -38,7 +38,7 @@ export function makeContactHandler(deps: ContactDeps, corsHeaders: Record<string
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: "Invalid email format" });
 
     const provider = deps.mail();
-    if (!provider) return json(503, { error: "Email sending isn't set up on the server yet." });
+    if (!provider) return json(503, { code: EMAIL_NOT_SET_UP_CODE, error: EMAIL_NOT_SET_UP });
 
     const inbox = String(deps.env("CONTACT_EMAIL_TO") ?? "").trim();
     const to = isSafeReplyAddress(inbox) ? inbox : DEFAULT_INBOX;

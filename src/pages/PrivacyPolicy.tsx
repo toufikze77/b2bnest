@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 // HMRC P7d (9 Nov 2026): every statement here is backed by the code or the database (docs/hmrc-p7d/README.md and
 // docs/hmrc-p7/privacy-wording.md, which lists what was deliberately not published and why). No legal basis is named
 // where none is confirmed, and nothing about roles, archives or deletion timelines that isn't proven.
-export const PRIVACY_LAST_UPDATED = "10 December 2026";
+export const PRIVACY_LAST_UPDATED = "21 December 2026";
 export const PRIVACY_CONTACT = "info@b2bnest.online";
 /** Google's required statement (Google API Services User Data Policy, Limited Use), word for word. */
 export const GOOGLE_LIMITED_USE =
@@ -55,6 +55,9 @@ const PrivacyPolicy = () => {
       items: [
         "We do not sell, trade or rent your personal information.",
         "We share information with service providers who help us run the platform, only as needed for the feature you use. Your database, sign-in and file storage are hosted by Supabase in London (UK). Payments go through Stripe.",
+        // docs/cleanup-1: every email an Edge Function sends goes through _shared/mail-provider.ts, which calls Resend only
+        // (guarded by src/test/resendMail.test.ts). Sign-up and password emails are sent by Supabase Auth, not our code.
+        "Emails our service sends, such as sign-in codes, invitations, support updates, documents you email to your customers and workflow emails, are delivered by Resend, our email delivery provider. Resend receives the recipient's address and the email itself. Emails to confirm your sign-up or reset your password are sent by our sign-in provider, Supabase.",
         <>
           Services you connect yourself (for example Google or Microsoft) receive data only when you connect them and use that
           feature. For calendars, see <a href="#calendars" className="text-blue-700 underline">Google Calendar and other calendar connections</a> below.

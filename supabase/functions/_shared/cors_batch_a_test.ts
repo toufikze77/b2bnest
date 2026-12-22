@@ -164,7 +164,7 @@ for (const [name, handler] of realHandlers) {
 
 /** Batch A: migrated (one of the wrappers is on the serve line). */
 export const MIGRATED_BATCH_A = [
-  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'create-payment', 'generate-template',
+  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'generate-template',
   'get-oauth-config', 'google-calendar-sync', 'notion-sync', 'oauth-gmail-init', 'oauth-outlook-init', 'oauth-twitter-request', 'public-work-request',
   'send-2fa-email', 'send-contact-email', 'send-task-notification', 'share-project', 'share-task', 'sign-oauth-state',
   'store-twitter-credentials', 'sync-note-to-email', 'trello-import', 'truelayer-integration', 'verify-2fa-code', 'whatsapp-connect', 'whatsapp-disconnect',
@@ -214,7 +214,7 @@ Deno.test('coverage: every batch A function uses a narrow wrapper; every functio
   for (const name of Object.keys(KEEP_WILDCARD)) assert(dirs.includes(name), `${name} exists`);
   // 32 since 28 Nov 2026: firecrawl-scrape was removed from the repo. 31 since 21 Dec 2026: create-coinbase-charge was
   // removed (docs/security-1); slack-commands and slack-interactions left KEEP_WILDCARD with it (11 → 9). 30 since
-  // 21 Dec 2026 too: send-invitation-email was removed (docs/security-2).
-  assertEquals(MIGRATED_BATCH_A.length, 30);
+  // 21 Dec 2026 too: send-invitation-email was removed (docs/security-2). 29: create-payment was removed (docs/cleanup-1).
+  assertEquals(MIGRATED_BATCH_A.length, 29);
   assertEquals(Object.keys(KEEP_WILDCARD).length, 9);
 });
