@@ -1997,8 +1997,8 @@ const ProjectManagement = () => {
                 ))}
               </SelectContent>
             </Select>
-            <ViewSwitcher active={activeTab} onChange={setActiveTab} />
           </div>
+          <ViewSwitcher active={activeTab} onChange={setActiveTab} />
           <WorkFilterBar
             statuses={statusColumns.map(c => ({ value: c.id, label: c.title }))}
             assignees={Array.from(new Set(projectScopedTasks.map(t => t.assignee).filter(a => a && a !== 'Unassigned')))}
