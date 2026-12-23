@@ -122,7 +122,7 @@ Deno.test('P7d demo guard: the refusal carries the narrowed header when the func
 
 // ------------------------------------------------------------------ the std-serve functions (billing, admin, subscription)
 const STD_MIGRATED = ['customer-portal', 'create-subscription-checkout', 'create-subscription-invoice', 'create-ai-topup-checkout', 'change-subscription-plan',
-  'check-subscription', 'admin-set-user-ban', 'admin-reset-mfa'];
+  'check-subscription', 'admin-set-user-ban', 'admin-reset-mfa', 'admin-support-respond'];
 Deno.test('P7d billing and admin family: each answer uses corsFor(req), the preflight uses preflight(req), no * left', async () => {
   for (const f of STD_MIGRATED) {
     const src = await Deno.readTextFile(new URL(`../${f}/index.ts`, import.meta.url));

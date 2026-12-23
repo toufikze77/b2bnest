@@ -121,6 +121,7 @@ const NOT_REFUSED: Record<string, string> = {
   'send-2fa-email': 'sign-in path: sends the person their own email sign-in code',
   'verify-2fa-code': 'sign-in path: checks the code',
   'admin-reset-mfa': 'platform super admins only (the demo person is not one)',
+  'admin-support-respond': 'platform admins only (the demo person is not one)',
   'admin-set-user-ban': 'platform super admins only',
   'get-oauth-config': 'read only',
   'oauth-outlook-init': 'builds a sign-in address only; the callback (oauth-outlook-calendar) refuses',

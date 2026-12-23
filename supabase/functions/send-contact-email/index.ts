@@ -8,7 +8,7 @@ import { providerFromEnv } from "../_shared/mail-provider.ts";
 import { makeContactHandler } from "./handler.ts";
 
 // docs/security-2: sent through the shared mail provider; the confirmation goes only to the caller's own verified
-// email. Rules: handler.ts.
+// email. docs/support-loop: each message is also stored for Admin, Support. Rules: handler.ts.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -24,4 +24,17 @@ serve(makeContactHandler({
     return error || !data.user ? null : { id: data.user.id, email: data.user.email ?? null, email_confirmed_at: data.user.email_confirmed_at ?? null };
   },
   mail: () => providerFromEnv(env),
+  // docs/support-loop: each message is kept in public.feedback_requests (Admin, Support), service role only.
+  store: {
+    recentDuplicate: async (row, since) => {
+      const { data, error } = await admin.from("feedback_requests").select("id")
+        .eq("user_id", row.user_id).eq("category", row.category).eq("title", row.title).eq("description", row.description)
+        .gte("created_at", since).limit(1);
+      return error ? null : (data ?? []).length > 0;
+    },
+    insert: async (row) => {
+      const { error } = await admin.from("feedback_requests").insert(row);
+      return error ? { ok: false, code: error.code ?? "unknown" } : { ok: true };
+    },
+  },
 }, corsHeaders));

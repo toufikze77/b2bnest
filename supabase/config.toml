@@ -128,6 +128,11 @@ verify_jwt = true
 [functions.admin-reset-mfa]
 verify_jwt = true
 
+# docs/support-loop: Admin, Support, Respond. Admins and super admins only (checked in the function, with two-step
+# sign-in); saves the reply and emails it to the requester. Not deployed yet: docs/support-loop/README.md.
+[functions.admin-support-respond]
+verify_jwt = true
+
 # Phase 13: trial-ending emails. Service-role callers only; sends nothing while trial_email_settings.enabled is false.
 [functions.trial-email-sender]
 verify_jwt = true
