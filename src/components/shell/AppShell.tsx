@@ -27,7 +27,7 @@ import { NotificationsPanel } from './NotificationsPanel';
 import { MobileTabBar } from './MobileTabBar';
 import TrialBanner from '@/components/access/TrialBanner';
 import ProtectAccountBanner from '@/components/twoStep/ProtectAccountBanner';
-import { bottomItems, groups, homeItem, logoTarget, navAliases, topItems } from './navItems';
+import { bottomItems, contactItem, groups, homeItem, logoTarget, navAliases, topItems } from './navItems';
 
 // Option B navigation. Every item points at an existing route.
 const MARK_REVERSED = '/brand/svg/b2bnest-mark-reversed.svg';
@@ -130,6 +130,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* The public website. Separate from the app menu, and never marked as the current page. */}
           <SidebarMenu className="border-t border-sidebar-border pt-2">
             <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip={contactItem.label} className={navItem}>
+                <Link to={contactItem.to}><contactItem.icon aria-hidden="true" /><span>{contactItem.label}</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip={homeItem.label} className={navItem}>
                 <Link to={homeItem.to}><homeItem.icon aria-hidden="true" /><span>{homeItem.label}</span></Link>
               </SidebarMenuButton>
@@ -182,6 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <DropdownMenuItem onSelect={() => setProfileOpen(true)}><Users className="mr-2 h-4 w-4" />Edit profile</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate('/settings')}><Settings className="mr-2 h-4 w-4" />Account settings</DropdownMenuItem>
                 <DropdownMenuItem className="sm:hidden" onSelect={() => setFeedbackOpen(true)}><HelpCircle className="mr-2 h-4 w-4" />Help and feedback</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate(contactItem.to)}><contactItem.icon className="mr-2 h-4 w-4" aria-hidden="true" />{contactItem.label}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={toggleTheme}><Sparkles className="mr-2 h-4 w-4" />Switch theme</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={handleSignOut}><LogOut className="mr-2 h-4 w-4" />Sign out</DropdownMenuItem>

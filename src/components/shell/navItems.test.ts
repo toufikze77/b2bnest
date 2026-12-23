@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bottomItems, groups, homeItem, logoTarget, topItems } from './navItems';
+import { Mail } from 'lucide-react';
+import { bottomItems, contactItem, groups, homeItem, logoTarget, topItems } from './navItems';
 
 describe('sidebar menu order', () => {
   it('Business overview sits directly under Dashboard and nowhere else', () => {
@@ -25,5 +26,14 @@ describe('Money group (Phase 29)', () => {
     const money = groups.find((g) => g.label === 'Money')!;
     expect(money.items.map((i) => i.label)).toEqual(['Invoices & quotes', 'Expenses', 'Finance', 'Cash flow']);
     expect(money.items.find((i) => i.label === 'Cash flow')!.to).toBe('/business-tools?tool=cash-flow-tracker');
+  });
+});
+
+describe('"Contact us" entry', () => {
+  it('goes to the public contact page with one label and icon, and is not an in-app target', () => {
+    expect(contactItem).toMatchObject({ label: 'Contact us', to: '/contact' });
+    expect(contactItem.icon).toBe(Mail);
+    const inApp = [...topItems, ...groups.flatMap((g) => g.items), ...bottomItems].map((i) => i.to);
+    expect(inApp).not.toContain('/contact');
   });
 });

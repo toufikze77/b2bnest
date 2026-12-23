@@ -1,25 +1,47 @@
-import React from 'react';
-import { useForm } from 'react-hook-form';
+import React, { useEffect } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Mail, Send } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
-const contactSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Please enter a valid email address'),
-  subject: z.string().min(5, 'Subject must be at least 5 characters'),
-  message: z.string().min(10, 'Message must be at least 10 characters'),
-});
+/** Subject options, in this order. The chosen label is what gets sent, or the typed text for "Other". */
+const SUBJECT_OPTIONS = [
+  'Account and sign-in',
+  'Billing and plans',
+  'Technical problem',
+  'Feature request',
+  'Security concern',
+  'Other',
+] as const;
+const OTHER = 'Other';
+const SUBJECT_MAX = 200; // the same limit the send-contact-email function applies
+
+const contactSchema = z
+  .object({
+    name: z.string().min(2, 'Name must be at least 2 characters'),
+    email: z.string().email('Please enter a valid email address'),
+    subjectChoice: z.string().refine((v) => (SUBJECT_OPTIONS as readonly string[]).includes(v), 'Please choose a subject'),
+    subjectOther: z.string().optional(),
+    message: z.string().min(10, 'Message must be at least 10 characters'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.subjectChoice !== OTHER) return;
+    const other = (data.subjectOther ?? '').trim();
+    if (!other) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subjectOther'], message: 'Please tell us the subject' });
+    else if (other.length > SUBJECT_MAX) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subjectOther'], message: `Subject must be ${SUBJECT_MAX} characters or fewer` });
+  });
 
 type ContactFormData = z.infer<typeof contactSchema>;
+const EMPTY: ContactFormData = { name: '', email: '', subjectChoice: '', subjectOther: '', message: '' };
 
 const ContactForm = () => {
   const { toast } = useToast();
@@ -27,17 +49,29 @@ const ContactForm = () => {
   const { user } = useAuth();
   const {
     register,
+    control,
     handleSubmit,
+    setFocus,
+    watch,
     formState: { errors, isSubmitting },
     reset,
   } = useForm<ContactFormData>({
     resolver: zodResolver(contactSchema),
+    defaultValues: EMPTY,
   });
+  const isOther = watch('subjectChoice') === OTHER;
 
-  const onSubmit = async (data: ContactFormData) => {
+  // Choosing "Other" moves focus to the new text box.
+  useEffect(() => {
+    if (isOther) setFocus('subjectOther');
+  }, [isOther, setFocus]);
+
+  const onSubmit = async ({ subjectChoice, subjectOther, ...rest }: ContactFormData) => {
     try {
+      // The function call is unchanged: subject is one string.
+      const subject = subjectChoice === OTHER ? (subjectOther ?? '').trim() : subjectChoice;
       const { error } = await supabase.functions.invoke('send-contact-email', {
-        body: data,
+        body: { ...rest, subject },
       });
 
       if (error) {
@@ -49,7 +83,7 @@ const ContactForm = () => {
         description: 'We\'ll get back to you as soon as possible.',
       });
       
-      reset();
+      reset(EMPTY);
     } catch (error) {
       console.error('Error sending contact form:', error);
       toast({
@@ -109,16 +143,54 @@ const ContactForm = () => {
           
           <div className="space-y-2">
             <Label htmlFor="subject">Subject *</Label>
-            <Input
-              id="subject"
-              {...register('subject')}
-              placeholder="What is this about?"
-              className={errors.subject ? 'border-red-500' : ''}
+            <Controller
+              control={control}
+              name="subjectChoice"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger
+                    id="subject"
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    aria-invalid={errors.subjectChoice ? true : undefined}
+                    aria-describedby={errors.subjectChoice ? 'subject-error' : undefined}
+                    className={errors.subjectChoice ? 'border-red-500' : ''}
+                  >
+                    <SelectValue placeholder="What is this about?" />
+                  </SelectTrigger>
+                  <SelectContent
+                    // Let the "Other" text box keep focus instead of returning it to this list.
+                    onCloseAutoFocus={(e) => { if (isOther) e.preventDefault(); }}
+                  >
+                    {SUBJECT_OPTIONS.map((label) => (
+                      <SelectItem key={label} value={label}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             />
-            {errors.subject && (
-              <p className="text-sm text-red-600">{errors.subject.message}</p>
+            {errors.subjectChoice && (
+              <p id="subject-error" className="text-sm text-red-600">{errors.subjectChoice.message}</p>
             )}
           </div>
+
+          {isOther && (
+            <div className="space-y-2">
+              <Label htmlFor="subject-other">Tell us the subject *</Label>
+              <Input
+                id="subject-other"
+                {...register('subjectOther')}
+                autoComplete="off"
+                maxLength={SUBJECT_MAX}
+                aria-invalid={errors.subjectOther ? true : undefined}
+                aria-describedby={errors.subjectOther ? 'subject-other-error' : undefined}
+                className={errors.subjectOther ? 'border-red-500' : ''}
+              />
+              {errors.subjectOther && (
+                <p id="subject-other-error" className="text-sm text-red-600">{errors.subjectOther.message}</p>
+              )}
+            </div>
+          )}
           
           <div className="space-y-2">
             <Label htmlFor="message">Message *</Label>
