@@ -6,7 +6,7 @@ import {
 describe('business details helpers', () => {
   it('reads the database answer and treats anything unexpected as nothing saved', () => {
     expect(businessDetailsFromRpc({ business_name: 'Acme Ltd', business_address: '1 High St\nLeeds', is_set: true, can_manage: true, updated_at: '2026-12-21T10:00:00Z' }))
-      .toEqual({ businessName: 'Acme Ltd', businessAddress: '1 High St\nLeeds', isSet: true, canManage: true, updatedAt: '2026-12-21T10:00:00Z' });
+      .toEqual({ businessName: 'Acme Ltd', businessAddress: '1 High St\nLeeds', isSet: true, canManage: true, updatedAt: '2026-12-21T10:00:00Z', vatNumber: null, vatNumberAvailable: false });
     expect(businessDetailsFromRpc(null)).toBeNull();
     expect(businessDetailsFromRpc([])).toBeNull();
     expect(businessDetailsFromRpc({ business_name: '  ', is_set: 'yes' })).toMatchObject({ businessName: null, isSet: false, canManage: false });
@@ -14,10 +14,10 @@ describe('business details helpers', () => {
 
   it('fills from saved details, else the company name and an empty address; never invents', () => {
     const saved = businessDetailsFromRpc({ business_name: 'Acme Trading Ltd', business_address: '1 High St', is_set: true });
-    expect(businessFill(saved, 'Acme')).toEqual({ name: 'Acme Trading Ltd', address: '1 High St' });
-    expect(businessFill(null, ' Acme ')).toEqual({ name: 'Acme', address: '' });
-    expect(businessFill(businessDetailsFromRpc({ is_set: false }), 'Acme')).toEqual({ name: 'Acme', address: '' });
-    expect(businessFill(null, undefined)).toEqual({ name: '', address: '' });
+    expect(businessFill(saved, 'Acme')).toEqual({ name: 'Acme Trading Ltd', address: '1 High St', vatNumber: '' });
+    expect(businessFill(null, ' Acme ')).toEqual({ name: 'Acme', address: '', vatNumber: '' });
+    expect(businessFill(businessDetailsFromRpc({ is_set: false }), 'Acme')).toEqual({ name: 'Acme', address: '', vatNumber: '' });
+    expect(businessFill(null, undefined)).toEqual({ name: '', address: '', vatNumber: '' });
   });
 
   it('knows when the SQL is not applied yet', () => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X, User, LogOut, Settings, BarChart3, Sun, Moon, MessageSquare, Rocket, MoreHorizontal } from 'lucide-react';
+import { Menu, X, User, LogOut, Settings, BarChart3, MessageSquare, Rocket, MoreHorizontal } from 'lucide-react';
 
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import ShareButton from '@/components/ShareButton';
 import InstallAppButton from '@/components/InstallAppButton';
-import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeSwitchButton } from '@/components/ThemeSwitchButton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUserAvatar } from '@/hooks/useUserAvatar';
 import SupportFeedbackDialog from '@/components/SupportFeedbackDialog';
@@ -34,7 +34,6 @@ const Header = () => {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
   const { avatarUrl, displayName, email: profileEmail } = useUserAvatar();
   const [profileOpen, setProfileOpen] = useState(false);
   const initials = (displayName || user?.email || '?').slice(0, 2).toUpperCase();
@@ -138,17 +137,7 @@ const Header = () => {
             >
               <MessageSquare className="h-4 w-4" />
             </Button>
-            <Button
-
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className="h-9 w-9"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
+            <ThemeSwitchButton className="sm:h-9 sm:w-9" />
 
 
             {user ? (

@@ -22,6 +22,7 @@ import { useHmrcCustomerAccess } from '@/lib/hmrcAccess';
 import { useRegion } from '@/hooks/useRegion';
 import RegionSettings from '@/components/settings/RegionSettings';
 import BusinessDetailsSettings from '@/components/settings/BusinessDetailsSettings';
+import { HelpSupportLinks } from '@/components/help/HelpSupportLinks';
 
 const TABS = ['account', 'security', 'billing', 'notifications', 'region', 'hmrc', 'members', 'company-security', 'companies', 'data'] as const;
 
@@ -50,6 +51,9 @@ const Settings = () => {
         title="Account settings"
         description="Manage your account preferences, notifications, company data and secure connections."
       />
+
+      {/* At the top level, above the tabs, so it is never buried in one of them. */}
+      <HelpSupportLinks className="mb-6" />
 
       <Tabs value={tab} onValueChange={onTabChange} className="space-y-6">
         {/* Every tab visible: the list wraps onto more rows instead of hiding tabs behind a horizontal scrollbar. */}

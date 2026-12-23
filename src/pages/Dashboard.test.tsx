@@ -25,7 +25,7 @@ function builder(table: string) {
 
 let org: any;
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (t: string) => builder(t) } }));
-vi.mock('@/contexts/OrganizationContext', () => ({ useActiveOrganization: () => org }));
+vi.mock('@/contexts/OrganizationContext', () => ({ useActiveOrganization: () => org, useOptionalActiveOrganization: () => org }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/hooks/useUserSettings', () => ({ useUserSettings: () => ({ settings: { currency_code: 'GBP' } }) }));
 
@@ -46,6 +46,23 @@ beforeEach(() => {
 });
 
 describe('Dashboard', () => {
+  it('shows "Help and support" with Help Centre, Contact us and (for a company member) Support desk', async () => {
+    org = { ...org, memberships: [{ organizationId: 'org-1', name: 'Acme' }] };
+    render(ui());
+    const box = await screen.findByRole('region', { name: 'Help and support' });
+    expect(within(box).getByRole('link', { name: 'Help Centre' })).toHaveAttribute('href', '/help');
+    expect(within(box).getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact');
+    expect(within(box).getByRole('link', { name: 'Support desk' })).toHaveAttribute('href', '/support-desk');
+  });
+
+  it('"Help and support" leaves out the Support desk for someone with no company', async () => {
+    org = { ...org, memberships: [] };
+    render(ui());
+    const box = await screen.findByRole('region', { name: 'Help and support' });
+    expect(within(box).queryByRole('link', { name: 'Support desk' })).toBeNull();
+    expect(within(box).getAllByRole('link')).toHaveLength(2);
+  });
+
   it('scopes company data to the selected company', async () => {
     render(ui());
     await screen.findByText('Nothing needs attention');

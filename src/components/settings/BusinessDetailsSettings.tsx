@@ -16,6 +16,8 @@ import { useBusinessDetails } from '@/hooks/useBusinessDetails';
 import {
   BUSINESS_ADDRESS_MAX, BUSINESS_NAME_MAX, businessDetailsErrorMessage, validateBusinessDetails,
 } from '@/lib/businessDetails';
+import { useRegion } from '@/hooks/useRegion';
+import { parseVatNumber, VAT_NUMBER_HINT, VAT_NUMBER_LABEL } from '@/lib/vatNumber';
 
 export const BUSINESS_DETAILS_HELP = 'These appear at the top of your quotes and invoices. You can change them on any single quote or invoice.';
 
@@ -26,13 +28,19 @@ export default function BusinessDetailsSettings() {
   const bd = useBusinessDetails(organizationId);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  const [vatNumber, setVatNumber] = useState('');
   const [saving, setSaving] = useState(false);
+  // docs/vat-number: UK companies only. Saved once its database update is applied (the answer then has vat_number).
+  const region = useRegion();
+  const showVat = region.isUK;
+  const vatAvailable = !!bd.details?.vatNumberAvailable;
 
   // Follow the saved answer when it loads or the company changes.
   useEffect(() => {
     setName(bd.details?.businessName ?? '');
     setAddress(bd.details?.businessAddress ?? '');
-  }, [organizationId, bd.details?.businessName, bd.details?.businessAddress]);
+    setVatNumber(bd.details?.vatNumber ?? '');
+  }, [organizationId, bd.details?.businessName, bd.details?.businessAddress, bd.details?.vatNumber]);
 
   // The quote and invoice form links to /settings?tab=region#business-details: bring the card into view.
   useEffect(() => {
@@ -44,14 +52,16 @@ export default function BusinessDetailsSettings() {
   if (!organizationId) return null;
 
   const canSave = !isDemo && bd.available && !!bd.details?.canManage;
-  const problem = validateBusinessDetails(name, address);
+  const vat = parseVatNumber(vatNumber);
+  const problem = validateBusinessDetails(name, address) ?? (showVat && vatAvailable ? vat.error : null);
   const readOnly = !canSave || saving;
 
   const onSave = async () => {
     if (problem || !canSave) return;
     setSaving(true);
     try {
-      await bd.save(name, address);
+      if (showVat && vatAvailable) await bd.save(name, address, vat.value);
+      else await bd.save(name, address);
       toast.success('Business details saved.');
     } catch (e) {
       toast.error(businessDetailsErrorMessage(e as { message?: string; code?: string }));
@@ -86,6 +96,19 @@ export default function BusinessDetailsSettings() {
           <Textarea id="business-address" value={address} onChange={(e) => setAddress(e.target.value)} readOnly={readOnly} disabled={readOnly}
             maxLength={BUSINESS_ADDRESS_MAX} rows={4} />
         </div>
+        {showVat && (
+          <div>
+            <Label htmlFor="business-vat-number">{VAT_NUMBER_LABEL}</Label>
+            <Input id="business-vat-number" value={vatNumber} onChange={(e) => setVatNumber(e.target.value)}
+              readOnly={readOnly || !vatAvailable} disabled={readOnly || !vatAvailable} maxLength={20} autoComplete="off"
+              placeholder="GB123456789" aria-describedby="business-vat-number-hint" aria-invalid={vatAvailable && !!vat.error ? true : undefined} />
+            <p id="business-vat-number-hint" className="mt-1 text-xs text-muted-foreground">
+              {vatAvailable
+                ? `If your company is VAT registered, it prints on your invoices, and on quotes that show VAT. ${VAT_NUMBER_HINT}`
+                : 'Saving a VAT registration number needs a database update that has not been applied yet.'}
+            </p>
+          </div>
+        )}
         {problem && <p className="text-sm text-destructive">{problem}</p>}
         {canSave && <Button onClick={onSave} disabled={saving || !!problem}>{saving ? 'Saving…' : 'Save business details'}</Button>}
       </CardContent>

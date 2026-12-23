@@ -25,6 +25,7 @@ import { ComingUpWidget, ProjectsWidget, RecentWidget, TasksWidget, WorkspacesWi
 import { CustomersWidget, ExpensesWidget, MoneyWidget, PipelineWidget, RotaWidget, SupportWidget } from '@/components/dashboard/DataWidgets';
 import { CustomisePanel } from '@/components/dashboard/CustomisePanel';
 import { textLink } from '@/components/dashboard/WidgetCard';
+import { HelpSupportLinks } from '@/components/help/HelpSupportLinks';
 
 function Stat({ label, value, icon: Icon, tone, href, hint }: { label: string; value: number | null; icon: typeof ListTodo; tone: 'primary' | 'danger' | 'success'; href: string; hint: string }) {
   const toneCls = { primary: 'bg-primary/10 text-link', danger: 'bg-destructive/10 text-destructive', success: 'bg-success/10 text-success' }[tone];
@@ -187,6 +188,9 @@ const Dashboard = () => {
           )}
           className="mb-0"
         />
+
+        {/* Always visible, not in a menu: where to get help. */}
+        <HelpSupportLinks />
 
         {/* Phase 30c: AI credit balance, near the top (personal, not per company). Details in Settings → Billing. */}
         <AICreditsDisplay className="max-w-xl" />
