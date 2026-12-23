@@ -28,11 +28,12 @@ const OrganizationSwitcher = () => {
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Building2 className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
+    <div className="flex min-w-0 items-center">
       <Select value={organizationId ?? undefined} onValueChange={setActiveOrganization}>
-        <SelectTrigger className="h-11 w-[190px] sm:h-10 max-w-[42vw] bg-surface shadow-xs" aria-label="Active company">
-          <SelectValue placeholder="Choose a company" />
+        {/* The building icon sits inside the trigger, so clicking it opens the same company list. */}
+        <SelectTrigger className="h-11 w-[190px] max-w-[42vw] gap-2 bg-surface shadow-xs sm:h-10 sm:w-[214px]" aria-label="Active company">
+          <Building2 className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-left"><SelectValue placeholder="Choose a company" /></span>
         </SelectTrigger>
         <SelectContent>
           {memberships.map((m) => (

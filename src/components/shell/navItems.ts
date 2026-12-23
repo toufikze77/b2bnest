@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bot, BriefcaseBusiness, CalendarDays, CircleDollarSign, FileText, FolderKanban, Home, LayoutGrid, LayoutTemplate, LifeBuoy, ListChecks, NotebookPen, Plug, Receipt, Settings, Sparkles, Target, TrendingUp, Users, UsersRound, WandSparkles,
+  BarChart3, Bot, BriefcaseBusiness, CalendarDays, CircleDollarSign, FileText, FolderKanban, Home, LayoutGrid, LayoutTemplate, LifeBuoy, ListChecks, Mail, NotebookPen, Plug, Receipt, Settings, Sparkles, Target, TrendingUp, Users, UsersRound, WandSparkles,
 } from 'lucide-react';
 import type { NavAlias } from '@/lib/navMatch';
 
@@ -52,6 +52,13 @@ export const navAliases: NavAlias[] = [
 
 /** Leaves the app for the public website. Kept out of the in-app targets, so it is never shown as the current page. */
 export const homeItem = { label: 'B2BNEST home', to: '/', icon: Home };
+
+/**
+ * "Contact us": a message to the B2BNEST team (the public /contact page). One label and icon everywhere it appears:
+ * the Help and feedback panel, the account menu and the foot of the left menu (also the phone "More" menu).
+ * Kept out of the in-app targets, like the home link, so it is never shown as the current page.
+ */
+export const contactItem = { label: 'Contact us', to: '/contact', icon: Mail };
 
 /**
  * Where the shell's logo goes: to the dashboard from any app page, and to the public home page when you are

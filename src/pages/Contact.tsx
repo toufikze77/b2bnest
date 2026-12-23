@@ -1,14 +1,20 @@
 import React from 'react';
 import { Home, Mail, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import ContactForm from '@/components/ContactForm';
 import Footer from '@/components/Footer';
+import { useAuth } from '@/hooks/useAuth';
+import { useOptionalActiveOrganization } from '@/contexts/OrganizationContext';
 
 
 const Contact = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  // The Support desk is for a company's own customers, so only mention it to people who belong to a company.
+  const org = useOptionalActiveOrganization();
+  const hasSupportDesk = !!user && !!org && !org.loading && org.memberships.length > 0;
 
   const contactInfo = [
     {
@@ -46,6 +52,12 @@ const Contact = () => {
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">
             Have questions about our business documents? Need support? We're here to help you succeed.
           </p>
+          {hasSupportDesk && (
+            <p role="note" className="mx-auto mt-4 max-w-3xl text-sm text-gray-700">
+              Messages go to the B2BNEST team. For tickets about your own company's customers, use the{' '}
+              <Link to="/support-desk" className="font-medium text-primary underline underline-offset-2">Support desk</Link>.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">

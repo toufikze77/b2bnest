@@ -10,7 +10,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { Link } from 'react-router-dom';
 import { Lightbulb, Smile, Bug, MessageCircleHeart } from 'lucide-react';
+import { contactItem } from '@/components/shell/navItems';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -140,7 +142,14 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
           />
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:items-center">
+          {/* For a reply from the B2BNEST team, rather than feedback. */}
+          <Button asChild variant="link" className="h-auto px-0 sm:mr-auto">
+            <Link to={contactItem.to} onClick={() => onOpenChange(false)}>
+              <contactItem.icon className="h-4 w-4" aria-hidden="true" />
+              {contactItem.label}
+            </Link>
+          </Button>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

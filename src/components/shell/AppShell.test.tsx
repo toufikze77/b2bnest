@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com' }, signOut: vi.fn() }) }));
@@ -88,5 +88,33 @@ describe('Workflows menu entry by plan (Phase 19)', () => {
     accessMock.value = { loading: false, state: state as string, planKey, via: 'self' };
     renderAt('/dashboard');
     expect(within(sidebar()).getByRole('link', { name: /Workflows/ })).not.toHaveTextContent('Business');
+  });
+});
+
+describe('"Contact us" from inside the app', () => {
+  it('foot of the left menu: links to /contact and is never marked current', () => {
+    width(1440);
+    renderAt('/dashboard');
+    const link = within(sidebar()).getByRole('link', { name: 'Contact us' });
+    expect(link).toHaveAttribute('href', '/contact');
+    expect(link).not.toHaveAttribute('aria-current');
+  });
+
+  it('phone "More" menu: the entry is there', async () => {
+    width(390);
+    renderAt('/crm');
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('dialog');
+    expect(within(menu).getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact');
+  });
+
+  it('account menu: "Contact us" opens /contact', async () => {
+    width(1440);
+    const Where = () => <output data-testid="where">{useLocation().pathname}</output>;
+    render(<MemoryRouter initialEntries={['/crm']}><AppShell><Where /></AppShell></MemoryRouter>);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Open account menu' }), { key: 'Enter' });
+    const item = await screen.findByRole('menuitem', { name: 'Contact us' });
+    fireEvent.click(item);
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/contact'));
   });
 });
