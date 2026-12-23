@@ -32,12 +32,17 @@ export async function loadBusinessDetails(organizationId: string, call: Rpc = de
   }
 }
 
-/** Saves them (owner or admin). Throws the database error, for businessDetailsErrorMessage. */
-export async function saveBusinessDetails(organizationId: string, name: string, address: string, call: Rpc = defaultRpc): Promise<BusinessDetails> {
+/**
+ * Saves them (owner or admin). Throws the database error, for businessDetailsErrorMessage. With a VAT number
+ * (docs/vat-number applied) the 4-argument function saves it too; without one, the 3-argument function leaves any
+ * saved number as it is.
+ */
+export async function saveBusinessDetails(organizationId: string, name: string, address: string, call: Rpc = defaultRpc, vatNumber?: string | null): Promise<BusinessDetails> {
   const { data, error } = await call('organization_business_details_set', {
     p_organization_id: organizationId,
     p_business_name: name,
     p_business_address: address,
+    ...(vatNumber !== undefined ? { p_vat_number: vatNumber ?? '' } : {}),
   });
   if (error) throw error;
   const d = businessDetailsFromRpc(data);
@@ -64,7 +69,7 @@ function fetchOnce(organizationId: string): Promise<BusinessDetailsAnswer> {
 
 export interface BusinessDetailsState extends BusinessDetailsAnswer {
   loading: boolean;
-  save: (name: string, address: string) => Promise<BusinessDetails>;
+  save: (name: string, address: string, vatNumber?: string | null) => Promise<BusinessDetails>;
 }
 
 export function useBusinessDetails(organizationId: string | null | undefined): BusinessDetailsState {
@@ -79,9 +84,9 @@ export function useBusinessDetails(organizationId: string | null | undefined): B
     if (id && !cache.has(id)) void fetchOnce(id);
   }, [id]);
 
-  const save = useCallback(async (name: string, address: string) => {
+  const save = useCallback(async (name: string, address: string, vatNumber?: string | null) => {
     if (!id) throw new Error('Choose a company first.');
-    const next = await saveBusinessDetails(id, name, address);
+    const next = await saveBusinessDetails(id, name, address, undefined, vatNumber);
     cache.set(id, { details: next, available: true });
     notify();
     return next;

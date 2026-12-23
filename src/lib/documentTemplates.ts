@@ -1,4 +1,5 @@
 import { vatGroupsOf, VAT_TREATMENT_SHORT } from '@/lib/vat';
+import { documentVatNumberLine } from './vatNumber';
 import jsPDF from 'jspdf';
 import { formatCurrency } from '@/utils/currencyUtils';
 import { fitLogo, loadPdfLogo, type LoadLogoOptions, type PdfLogo } from '@/lib/pdfLogo';
@@ -89,6 +90,8 @@ export interface RenderableDocument {
   due_date?: string | null;
   company_name?: string | null;
   company_address?: string | null;
+  /** docs/vat-number: the seller's VAT registration number saved on this document (printed per documentVatNumberLine). */
+  company_vat_number?: string | null;
   client_name?: string | null;
   client_email?: string | null;
   client_address?: string | null;
@@ -121,6 +124,16 @@ const parseItems = (items: any): any[] => {
   } catch {
     return [];
   }
+};
+
+/**
+ * The seller block under the company name: up to two address lines, then (docs/vat-number) the VAT registration
+ * number line when this document prints one. Three lines still fit above the band's edge and the header rule.
+ */
+const sellerLines = (doc: RenderableDocument): string[] => {
+  const address = doc.company_address ? doc.company_address.split('\n').slice(0, 2) : [];
+  const vat = documentVatNumberLine(doc);
+  return vat ? [...address, vat] : address;
 };
 
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString() : '');
@@ -174,7 +187,7 @@ export function drawDocumentPdf(
     pdf.text(doc.company_name || 'Your Company', left, 18 + lift);
     pdf.setFont(t.font, 'normal');
     pdf.setFontSize(9);
-    (doc.company_address || '').split('\n').slice(0, 2).forEach((line, i) => {
+    sellerLines(doc).forEach((line, i) => {
       pdf.text(line, left, 25 + lift + i * 4.5);
     });
     pdf.setFont(t.font, 'bold');
@@ -193,7 +206,7 @@ export function drawDocumentPdf(
     pdf.setTextColor(...t.ink);
     pdf.setFont(t.font, 'normal');
     pdf.setFontSize(9);
-    (doc.company_address || '').split('\n').slice(0, 2).forEach((line, i) => {
+    sellerLines(doc).forEach((line, i) => {
       pdf.text(line, left, 30 + lift + i * 4.5);
     });
     pdf.setTextColor(...t.accent);

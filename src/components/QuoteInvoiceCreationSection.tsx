@@ -28,6 +28,7 @@ import { calculateSalesTax, US_SALES_TAX_DISCLAIMER } from '@/lib/usSalesTax';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { useBusinessDetails } from '@/hooks/useBusinessDetails';
 import { BUSINESS_DETAILS_SETTINGS_PATH, businessFill } from '@/lib/businessDetails';
+import { isMissingVatNumberColumn, missingVatNumberWarning, parseVatNumber, VAT_NUMBER_FORMAT_ERROR, VAT_NUMBER_LABEL } from '@/lib/vatNumber';
 
 // tax_rate: docs/us-region, US and other-country documents only: this line's own tax rate ('' = the document rate).
 type DocItem = { id: string; description: string; quantity: number; rate: number; amount: number; vat_treatment: VatTreatment | ''; tax_rate: string };
@@ -80,6 +81,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
     client_address: '',
     company_name: '',
     company_address: '',
+    company_vat_number: '',
     notes: '',
     tax_rate: '0',
     valid_until: '',
@@ -115,18 +117,26 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
   const fillOrgId = (isInvoice ? companyId : org?.organizationId) || null;
   const businessDetails = useBusinessDetails(fillOrgId);
   const fill = businessFill(businessDetails.details, companies.find((c) => c.organizationId === fillOrgId)?.name);
-  const editedByHand = useRef({ name: false, address: false });
+  const editedByHand = useRef({ name: false, address: false, vat: false });
+  // docs/vat-number: UK documents carry the seller's VAT registration number (their own copy, like the name and
+  // address). Shown once its database update is applied: the saved details answer with vat_number, or the document
+  // being edited has the column.
+  const vatNumberOn = !salesTaxMode && (editingDocument
+    ? !!editingDocument && 'company_vat_number' in editingDocument
+    : !!businessDetails.details?.vatNumberAvailable);
+  const fillVat = vatNumberOn ? fill.vatNumber : '';
   useEffect(() => {
     if (editingDocument) return;
     setFormData((prev) => ({
       ...prev,
       ...(editedByHand.current.name ? {} : { company_name: fill.name }),
       ...(editedByHand.current.address ? {} : { company_address: fill.address }),
+      ...(editedByHand.current.vat ? {} : { company_vat_number: fillVat }),
     }));
-  }, [editingDocument, fill.name, fill.address, resetCount]);
+  }, [editingDocument, fill.name, fill.address, fillVat, resetCount]);
   const useBusinessDetailsAgain = () => {
-    editedByHand.current = { name: false, address: false };
-    setFormData((prev) => ({ ...prev, company_name: fill.name, company_address: fill.address }));
+    editedByHand.current = { name: false, address: false, vat: false };
+    setFormData((prev) => ({ ...prev, company_name: fill.name, company_address: fill.address, company_vat_number: fillVat }));
   };
   const inRouter = useInRouterContext();
   const settingsLink = inRouter
@@ -189,6 +199,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
         client_address: editingDocument.client_address || '',
         company_name: editingDocument.company_name || '',
         company_address: editingDocument.company_address || '',
+        company_vat_number: editingDocument.company_vat_number || '',
         notes: editingDocument.notes || '',
         tax_rate: String(editingDocument.tax_rate || 0),
         valid_until: editingDocument.valid_until || '',
@@ -231,6 +242,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       client_address: '',
       company_name: '',
       company_address: '',
+      company_vat_number: '',
       notes: '',
       tax_rate: '0',
       valid_until: '',
@@ -244,7 +256,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
     setSaveAsDraft(true);
     setLogoUrl('');
     setLogoSuggested(false);
-    editedByHand.current = { name: false, address: false };
+    editedByHand.current = { name: false, address: false, vat: false };
     setResetCount((n) => n + 1);
   };
 
@@ -325,6 +337,9 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
   const currency = formData.currency || (editingDocument ? normalizeCurrency(editingDocument.currency) : newDocumentCurrency);
   const fmt = (n: number) => formatMoney(n, currency, { cents: true });
   const currencyOptions = Array.from(new Set([...(accountCurrency ? [accountCurrency] : []), ...Object.keys(CURRENCIES), ...(currency ? [currency] : [])]));
+  // docs/vat-number: the number as it will be saved, and the warning when VAT is charged without one (saving still works).
+  const vatNumber = parseVatNumber(formData.company_vat_number);
+  const vatWithoutNumber = vatNumberOn && taxAmount > 0 && !vatNumber.value && !vatNumber.error;
   const badLineRate = salesTaxMode && items.some((i) => i.tax_rate.trim() !== '' && !(Number(i.tax_rate) >= 0 && Number(i.tax_rate) <= 100));
 
   // A new US document starts with the company's state + local rate when "apply to new invoices and quotes" is on.
@@ -363,6 +378,10 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
       toast({ title: "Validation Error", description: "Choose a VAT treatment for every line.", variant: "destructive" });
       return;
     }
+    if (vatNumberOn && vatNumber.error) {
+      toast({ title: "Validation Error", description: VAT_NUMBER_FORMAT_ERROR, variant: "destructive" });
+      return;
+    }
     if (askCompany && !companyId) {
       toast({ title: "Validation Error", description: "Choose the company this invoice belongs to.", variant: "destructive" });
       return;
@@ -395,6 +414,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
         client_address: formData.client_address,
         company_name: formData.company_name,
         company_address: formData.company_address,
+        ...(vatNumberOn ? { company_vat_number: vatNumber.value } : {}),
         items: salesTaxMode ? salesTaxItems : isInvoice ? invoiceItems : items.map(({ vat_treatment: _t, tax_rate: _r, ...rest }) => rest),
         subtotal: subtotal,
         tax_rate: vatMode ? (singleTreatment ? VAT_RATES[singleTreatment] : 0) : Number(formData.tax_rate) || 0,
@@ -438,6 +458,11 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
         return { data, error };
       };
       let result = await save(documentData);
+      // Before docs/vat-number is applied there is no company_vat_number column: save without it.
+      if (result.error && 'company_vat_number' in documentData && isMissingVatNumberColumn(result.error)) {
+        const { company_vat_number: _v, ...rest } = documentData as typeof documentData & { company_vat_number?: unknown };
+        result = await save(rest);
+      }
       // Before the HMRC P4b database update there is no organization_id column: save without it.
       if (result.error && 'organization_id' in documentData && isMissingCompanyColumn(result.error)) result = await save(withoutCompany(documentData));
       // Before the HMRC P4 database update the three VAT columns don't exist: save without them (the lines keep their
@@ -612,6 +637,28 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                 rows={3}
               />
             </div>
+            {vatNumberOn && (
+              <div>
+                <Label htmlFor="company_vat_number">{VAT_NUMBER_LABEL}</Label>
+                <Input
+                  id="company_vat_number"
+                  value={formData.company_vat_number}
+                  onChange={(e) => { editedByHand.current.vat = true; setFormData(prev => ({ ...prev, company_vat_number: e.target.value })); }}
+                  placeholder="GB123456789"
+                  autoComplete="off"
+                  maxLength={20}
+                  aria-invalid={vatNumber.error ? true : undefined}
+                  aria-describedby={vatNumber.error ? 'company_vat_number_error' : vatWithoutNumber ? 'company_vat_number_warning' : undefined}
+                />
+                {vatNumber.error && <p id="company_vat_number_error" className="mt-1 text-small text-destructive">{VAT_NUMBER_FORMAT_ERROR}</p>}
+                {vatWithoutNumber && (
+                  <p id="company_vat_number_warning" role="status" data-testid="vat-number-missing"
+                    className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-small text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+                    {missingVatNumberWarning(documentType)}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="space-y-2" data-testid="business-details-note">
               <p className="text-small text-muted-foreground">
                 {editingDocument
@@ -622,7 +669,7 @@ const QuoteInvoiceCreationSection: React.FC<QuoteInvoiceCreationSectionProps> = 
                       ? <>Filled from your company name. Add your address in your {settingsLink} to fill it in too. Change them here for this document only.</>
                       : <>Save your {settingsLink} in Settings to fill these in automatically.</>}
               </p>
-              <Button type="button" variant="outline" size="sm" onClick={useBusinessDetailsAgain} disabled={!fill.name && !fill.address}>
+              <Button type="button" variant="outline" size="sm" onClick={useBusinessDetailsAgain} disabled={!fill.name && !fill.address && !fillVat}>
                 Use my business details again
               </Button>
             </div>

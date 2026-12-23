@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { activeNavTarget, matchesLocation } from '@/lib/navMatch';
 import { GlobalCommand } from './GlobalCommand';
 import { NotificationsPanel } from './NotificationsPanel';
+import { ThemeSwitchButton } from '@/components/ThemeSwitchButton';
 import { MobileTabBar } from './MobileTabBar';
 import TrialBanner from '@/components/access/TrialBanner';
 import ProtectAccountBanner from '@/components/twoStep/ProtectAccountBanner';
@@ -170,6 +171,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               </DropdownMenu>
             )}
             <Button variant="ghost" size="icon" className="hidden h-11 w-11 sm:inline-flex" onClick={() => setFeedbackOpen(true)} aria-label="Help and feedback" title="Help and feedback"><HelpCircle className="h-5 w-5" /></Button>
+            {/* Dark / light mode, right beside the bell: the same switch as the public header. */}
+            <ThemeSwitchButton className="h-11 w-11 sm:h-10 sm:w-10" />
             <NotificationsPanel />
             <div className="hidden min-w-0 md:block"><OrganizationSwitcher /></div>
             <DropdownMenu>

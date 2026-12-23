@@ -36,6 +36,7 @@ import { ArchiveTab, archiveViewsFromSearch, FinanceTab, financeTabFromSearch, s
 import DocumentTemplatePicker from '@/components/documents/DocumentTemplatePicker';
 import { useDocumentTemplates } from '@/hooks/useDocumentTemplates';
 import { renderDocumentPdf } from '@/lib/documentTemplates';
+import { documentVatNumberLine } from '@/lib/vatNumber';
 import { EmailDocumentDialog } from '@/components/finance/EmailDocumentDialog';
 import { TabbedPageHeader, tabStripDividerClass, tabStripListClass, tabStripTriggerClass } from '@/components/ui/tabbed-page-header';
 import { documentEmailApi, EmailAccess, emailAvailability, SendResult, SENT_NOT_SAVED, SENT_TOAST } from '@/lib/documentEmail';
@@ -401,6 +402,8 @@ const BusinessFinanceAssistant = () => {
         due_date: 'due_date' in doc ? (doc as Invoice).due_date : null,
         company_name: doc.company_name,
         company_address: doc.company_address,
+        // docs/vat-number: the seller's VAT number saved on this document (the same PDF is emailed).
+        company_vat_number: (doc as { company_vat_number?: string | null }).company_vat_number ?? null,
         client_name: doc.client_name,
         client_email: doc.client_email,
         client_address: doc.client_address,
@@ -870,6 +873,16 @@ const BusinessFinanceAssistant = () => {
                   {selectedDocument.company_address && (
                     <p className="text-sm text-muted-foreground whitespace-pre-line">{selectedDocument.company_address}</p>
                   )}
+                  {(() => {
+                    // docs/vat-number: the same rule as the PDF.
+                    const line = documentVatNumberLine({
+                      type: 'quote_number' in selectedDocument ? 'quote' : 'invoice',
+                      company_vat_number: (selectedDocument as { company_vat_number?: string | null }).company_vat_number,
+                      tax_amount: selectedDocument.tax_amount,
+                      tax_label: region.isUS ? 'Sales tax (estimate)' : null,
+                    });
+                    return line ? <p className="text-sm text-muted-foreground" data-testid="preview-vat-number">{line}</p> : null;
+                  })()}
                 </div>
                 <div>
                   <h3 className="font-semibold mb-2">To:</h3>

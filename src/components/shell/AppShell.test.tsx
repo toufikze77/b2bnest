@@ -7,7 +7,7 @@ vi.mock('@/contexts/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', t
 vi.mock('@/hooks/useUserAvatar', () => ({ useUserAvatar: () => ({ avatarUrl: '', displayName: 'Sam Taylor', email: 'sam@example.com' }) }));
 vi.mock('@/components/OrganizationSwitcher', () => ({ default: () => null }));
 vi.mock('@/components/ProfileEditDialog', () => ({ default: () => null }));
-vi.mock('@/components/SupportFeedbackDialog', () => ({ default: () => null }));
+vi.mock('@/components/SupportFeedbackDialog', () => ({ default: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Support and feedback" /> : null) }));
 vi.mock('@/components/access/TrialBanner', () => ({ default: () => null }));
 vi.mock('@/components/twoStep/ProtectAccountBanner', () => ({ default: () => null })); // Phase 25: tested in twoStepFlows.test.tsx
 vi.mock('./GlobalCommand', () => ({ GlobalCommand: () => null }));
@@ -116,5 +116,22 @@ describe('"Contact us" from inside the app', () => {
     const item = await screen.findByRole('menuitem', { name: 'Contact us' });
     fireEvent.click(item);
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/contact'));
+  });
+});
+
+describe('top bar icons', () => {
+  it('the theme switch sits in the top bar, before the account menu', () => {
+    width(1440);
+    renderAt('/dashboard');
+    const header = document.querySelector('header')!;
+    const theme = within(header).getByRole('button', { name: 'Switch to dark mode' });
+    expect(theme.compareDocumentPosition(within(header).getByRole('button', { name: 'Open account menu' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('the ? icon still opens Help and feedback', async () => {
+    width(1440);
+    renderAt('/dashboard');
+    fireEvent.click(screen.getByRole('button', { name: 'Help and feedback' }));
+    expect(await screen.findByRole('dialog', { name: 'Support and feedback' })).toBeInTheDocument();
   });
 });
