@@ -62,6 +62,23 @@ describe('WorkFilterBar', () => {
 });
 
 describe('ViewSwitcher', () => {
+  const LABELS = ['List', 'Board', 'Calendar', 'Timeline', 'Summary', 'Goals', 'Work requests', 'All work', 'Archived', 'Teams'];
+  const KEYS = ['list', 'kanban', 'calendar', 'timeline', 'summary', 'goals', 'forms', 'all', 'archived', 'teams'];
+
+  it('shows all ten views as buttons, in order, with no More menu', () => {
+    render(<ViewSwitcher active="list" onChange={() => {}} />);
+    const nav = screen.getByRole('navigation', { name: 'Task views' });
+    const buttons = within(nav).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(LABELS);
+    buttons.forEach((b) => expect(b).toHaveAttribute('type', 'button'));
+    expect(within(nav).queryByRole('button', { name: /More/ })).toBeNull();
+  });
+  it('calls onChange with each view key', () => {
+    const onChange = vi.fn();
+    render(<ViewSwitcher active="list" onChange={onChange} />);
+    LABELS.slice(1).forEach((label) => fireEvent.click(screen.getByRole('button', { name: label })));
+    expect(onChange.mock.calls.map((c) => c[0])).toEqual(KEYS.slice(1));
+  });
   it('marks the URL view as current and skips no-op clicks', () => {
     const onChange = vi.fn();
     render(<ViewSwitcher active="kanban" onChange={onChange} />);
@@ -69,12 +86,11 @@ describe('ViewSwitcher', () => {
     expect(board).toHaveAttribute('aria-current', 'page');
     fireEvent.click(board);
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'List' }));
-    expect(onChange).toHaveBeenCalledWith('list');
   });
-  it('shows a More-menu tab as the active label', () => {
+  it('marks a view that used to sit under More as current', () => {
     render(<ViewSwitcher active="goals" onChange={() => {}} />);
-    expect(screen.getByRole('button', { name: /Goals/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'Goals' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByRole('button').filter((b) => b.getAttribute('aria-current') === 'page')).toHaveLength(1);
   });
 });
 
