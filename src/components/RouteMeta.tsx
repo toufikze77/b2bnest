@@ -74,7 +74,7 @@ const ROUTE_META: Record<string, Meta> = {
   },
   '/knowledge-base/integrations': {
     title: 'Integrations Guide | Connect B2BNest to Your Stack',
-    description: 'How to connect B2BNest with Gmail, calendars, HMRC, banking and other services so your business data stays in sync.',
+    description: 'How to connect B2BNest with your calendars, HMRC, banking and other services so your business data stays in sync.',
   },
   '/knowledge-base/financial-tools': {
     title: 'Financial Tools Guide | Invoicing, Payroll & Cash Flow',

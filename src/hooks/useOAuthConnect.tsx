@@ -7,7 +7,7 @@ import { DEMO_READONLY_MESSAGE, isDemoNow, isDemoReadonlyError } from '@/lib/dem
 export const OAUTH_START_FAILED = 'Could not start the connection. Please try again.';
 
 interface OAuthOptions {
-  provider: 'notion' | 'trello' | 'google_calendar' | 'twitter' | 'linkedin' | 'facebook' | 'onedrive' | 'icloud_calendar' | 'outlook_calendar';
+  provider: 'google_calendar' | 'twitter' | 'linkedin' | 'facebook' | 'onedrive' | 'icloud_calendar' | 'outlook_calendar';
   redirectPath?: string;
   scope?: string;
   authType?: 'code' | 'token';
@@ -75,34 +75,6 @@ export const useOAuthConnect = () => {
             scope: scope || 'https://www.googleapis.com/auth/calendar',
             access_type: accessType || 'offline',
             prompt: prompt || 'consent',
-            state,
-            ...params,
-          })}`;
-          break;
-        }
-        case 'notion': {
-          if (!clientId) throw new Error('Notion Client ID is required');
-          const redirectUri = `${baseUrl}/oauth-notion`;
-          authUrl = `https://api.notion.com/v1/oauth/authorize?${new URLSearchParams({
-            client_id: clientId,
-            redirect_uri: redirectUri,
-            response_type: 'code',
-            owner: 'user',
-            state,
-            ...params,
-          })}`;
-          break;
-        }
-        case 'trello': {
-          if (!clientId) throw new Error('Trello API Key is required');
-          const redirectUri = `${baseUrl}/oauth-trello`;
-          authUrl = `https://trello.com/1/authorize?${new URLSearchParams({
-            return_url: redirectUri,
-            callback_method: 'fragment',
-            scope: scope || 'read,write',
-            expiration: 'never',
-            name: 'B2B Nest',
-            key: clientId,
             state,
             ...params,
           })}`;

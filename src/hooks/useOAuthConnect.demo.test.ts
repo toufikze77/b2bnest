@@ -21,14 +21,14 @@ describe('useOAuthConnect in demo mode', () => {
   it('demo: no server call, the view-only message instead', async () => {
     setDemoNow(true);
     const { result } = renderHook(() => useOAuthConnect());
-    await result.current.initiateOAuth({ provider: 'notion' });
+    await result.current.initiateOAuth({ provider: 'onedrive' });
     expect(st.invoke).not.toHaveBeenCalled();
     expect(st.toastError).toHaveBeenCalledWith(DEMO_READONLY_MESSAGE);
   });
   it('normal mode: starts the connection as before; when sign-oauth-state fails it says so (once) instead of doing nothing', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { result } = renderHook(() => useOAuthConnect());
-    await result.current.initiateOAuth({ provider: 'notion' });
+    await result.current.initiateOAuth({ provider: 'onedrive' });
     expect(st.invoke).toHaveBeenCalledWith('sign-oauth-state');
     expect(st.toastError).toHaveBeenCalledTimes(1);
     expect(st.toastError).toHaveBeenCalledWith('Could not start the connection. Please try again.');

@@ -230,7 +230,7 @@ interface AutomationRule {
 interface Integration {
   id: string;
   name: string;
-  type: 'google-calendar' | 'gmail' | 'twilio' | 'calendly' | 'zapier';
+  type: 'google-calendar' | 'twilio' | 'calendly' | 'zapier';
   status: 'connected' | 'disconnected' | 'error';
   config: any;
   lastSync?: Date;
