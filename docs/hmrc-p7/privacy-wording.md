@@ -90,7 +90,7 @@ that a data processing agreement is in place with each)**:
 | Twilio | WhatsApp messages, if you connect WhatsApp | `whatsapp-connect` |
 | HMRC | Recipient of VAT information you choose to send (not a processor) | `_shared/hmrc` |
 
-Services you connect yourself, such as Google, Microsoft, Slack, Notion, Trello, LinkedIn, X and Facebook, receive data
+Services you connect yourself, such as Google, Microsoft, Slack, LinkedIn, X and Facebook, receive data
 only when you connect them and use that feature.
 
 Some providers may process data outside the UK. Where they do, we rely on [UK adequacy regulations / the International

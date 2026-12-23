@@ -268,7 +268,7 @@ const Onboarding = () => {
   const configCards = [
     { icon: Building2, title: 'Business profile & branding', text: 'Logo, company details and currency used on invoices, quotes, forms and landing pages.', to: '/settings' },
     { icon: Bell, title: 'Notifications', text: 'Choose which task, project and billing alerts reach your inbox.', to: '/settings' },
-    { icon: Plug, title: 'Integrations', text: 'Connect Gmail, Google Calendar, Outlook, WhatsApp and more.', to: '/business-tools' },
+    { icon: Plug, title: 'Integrations', text: 'Connect Google Calendar, Outlook Calendar, WhatsApp and more.', to: '/business-tools' },
     { icon: CreditCard, title: 'Plan & billing', text: 'Compare plans, AI credits and team seats.', to: '/pricing' },
     region.showUkContent
       ? { icon: ShieldCheck, title: 'Security & HMRC', text: 'Password, sessions and your HMRC connection settings.', to: '/settings' }
@@ -514,7 +514,7 @@ const Onboarding = () => {
                       id="cfg-title"
                       value={help.title}
                       onChange={(e) => setHelp({ ...help, title: e.target.value })}
-                      placeholder="Help connecting Gmail and HMRC"
+                      placeholder="Help connecting Google Calendar and HMRC"
                     />
                   </div>
                   <div>

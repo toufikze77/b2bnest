@@ -164,16 +164,15 @@ for (const [name, handler] of realHandlers) {
 
 /** Batch A: migrated (one of the wrappers is on the serve line). */
 export const MIGRATED_BATCH_A = [
-  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights', 'generate-template',
-  'get-oauth-config', 'google-calendar-sync', 'notion-sync', 'oauth-gmail-init', 'oauth-outlook-init', 'oauth-twitter-request', 'public-work-request',
+  'ai-assistant', 'b2b-form-submit', 'business-insights', 'generate-template',
+  'get-oauth-config', 'google-calendar-sync', 'oauth-outlook-init', 'oauth-twitter-request', 'public-work-request',
   'send-2fa-email', 'send-contact-email', 'send-task-notification', 'share-project', 'share-task', 'sign-oauth-state',
-  'store-twitter-credentials', 'sync-note-to-email', 'trello-import', 'truelayer-integration', 'verify-2fa-code', 'whatsapp-connect', 'whatsapp-disconnect',
+  'store-twitter-credentials', 'verify-2fa-code', 'whatsapp-connect', 'whatsapp-disconnect',
   'workflow-execute', 'workflow-linkedin-post', 'workflow-send-email', 'workflow-twitter-post',
 ];
 /** Deliberately left on '*', with the reason (docs/hmrc-p7d/README.md). */
 export const KEEP_WILDCARD: Record<string, string> = {
   'oauth-facebook': 'C: the provider redirects the browser here (registered redirect URI); OAuth callbacks are not changed without a connect test',
-  'oauth-gmail-callback': 'C: Google redirects the browser here (OAuth callback)',
   'oauth-google-calendar': 'C: Google redirects the browser here (registered redirect URI)',
   'oauth-icloud-calendar': 'C: the provider redirects the browser here (registered redirect URI)',
   'oauth-linkedin': 'C: LinkedIn redirects the browser here (registered redirect URI)',

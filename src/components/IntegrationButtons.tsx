@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { calendarConnected, repairDuplicatesNow, SYNCING_TEXT, syncNow, type CalendarProvider } from '@/lib/calendarSync';
 import { Button } from '@/components/ui/button';
-import { Loader2, CalendarCheck, BookText, TrelloIcon, PlugZap } from 'lucide-react';
+import { Loader2, CalendarCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -62,80 +62,5 @@ export function SyncToCalendarButton({ onlyWhenConnected = false, onReconnectNee
       <Button variant="link" size="sm" className="h-auto px-1 text-xs" disabled={loading} onClick={() => { void handleRepair(); }}>Fix duplicates</Button>
       {message && <span role="status" className={message.ok ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>{message.text}</span>}
     </div>
-  );
-}
-
-export function SyncToNotionButton({ userId }: { userId: string }) {
-  const [loading, setLoading] = useState(false);
-  const [synced, setSynced] = useState(false);
-
-  const handleSync = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('notion-sync', {
-        body: { user_id: userId, action: 'sync_tasks' }
-      });
-
-      if (data?.success && !error) setSynced(true);
-    } catch (error) {
-      console.error('Sync failed:', error);
-    }
-    setLoading(false);
-  };
-
-  return (
-    <Button onClick={handleSync} disabled={loading || synced} className="flex items-center gap-2">
-      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookText className="w-4 h-4" />}
-      {synced ? 'Synced to Notion' : 'Sync to Notion'}
-    </Button>
-  );
-}
-
-export function SyncToTrelloButton({ userId }: { userId: string }) {
-  const [loading, setLoading] = useState(false);
-  const [synced, setSynced] = useState(false);
-
-  const handleSync = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke('trello-import', {
-        body: { user_id: userId, action: 'sync_tasks' }
-      });
-
-      if (data?.success && !error) setSynced(true);
-    } catch (error) {
-      console.error('Sync failed:', error);
-    }
-    setLoading(false);
-  };
-
-  return (
-    <Button onClick={handleSync} disabled={loading || synced} className="flex items-center gap-2">
-      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <TrelloIcon className="w-4 h-4" />}
-      {synced ? 'Synced to Trello' : 'Sync to Trello'}
-    </Button>
-  );
-}
-
-export function ConnectIntegrationButton({ provider }: { provider: 'google' | 'notion' | 'trello' }) {
-  const handleConnect = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    const baseUrl = 'https://gvftvswyrevummbvyhxa.supabase.co/functions/v1';
-    const functionName = provider === 'google' ? 'oauth-google-calendar' : `oauth-${provider}`;
-    window.location.href = `${baseUrl}/${functionName}?state=${user.id}`;
-  };
-
-  const icon = {
-    google: <CalendarCheck className="w-4 h-4" />,
-    notion: <BookText className="w-4 h-4" />,
-    trello: <TrelloIcon className="w-4 h-4" />,
-  }[provider];
-
-  return (
-    <Button onClick={handleConnect} className="flex items-center gap-2">
-      <PlugZap className="w-4 h-4" /> Connect {provider.charAt(0).toUpperCase() + provider.slice(1)}
-    </Button>
   );
 }

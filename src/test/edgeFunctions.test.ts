@@ -82,18 +82,20 @@ describe('supabase/functions', () => {
 // functions production runs with verify_jwt = false (owner-maintained list; read with list_edge_functions on
 // 22 Nov 2026). Each must have an explicit `verify_jwt = false` entry, or a plain deploy turns the gateway check on.
 // Also false in production on 22 Nov 2026 but not yet recorded in config.toml (owner to decide; see the PR):
-// oauth-gmail-callback, oauth-google-calendar, sync-note-to-email.
+// oauth-google-calendar.
+// oauth-gmail-init, oauth-gmail-callback, sync-note-to-email, notion-sync, trello-import, truelayer-integration and
+// activate-trial were removed from the repo on 23 Dec 2026 (docs/cleanup-2; the owner deletes the deployed copies).
 // create-coinbase-charge, slack-commands and slack-interactions were removed from the repo on 21 Dec 2026 (docs/security-1;
 // the owner deletes the deployed copies), so they are not listed.
 // create-payment (paid templates) was removed from the repo on 21 Dec 2026 (docs/cleanup-1), so it is not listed.
 // firecrawl-scrape was removed from the repo on 28 Nov 2026 (the owner deletes the deployed copy), so it is not listed.
 // ---------------------------------------------------------------------------------------------------------------------
 const PRODUCTION_VERIFY_JWT_FALSE = [
-  'activate-trial', 'ai-assistant', 'b2b-form-submit', 'business-insights',
-  'generate-template', 'get-oauth-config', 'google-calendar-sync', 'notion-sync', 'oauth-facebook', 'oauth-gmail-init', 'oauth-icloud-calendar',
+  'ai-assistant', 'b2b-form-submit', 'business-insights',
+  'generate-template', 'get-oauth-config', 'google-calendar-sync', 'oauth-facebook', 'oauth-icloud-calendar',
   'oauth-linkedin', 'oauth-onedrive', 'oauth-outlook-calendar', 'oauth-outlook-init', 'oauth-twitter', 'oauth-twitter-request', 'public-work-request',
-  'send-2fa-email', 'share-project', 'share-task', 'sign-oauth-state', 'store-twitter-credentials', 'stripe-webhook', 'trello-import',
-  'truelayer-integration', 'verify-2fa-code', 'whatsapp-connect', 'whatsapp-disconnect', 'workflow-execute',
+  'send-2fa-email', 'share-project', 'share-task', 'sign-oauth-state', 'store-twitter-credentials', 'stripe-webhook', 
+  'verify-2fa-code', 'whatsapp-connect', 'whatsapp-disconnect', 'workflow-execute',
   // Added 25 Nov 2026, not yet deployed: deploy it with this setting (it checks the caller's token itself).
   'store-oauth-client',
   // Added 28 Nov 2026, not yet deployed: deploy it with this setting (it checks the caller itself; sync_all uses the secret).

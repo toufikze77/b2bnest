@@ -9,7 +9,7 @@ import { useState } from "react";
 interface ConnectionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  provider: 'twitter' | 'google_calendar' | 'icloud_calendar' | 'outlook_calendar' | 'linkedin' | 'facebook' | 'notion' | 'trello' | 'onedrive';
+  provider: 'twitter' | 'google_calendar' | 'icloud_calendar' | 'outlook_calendar' | 'linkedin' | 'facebook' | 'onedrive';
   onConnect: (credentials?: Record<string, string>) => Promise<void>;
 }
 
@@ -79,26 +79,6 @@ const providerInfo: Record<string, {
       'Add Facebook Login product',
       'Add OAuth redirect URI: https://gvftvswyrevummbvyhxa.supabase.co/functions/v1/oauth-facebook',
       'Copy your App ID and App Secret above',
-    ],
-  },
-  notion: {
-    title: "Connect Notion",
-    description: "Authorize access to your Notion workspace",
-    instructions: [
-      'Click "Connect" to open Notion authorization',
-      'Sign in with your Notion account',
-      'Select the pages to share',
-      'Grant access permissions',
-    ],
-  },
-  trello: {
-    title: "Connect Trello",
-    description: "Authorize access to your Trello boards",
-    instructions: [
-      'Click "Connect" to open Trello authorization',
-      'Sign in with your Trello account',
-      'Grant board access permissions',
-      'You\'ll be redirected back automatically',
     ],
   },
   onedrive: {

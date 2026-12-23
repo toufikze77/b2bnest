@@ -300,10 +300,8 @@ describe('guard: Resend only (docs/cleanup-1)', () => {
     expect(readFileSync('supabase/functions/_shared/share-email-deps.ts', 'utf8')).toMatch(/providerFromEnv\(env\)/);
   });
 
-  it('the only Gmail code left saves a draft in the person\'s own mailbox (Note Pro), never sends for B2BNEST', () => {
+  it('no Gmail API code is left (the Note Pro Gmail drafts were removed in docs/cleanup-2)', () => {
     const gmail = walk('supabase/functions').filter((f) => !isTest(f) && /gmail\.googleapis\.com/.test(readFileSync(f, 'utf8')));
-    expect(gmail).toEqual(['supabase/functions/sync-note-to-email/index.ts']);
-    expect(readFileSync(gmail[0], 'utf8')).toContain('/gmail/v1/users/me/drafts');
-    expect(readFileSync(gmail[0], 'utf8')).not.toMatch(/messages\/send/);
+    expect(gmail).toEqual([]);
   });
 });

@@ -107,13 +107,13 @@ Deno.test('nothing secret is logged', async () => {
 // ------------------------------------------------------------------ every function has a decision, and the refused ones use the guard
 // The same table is in docs/demo-readonly/README.md.
 const REFUSE = [
-  'activate-trial', 'ai-assistant', 'business-insights', 'calendar-feed', 'calendar-feed-manage', 'change-subscription-plan', 'create-ai-topup-checkout',
+  'ai-assistant', 'business-insights', 'calendar-feed', 'calendar-feed-manage', 'change-subscription-plan', 'create-ai-topup-checkout',
   'create-subscription-checkout', 'create-subscription-invoice', 'customer-portal',
   'generate-legal-document', 'generate-template', 'google-calendar-sync', 'hmrc-connect-complete', 'hmrc-connect-start', 'hmrc-disconnect',
-  'hmrc-test-call', 'hmrc-vat-obligations', 'hmrc-vat-submit', 'hmrc-vat-return-view', 'hmrc-vat-liabilities', 'hmrc-vat-payments', 'hmrc-vat-penalties', 'data-export', 'account-delete', 'company-close', 'notion-sync', 'oauth-facebook', 'oauth-gmail-callback', 'oauth-gmail-init', 'oauth-google-calendar',
+  'hmrc-test-call', 'hmrc-vat-obligations', 'hmrc-vat-submit', 'hmrc-vat-return-view', 'hmrc-vat-liabilities', 'hmrc-vat-payments', 'hmrc-vat-penalties', 'data-export', 'account-delete', 'company-close', 'oauth-facebook', 'oauth-google-calendar',
   'oauth-icloud-calendar', 'oauth-linkedin', 'oauth-onedrive', 'oauth-outlook-calendar', 'oauth-twitter', 'oauth-twitter-request',
   'send-contact-email', 'send-document-email', 'send-task-notification', 'share-project', 'share-task',
-  'outlook-calendar-sync', 'sign-oauth-state', 'store-oauth-client', 'store-twitter-credentials', 'sync-note-to-email', 'trello-import', 'truelayer-integration', 'whatsapp-connect',
+  'outlook-calendar-sync', 'sign-oauth-state', 'store-oauth-client', 'store-twitter-credentials', 'whatsapp-connect',
   'whatsapp-disconnect', 'workflow-execute', 'workflow-linkedin-post', 'workflow-send-email', 'workflow-twitter-post',
 ];
 const NOT_REFUSED: Record<string, string> = {

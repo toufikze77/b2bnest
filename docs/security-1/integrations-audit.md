@@ -1,5 +1,9 @@
 # Integrations audit (21 Dec 2026)
 
+> **Update 23 Dec 2026 (docs/cleanup-2):** the owner retired Gmail, Notion and Trello. Their code, `truelayer-integration`
+> and `activate-trial` were removed from the repo; the live copies are for the owner to delete (docs/cleanup-2/README.md).
+> The rows below are kept as the record of what was found on 21 Dec 2026.
+
 Evidence for every integration B2BNEST has had, read on 21 Dec 2026 from three sources:
 
 - this repo, after this change;
