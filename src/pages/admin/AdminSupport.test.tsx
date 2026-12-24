@@ -170,7 +170,7 @@ describe('Admin, Support: platform tickets', () => {
     expect(within(view).getByText(/with BN-000003 in the subject/)).toBeInTheDocument();
     fireEvent.change(within(view).getByLabelText('Reply'), { target: { value: 'Thanks, all fixed.' } });
     fireEvent.click(within(view).getByRole('button', { name: 'Save and email' }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', response: 'Thanks, all fixed.', status: 'completed', email: true } }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', response: 'Thanks, all fixed.', status: 'completed', email: true, notify: true } }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reply saved and emailed' })));
   });
 
@@ -192,7 +192,7 @@ describe('Admin, Support: platform tickets', () => {
     reply = { data: null, error: { message: 'x', context: { json: async () => ({ error: 'not_authorized', message: 'Only admins can respond to support requests.' }) } } };
     toast.mockClear();
     view = await openRow(0);
-    fireEvent.click(within(view).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(view).getByRole('button', { name: 'Save and email' }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reply not saved', description: 'Only admins can respond to support requests.', variant: 'destructive' })));
   });
 
@@ -238,7 +238,7 @@ describe('Admin, Support before the SQL updates', () => {
     fireEvent.mouseDown(within(view).getByRole('tab', { name: 'Reply to customer' }));
     fireEvent.change(await within(view).findByLabelText('Reply'), { target: { value: 'Thanks' } });
     fireEvent.click(within(view).getByRole('button', { name: 'Save and email' }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', response: 'Thanks', status: 'completed', email: true } }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', response: 'Thanks', status: 'completed', email: true, notify: true } }));
   });
 
   it('without either update: the old function still lists rows, the cards use the real statuses, the source filter is off', async () => {
@@ -256,5 +256,89 @@ describe('Admin, Support before the SQL updates', () => {
     level = 'standard';
     renderAt('/admin/support/BN-000002');
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Cannot open BN-000002', description: expect.stringContaining('docs/admin-tickets') })));
+  });
+
+  // docs/ticket-status-emails
+  it('the status dropdown now goes through admin-support-respond, never admin_support_ticket_update; Closed is emailed by default', async () => {
+    reply = { data: { saved: true, status: 'closed', notice: { sent: true } }, error: null };
+    renderAt();
+    const view = await openRow(0);
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('admin_support_ticket', { _id: 'r1' }));
+    await pick(within(view).getByRole('combobox', { name: 'Ticket status' }), 'Closed');
+    const panel = within(view).getByTestId('status-change');
+    expect(within(panel).getByRole('checkbox', { name: 'Email the requester about this status change' })).toHaveAttribute('data-state', 'checked');
+    expect(invoke).not.toHaveBeenCalled();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Change status and email' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', status: 'closed', notify: true } }));
+    expect(invoke.mock.calls[0][1]).not.toHaveProperty('body.response');
+    expect(rpc).not.toHaveBeenCalledWith('admin_support_ticket_update', expect.anything());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Status changed to Closed', description: expect.stringMatching(/requester was emailed/) })));
+  });
+
+  it('the checkbox is ticked for Completed, hidden for In progress; unticking sends notify: false', async () => {
+    reply = { data: { saved: true, notice: { sent: false, reason: 'not_requested' } }, error: null };
+    renderAt();
+    const view = await openRow(0);
+    await pick(within(view).getByRole('combobox', { name: 'Ticket status' }), 'In progress');
+    expect(within(within(view).getByTestId('status-change')).queryByRole('checkbox')).toBeNull();
+    await pick(within(view).getByRole('combobox', { name: 'Ticket status' }), 'Completed');
+    const box = within(within(view).getByTestId('status-change')).getByRole('checkbox', { name: 'Email the requester about this status change' });
+    expect(box).toHaveAttribute('data-state', 'checked');
+    fireEvent.click(box);
+    fireEvent.click(within(view).getByRole('button', { name: 'Change status' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', status: 'completed', notify: false } }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'Not emailed: you chose not to.' })));
+  });
+
+  it('In progress sends notify: false and says no email goes out for that status', async () => {
+    reply = { data: { saved: true, status: 'in_progress', email: { sent: false, reason: 'no_reply_text' } }, error: null };
+    renderAt();
+    const view = await openRow(0);
+    await pick(within(view).getByRole('combobox', { name: 'Ticket status' }), 'In progress');
+    fireEvent.click(within(view).getByRole('button', { name: 'Change status' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', status: 'in_progress', notify: false } }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: 'No email is sent for this status.' })));
+  });
+
+  it('Reopen on a closed ticket: back to Open, no email', async () => {
+    const before = ROWS[1].status;
+    ROWS[1].status = 'closed';
+    try {
+      reply = { data: { saved: true, status: 'open' }, error: null };
+      renderAt();
+      const view = await openRow(1);
+      expect(within(view).getByText(/arrive in the support@ mailbox/)).toBeInTheDocument();
+      fireEvent.click(await within(view).findByRole('button', { name: 'Reopen' }));
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r2', status: 'open', notify: false } }));
+    } finally {
+      ROWS[1].status = before;
+    }
+  });
+
+  it('the reply form shows the status checkbox when the reply resolves the ticket, and sends one request', async () => {
+    renderAt();
+    const view = await openRow(0);
+    const box = within(view).getAllByRole('checkbox', { name: 'Email the requester about this status change' });
+    expect(box).toHaveLength(1);
+    fireEvent.click(box[0]);
+    fireEvent.click(within(view).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('admin-support-respond', { body: { id: 'r1', response: '', status: 'completed', email: true, notify: false } }));
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('the timeline says whether the customer was told about Completed or Closed, and why not', async () => {
+    EVENTS.push(
+      { id: 'e8', kind: 'status', body: null, meta: { from: 'in_progress', to: 'closed', emailed: true } as never, created_at: '2026-12-22T13:00:00Z', actor_id: 's1', actor_name: 'Sam Super' },
+      { id: 'e9', kind: 'status', body: null, meta: { from: 'open', to: 'completed', emailed: false, not_sent: 'no_email' } as never, created_at: '2026-12-22T14:00:00Z', actor_id: 's1', actor_name: 'Sam Super' },
+    );
+    try {
+      renderAt();
+      const view = await openRow(1);
+      expect(await within(view).findByText(/^Status changed to Closed, customer emailed · Sam Super/)).toBeInTheDocument();
+      expect(within(view).getByText(/^Status changed to Completed, customer not emailed \(no verified account email\)/)).toBeInTheDocument();
+      expect(within(view).getByText(/^Sam Super changed the status from Open to In progress/)).toBeInTheDocument();
+    } finally {
+      EVENTS.splice(3);
+    }
   });
 });

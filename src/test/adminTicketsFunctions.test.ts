@@ -131,7 +131,7 @@ describe('admin-support-respond: the number and the timeline', () => {
     const r = await respond(jwt, body, f.deps);
     expect(r.body).toMatchObject({ saved: true, email: { sent: true }, timeline: 'saved' });
     expect(f.events).toEqual([[
-      { ticket_id: REQ_ID, actor_id: ADMIN, kind: 'status', body: null, meta: { from: 'open', to: 'completed' } },
+      { ticket_id: REQ_ID, actor_id: ADMIN, kind: 'status', body: null, meta: { from: 'open', to: 'completed', emailed: true, via: 'reply' } },
       { ticket_id: REQ_ID, actor_id: ADMIN, kind: 'reply', body: 'All fixed.', meta: { emailed: true } },
     ]]);
     expect(f.sent[0].text).toContain('All fixed.');

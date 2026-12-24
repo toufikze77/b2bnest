@@ -59,6 +59,15 @@ serve(async (req) => {
         const { error } = await admin.from("platform_ticket_events").insert(rows);
         return error ? { ok: false, missing: isMissing(error.code), code: error.code ?? "unknown" } : { ok: true };
       },
+      // docs/ticket-status-emails: one status notice per ticket and status an hour. Missing table: no check (the hourly
+      // idempotency key in handler.ts still stops a repeat).
+      statusEmailedSince: async (ticketId, status, sinceIso) => {
+        const { data, error } = await admin.from("platform_ticket_events").select("id")
+          .eq("ticket_id", ticketId).eq("kind", "status").eq("meta->>to", status).eq("meta->>emailed", "true")
+          .gte("created_at", sinceIso).limit(1);
+        if (error) return { found: false, missing: isMissing(error.code), code: error.code ?? "unknown" };
+        return { found: (data ?? []).length > 0 };
+      },
       mail: () => providerFromEnv(env),
     });
     return json(result.body, result.status);

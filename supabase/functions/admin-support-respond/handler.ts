@@ -11,6 +11,12 @@
 //  10. docs/admin-tickets: the subject and body carry the ticket number (BN-000123) when the row has one, and the
 //      reply and any status change are added to public.platform_ticket_events. Both are feature-detected: before that
 //      SQL is applied (no column, no table) the function behaves exactly as before.
+//  11. docs/ticket-status-emails: moving a ticket to completed (resolved) or closed tells the requester in one short
+//      email, from any path: a status-only call (no `response` key: only the status is saved, the saved reply is kept)
+//      or the reply form. With reply text too, ONE email goes out (the reply plus a line naming the new status), never
+//      two. Nothing for in_progress or open. No notice when the status did not change, or when the timeline already
+//      shows a notice for this ticket and status in the last hour; the provider idempotency key (ticket, status, hour)
+//      backs that up when the timeline is not there. Same limits, same verified address, same audit row.
 // Never logged or returned: tokens, email addresses, the reply text or a provider's error message.
 import { escapeHtml, escapeHtmlMultiline } from "../_shared/html.ts";
 import { type MailProvider } from "../_shared/mail-provider.ts";
@@ -28,7 +34,13 @@ export const QUOTA_KIND = "support_reply";
 export const LIMITS = { adminHour: 20, adminDay: 100, requesterDay: 10 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type NotSentReason = "not_requested" | "no_reply_text" | "no_email" | "not_set_up" | "limit" | "failed" | "uncertain";
+export type NotSentReason =
+  | "not_requested" | "no_reply_text" | "no_email" | "not_set_up" | "limit" | "failed" | "uncertain" | "duplicate" | "unchanged";
+/** The statuses that tell the requester. */
+export const NOTICE_STATUSES = ["completed", "closed"] as const;
+export type NoticeStatus = typeof NOTICE_STATUSES[number];
+export const isNoticeStatus = (s: string): s is NoticeStatus => (NOTICE_STATUSES as readonly string[]).includes(s);
+export type EmailOutcome = { sent: boolean; reason?: NotSentReason; code?: string };
 export type RespondResult = { status: number; body: Record<string, unknown> };
 
 export interface SupportRow {
@@ -56,12 +68,15 @@ export interface RespondDeps {
   /** The caller's platform roles; null when they could not be read (then refused). */
   roles: (userId: string) => Promise<string[] | null>;
   loadRow: (id: string) => Promise<{ row: SupportRow | null; error?: string }>;
-  saveRow: (id: string, patch: { admin_response: string | null; status: Status }) => Promise<{ ok: boolean; code?: string }>;
+  /** A status-only call leaves admin_response out of the patch, so the saved reply is kept. */
+  saveRow: (id: string, patch: { admin_response?: string | null; status: Status }) => Promise<{ ok: boolean; code?: string }>;
   /** The requester's own verified account email, or null (none, not verified, or the account is gone). */
   requesterEmail: (userId: string) => Promise<string | null>;
   audit: (row: AuditRow) => Promise<{ ok: boolean; code?: string }>;
   /** Adds timeline events. missing: true when the table does not exist (docs/admin-tickets not applied). Optional. */
   events?: (rows: TicketEvent[]) => Promise<{ ok: boolean; missing?: boolean; code?: string }>;
+  /** Whether the timeline has a status event to `status` with meta.emailed = true since `sinceIso`. Optional. */
+  statusEmailedSince?: (ticketId: string, status: NoticeStatus, sinceIso: string) => Promise<{ found: boolean; missing?: boolean; code?: string }>;
   mail: () => MailProvider | null;
   /** Reply email counts. Default: one in-memory store per function instance. */
   quota?: QuotaStore;
@@ -96,14 +111,16 @@ export const FOOTER_LINES = [
 ];
 
 /** The reply email: plain text and simple HTML. Everything the admin or the requester typed is escaped. */
-export function replyEmail(title: string, reply: string, ticketNumber?: string | null): { subject: string; text: string; html: string } {
+export function replyEmail(title: string, reply: string, ticketNumber?: string | null, closing?: NoticeStatus | null): { subject: string; text: string; html: string } {
   const t = plainLine(title, 180) || "Your message";
   const ref = typeof ticketNumber === "string" && TICKET_NUMBER.test(ticketNumber) ? ticketNumber : null;
   const refText = ref ? `\nYour reference: ${ref}. Please keep it in the subject if you reply.` : "";
-  const text = `Hello,\n\n${reply}\n\nBest regards,\nB2BNEST Support\n\nAbout your message: "${t}"${refText}\n\n--\n${FOOTER_LINES.join("\n")}`;
+  const end = closing ? statusLine(closing) : null;
+  const text = `Hello,\n\n${reply}${end ? `\n\n${end}` : ""}\n\nBest regards,\nB2BNEST Support\n\nAbout your message: "${t}"${refText}\n\n--\n${FOOTER_LINES.join("\n")}`;
   const html = `<div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#111;">
 <p>Hello,</p>
-<div style="white-space:normal;">${escapeHtmlMultiline(reply)}</div>
+<div style="white-space:normal;">${escapeHtmlMultiline(reply)}</div>${end ? `
+<p>${escapeHtml(end)}</p>` : ""}
 <p>Best regards,<br/>B2BNEST Support</p>
 <p style="font-size:13px;color:#555;">About your message: &quot;${escapeHtml(t)}&quot;</p>${ref ? `
 <p style="font-size:13px;color:#555;">Your reference: <strong>${ref}</strong>. Please keep it in the subject if you reply.</p>` : ""}
@@ -111,6 +128,40 @@ export function replyEmail(title: string, reply: string, ticketNumber?: string |
 <p style="font-size:12px;color:#777;">${FOOTER_LINES.map(escapeHtml).join("<br/>")}</p>
 </div>`;
   return { subject: ref ? `Re: ${t} [${ref}]` : `Re: ${t}`, text, html };
+}
+
+const NOTICE_WORD: Record<NoticeStatus, string> = { completed: "resolved", closed: "closed" };
+
+/** The sentence of a status notice, with the number and title when known. Plain text; escape it for HTML. */
+function noticeSentence(status: NoticeStatus, title: string, ref: string | null): string {
+  const what = ref ? `${ref} (${title})` : `"${title}"`;
+  return status === "completed"
+    ? `We have marked your request ${what} as resolved. If this did not solve it, reply to this email and we will look again.`
+    : `Your request ${what} is now closed. If you still need help, reply to this email or send a new message from our contact page.`;
+}
+
+/** The line added at the end of a reply that also resolves or closes the ticket. */
+export function statusLine(status: NoticeStatus): string {
+  return status === "completed"
+    ? "We have marked this request as resolved. If this did not solve it, reply to this email and we will look again."
+    : "This request is now closed. If you still need help, reply to this email or send a new message from our contact page.";
+}
+
+/** The status notice: plain text and simple HTML, the same look as the reply email. */
+export function statusEmail(status: NoticeStatus, title: string, ticketNumber?: string | null): { subject: string; text: string; html: string } {
+  const t = plainLine(title, 180) || "Your message";
+  const ref = typeof ticketNumber === "string" && TICKET_NUMBER.test(ticketNumber) ? ticketNumber : null;
+  const sentence = noticeSentence(status, t, ref);
+  const base = `Your request is ${NOTICE_WORD[status]}`;
+  const text = `Hello,\n\n${sentence}\n\nBest regards,\nB2BNEST Support\n\n--\n${FOOTER_LINES.join("\n")}`;
+  const html = `<div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#111;">
+<p>Hello,</p>
+<p>${escapeHtml(sentence)}</p>
+<p>Best regards,<br/>B2BNEST Support</p>
+<hr style="margin-top:24px;border:none;border-top:1px solid #eee;"/>
+<p style="font-size:12px;color:#777;">${FOOTER_LINES.map(escapeHtml).join("<br/>")}</p>
+</div>`;
+  return { subject: ref ? `${base} [${ref}]` : base, text, html };
 }
 
 const sharedQuota = memoryQuotaStore();
@@ -128,52 +179,88 @@ export async function respond(token: string, payload: unknown, deps: RespondDeps
     return { status: 403, body: { error: "not_authorized", message: "Only admins can respond to support requests." } };
   }
 
-  const p = (payload ?? {}) as { id?: unknown; response?: unknown; status?: unknown; email?: unknown };
+  const p = (payload ?? {}) as { id?: unknown; response?: unknown; status?: unknown; email?: unknown; notify?: unknown };
   if (typeof p.id !== "string" || !UUID.test(p.id)) return { status: 400, body: { error: "bad_request", message: "Unknown request." } };
   if (typeof p.status !== "string" || !(STATUSES as readonly string[]).includes(p.status)) {
     return { status: 400, body: { error: "bad_status", message: "Choose open, in progress, completed or closed." } };
   }
-  const reply = personalMessage(p.response ?? "", REPLY_MAX);
+  // No `response` key at all: a status-only change (the ticket view's status control). The saved reply is kept.
+  const statusOnly = !Object.prototype.hasOwnProperty.call(p, "response") || p.response === undefined;
+  const reply = statusOnly ? "" : personalMessage(p.response ?? "", REPLY_MAX);
   if (reply === null) return { status: 400, body: { error: "too_long", message: `Keep the reply to ${REPLY_MAX.toLocaleString("en-GB")} characters.` } };
   const status = p.status as Status;
   const wantsEmail = p.email !== false;
+  // The status notice follows `notify`; older callers send only `email`, which then decides both.
+  const wantsNotice = (p.notify === undefined ? p.email : p.notify) !== false;
 
   const loaded = await deps.loadRow(p.id);
   if (loaded.error) { log("admin-support-respond: load failed", { code: loaded.error }); return { status: 502, body: { error: "load_failed" } }; }
   if (!loaded.row) return { status: 404, body: { error: "not_found", message: "This request no longer exists." } };
   const row = loaded.row;
+  // An unknown earlier status (an older caller's row) counts as a change.
+  const changed = typeof row.status !== "string" || row.status !== status;
 
-  const saved = await deps.saveRow(row.id, { admin_response: reply || null, status });
-  if (!saved.ok) {
-    log("admin-support-respond: save failed", { code: saved.code ?? null });
-    return { status: 500, body: { error: "save_failed", message: "The reply was not saved. Nothing was emailed." } };
+  if (statusOnly && !changed) {
+    return { status: 200, body: { saved: false, unchanged: true, status, email: { sent: false, reason: "unchanged" } } };
   }
 
-  let email: { sent: boolean; reason?: NotSentReason; code?: string } = { sent: false, reason: "not_requested" };
-  if (wantsEmail) email = await sendReply(row, reply, caller.id, deps, log);
+  const saved = await deps.saveRow(row.id, statusOnly ? { status } : { admin_response: reply || null, status });
+  if (!saved.ok) {
+    log("admin-support-respond: save failed", { code: saved.code ?? null });
+    return { status: 500, body: { error: "save_failed", message: statusOnly ? "The status was not saved. Nothing was emailed." : "The reply was not saved. Nothing was emailed." } };
+  }
 
-  const timeline = await addToTimeline(row, status, reply, email, caller.id, deps, log);
+  // Which email, if any. One at most: a reply that also resolves or closes carries the status line.
+  const noticeStatus: NoticeStatus | null = changed && isNoticeStatus(status) ? status : null;
+  let replyOutcome: EmailOutcome | null = null;
+  let notice: EmailOutcome | null = null;
+  const combine = !!reply && wantsEmail && !!noticeStatus && wantsNotice;
+  if (reply) {
+    replyOutcome = wantsEmail
+      ? await sendEmail(row, caller.id, deps, log, { kind: "reply", reply, closing: combine ? noticeStatus : null })
+      : { sent: false, reason: "not_requested" };
+  }
+  if (noticeStatus) {
+    if (combine) notice = replyOutcome;
+    else if (!wantsNotice) notice = { sent: false, reason: "not_requested" };
+    else notice = await sendNotice(row, noticeStatus, caller.id, deps, log);
+  }
+  const email: EmailOutcome & { kind?: "reply" | "status" | "reply_and_status" } =
+    replyOutcome ? { ...replyOutcome, kind: combine ? "reply_and_status" : "reply" }
+      : notice ? { ...notice, kind: "status" }
+      : { sent: false, reason: "no_reply_text" };
+  const emailed = (replyOutcome?.sent ?? false) || (notice?.sent ?? false);
+  const notSent = !emailed ? (replyOutcome?.reason ?? notice?.reason ?? "no_reply_text") : undefined;
+
+  const timeline = await addToTimeline(row, status, changed, reply, replyOutcome, notice, combine, caller.id, deps, log);
 
   const audited = await deps.audit({
     admin_id: caller.id, admin_email: caller.email ?? null, action: AUDIT_ACTION, target_type: "feedback_requests", target_id: row.id,
-    details: { status, category: row.category, emailed: email.sent, ...(email.reason ? { not_sent: email.reason } : {}) }, status: "success",
+    details: {
+      status, category: row.category, emailed, ...(notSent ? { not_sent: notSent } : {}),
+      ...(statusOnly ? { status_only: true } : {}),
+      ...(notice ? { status_notice: notice.sent ? "sent" : notice.reason } : {}),
+    },
+    status: "success",
   }).catch(() => ({ ok: false, code: "exception" }));
   if (!audited.ok) log("admin-support-respond: audit row not written", { code: audited.code ?? null });
 
-  return { status: 200, body: { saved: true, status, email, audited: audited.ok, timeline } };
+  return { status: 200, body: { saved: true, status, email, ...(notice ? { notice } : {}), audited: audited.ok, timeline } };
 }
 
-/** The status change and the customer-facing reply (exactly the text saved and, if sent, emailed). Never throws. */
-async function addToTimeline(row: SupportRow, status: Status, reply: string, email: { sent: boolean; reason?: NotSentReason },
-  actor: string, deps: RespondDeps, log: NonNullable<RespondDeps["log"]>): Promise<TimelineResult> {
+const outcomeMeta = (o: EmailOutcome) => ({ emailed: o.sent, ...(o.reason ? { not_sent: o.reason } : {}) });
+
+/** The status change (with the notice outcome for completed and closed) and the customer-facing reply. Never throws. */
+async function addToTimeline(row: SupportRow, status: Status, changed: boolean, reply: string, replyOutcome: EmailOutcome | null,
+  notice: EmailOutcome | null, combined: boolean, actor: string, deps: RespondDeps, log: NonNullable<RespondDeps["log"]>): Promise<TimelineResult> {
   if (!deps.events) return "not_available";
   const rows: TicketEvent[] = [];
-  if (typeof row.status === "string" && row.status !== status) {
-    rows.push({ ticket_id: row.id, actor_id: actor, kind: "status", body: null, meta: { from: row.status, to: status } });
+  if (changed && typeof row.status === "string") {
+    rows.push({ ticket_id: row.id, actor_id: actor, kind: "status", body: null,
+      meta: { from: row.status, to: status, ...(notice ? { ...outcomeMeta(notice), ...(combined ? { via: "reply" } : {}) } : {}) } });
   }
-  if (reply) {
-    rows.push({ ticket_id: row.id, actor_id: actor, kind: "reply", body: reply,
-      meta: { emailed: email.sent, ...(email.reason ? { not_sent: email.reason } : {}) } });
+  if (reply && replyOutcome) {
+    rows.push({ ticket_id: row.id, actor_id: actor, kind: "reply", body: reply, meta: outcomeMeta(replyOutcome) });
   }
   if (rows.length === 0) return "nothing";
   const r = await deps.events(rows).catch(() => ({ ok: false, code: "exception" } as { ok: boolean; missing?: boolean; code?: string }));
@@ -183,9 +270,23 @@ async function addToTimeline(row: SupportRow, status: Status, reply: string, ema
   return "failed";
 }
 
-async function sendReply(row: SupportRow, reply: string, adminId: string, deps: RespondDeps, log: NonNullable<RespondDeps["log"]>):
-  Promise<{ sent: boolean; reason?: NotSentReason; code?: string }> {
-  if (!reply) return { sent: false, reason: "no_reply_text" };
+/** A status notice on its own, after the duplicate guard. */
+async function sendNotice(row: SupportRow, status: NoticeStatus, adminId: string, deps: RespondDeps,
+  log: NonNullable<RespondDeps["log"]>): Promise<EmailOutcome> {
+  const now = (deps.now ?? Date.now)();
+  if (deps.statusEmailedSince) {
+    const seen = await deps.statusEmailedSince(row.id, status, new Date(now - HOUR_MS).toISOString())
+      .catch(() => ({ found: false, code: "exception" } as { found: boolean; missing?: boolean; code?: string }));
+    if (seen.found) return { sent: false, reason: "duplicate" };
+    // Could not check (not the "no table yet" case): carry on; the hourly idempotency key still stops a repeat.
+    if (seen.code && !seen.missing) log("admin-support-respond: duplicate check failed", { code: seen.code });
+  }
+  return sendEmail(row, adminId, deps, log, { kind: "status", status, hour: Math.floor(now / HOUR_MS) });
+}
+
+type Outgoing = { kind: "reply"; reply: string; closing: NoticeStatus | null } | { kind: "status"; status: NoticeStatus; hour: number };
+
+async function sendEmail(row: SupportRow, adminId: string, deps: RespondDeps, log: NonNullable<RespondDeps["log"]>, out: Outgoing): Promise<EmailOutcome> {
   const to = row.user_id ? await deps.requesterEmail(row.user_id).catch(() => null) : null;
   if (!to) return { sent: false, reason: "no_email" };
   const provider = deps.mail();
@@ -203,12 +304,12 @@ async function sendReply(row: SupportRow, reply: string, adminId: string, deps: 
   });
   if (!quota.ok) return { sent: false, reason: "limit", code: quota.rule ?? String(quota.status ?? "") };
 
-  const m = replyEmail(row.title, reply, row.ticket_number);
-  const r = await provider.send({
-    from: SUPPORT_FROM, to, replyTo: SUPPORT_ADDRESS, subject: m.subject, text: m.text, html: m.html,
-    idempotencyKey: `support-reply-${row.id}-${fingerprint(reply)}`,
-  });
-  log("admin-support-respond: reply email", { status: r.status, code: r.code ?? null });
+  const m = out.kind === "reply" ? replyEmail(row.title, out.reply, row.ticket_number, out.closing) : statusEmail(out.status, row.title, row.ticket_number);
+  const idempotencyKey = out.kind === "reply"
+    ? `support-reply-${row.id}-${fingerprint(out.closing ? `${out.reply}\u0000${out.closing}` : out.reply)}`
+    : `support-status-${row.id}-${out.status}-${out.hour}`;
+  const r = await provider.send({ from: SUPPORT_FROM, to, replyTo: SUPPORT_ADDRESS, subject: m.subject, text: m.text, html: m.html, idempotencyKey });
+  log(out.kind === "reply" ? "admin-support-respond: reply email" : "admin-support-respond: status email", { status: r.status, code: r.code ?? null });
   if (r.status === "accepted") return { sent: true };
   return { sent: false, reason: r.status === "failed" ? "failed" : "uncertain", ...(r.code ? { code: r.code } : {}) };
 }
