@@ -4,6 +4,7 @@ import { useAssurance } from '@/hooks/useAssurance';
 import TwoStepCodeScreen from '@/components/twoStep/TwoStepCodeScreen';
 import { useSuperAdmin } from '@/hooks/useSuperAdmin';
 import { useAuth } from '@/hooks/useAuth';
+import { useUnassignedTickets } from '@/hooks/useUnassignedTickets';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
@@ -35,7 +36,7 @@ const NAV = [
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
-function NavItems({ onNavigate }: { onNavigate?: () => void }) {
+function NavItems({ onNavigate, unassigned }: { onNavigate?: () => void; unassigned?: number | null }) {
   return (
     <nav className="space-y-1 p-3">
       {NAV.map(({ to, label, icon: Icon, end }) => (
@@ -54,6 +55,12 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
         >
           <Icon className="h-4 w-4 shrink-0" />
           <span className="truncate">{label}</span>
+          {to === '/admin/support' && !!unassigned && (
+            <span className="ml-auto rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground"
+              title={`${unassigned} open ${unassigned === 1 ? 'ticket has' : 'tickets have'} no owner`}>
+              {unassigned}<span className="sr-only"> unassigned open {unassigned === 1 ? 'ticket' : 'tickets'}</span>
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -67,6 +74,8 @@ export default function AdminLayout() {
   const twoStep = useTwoStepRequirement();
   const location = useLocation();
   const loading = superLoading || assurance.loading || (isSuperAdmin && twoStep.loading);
+  // docs/admin-tickets: the "unassigned" badge on Support, only once the layout itself would be shown.
+  const unassigned = useUnassignedTickets(!loading && isSuperAdmin && !assurance.needsCode && !twoStep.mustSetUp);
 
   if (loading) {
     return (
@@ -109,7 +118,7 @@ export default function AdminLayout() {
           <span className="text-sm font-semibold tracking-wide">B2BNEST ADMIN</span>
         </div>
         <ScrollArea className="h-[calc(100vh-7rem)]">
-          <NavItems />
+          <NavItems unassigned={unassigned} />
         </ScrollArea>
         <div className="border-t border-border p-3">
           <Button asChild variant="ghost" size="sm" className="w-full justify-start">
@@ -134,7 +143,7 @@ export default function AdminLayout() {
                 <span className="text-sm font-semibold">B2BNEST ADMIN</span>
               </div>
               <ScrollArea className="h-[calc(100vh-3.5rem)]">
-                <NavItems />
+                <NavItems unassigned={unassigned} />
                 <div className="p-3">
                   <Button asChild variant="ghost" size="sm" className="w-full justify-start">
                     <Link to="/dashboard">

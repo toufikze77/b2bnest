@@ -7,6 +7,8 @@ import { respond } from "./handler.ts";
 
 // docs/support-loop. verify_jwt = true (supabase/config.toml). Not deployed by this change: docs/support-loop/README.md.
 // Rules: handler.ts. Everything here runs with the service role, after the handler has checked the caller.
+// A column or table that does not exist yet (Postgres 42703 / 42P01, or PostgREST's schema cache PGRST204 / PGRST205).
+const isMissing = (code?: string) => code === "42703" || code === "42P01" || code === "PGRST204" || code === "PGRST205";
 const jsonWith = (cors: Record<string, string>) => (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -32,8 +34,13 @@ serve(async (req) => {
         const { data, error } = await admin.from("user_roles").select("role").eq("user_id", id);
         return error ? null : (data ?? []).map((r: { role: string }) => String(r.role));
       },
+      // docs/admin-tickets: ask for the ticket number too; before that SQL is applied the column is missing, so ask again
+      // without it and carry on exactly as before.
       loadRow: async (id) => {
-        const { data, error } = await admin.from("feedback_requests").select("id, user_id, title, category").eq("id", id).maybeSingle();
+        const withNumber = await admin.from("feedback_requests").select("id, user_id, title, category, status, ticket_number").eq("id", id).maybeSingle();
+        if (!withNumber.error) return { row: withNumber.data ?? null };
+        if (!isMissing(withNumber.error.code)) return { row: null, error: withNumber.error.code ?? "unknown" };
+        const { data, error } = await admin.from("feedback_requests").select("id, user_id, title, category, status").eq("id", id).maybeSingle();
         return error ? { row: null, error: error.code ?? "unknown" } : { row: data ?? null };
       },
       saveRow: async (id, patch) => {
@@ -47,6 +54,10 @@ serve(async (req) => {
       audit: async (row) => {
         const { error } = await admin.from("admin_audit_logs").insert(row);
         return error ? { ok: false, code: error.code ?? "unknown" } : { ok: true };
+      },
+      events: async (rows) => {
+        const { error } = await admin.from("platform_ticket_events").insert(rows);
+        return error ? { ok: false, missing: isMissing(error.code), code: error.code ?? "unknown" } : { ok: true };
       },
       mail: () => providerFromEnv(env),
     });

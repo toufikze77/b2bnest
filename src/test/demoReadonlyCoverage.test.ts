@@ -47,7 +47,7 @@ describe('demo read-only coverage', () => {
     expect([...guarded].filter((t) => allowed.has(t))).toEqual([]);
     for (const [t, why] of Object.entries(lists.allowed)) expect(why.length, t).toBeGreaterThan(20);
     expect(guarded.size).toBe(133);
-    expect(allowed.size).toBe(13);
+    expect(allowed.size).toBe(14); // 14th: platform_ticket_events (docs/admin-tickets), staff only, no grants
   });
 
   it('proposal.sql and check-coverage.sql use exactly the lists in tables.json', () => {

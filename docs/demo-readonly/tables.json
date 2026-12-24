@@ -142,6 +142,7 @@
   "integration_audit_logs": "Append-only. get_user_integrations_safe writes a row each time the Integrations cards load.",
   "banking_audit_logs": "Append-only. get_bank_accounts_safe writes a row when the finance assistant reads bank accounts.",
   "payment_audit_logs": "Append-only. get_user_payments writes a row when payments are read.",
+  "platform_ticket_events": "Staff-only platform ticket timeline (docs/admin-tickets). No grants to anon or authenticated and no policies; written only by super-admin functions behind the two-step guard and by admin-support-respond (service role, admin check), so a demo account cannot reach it.",
   "trial_email_log": "Append-only send log of the trial emails (written by the trial email sender with the service role).",
   "notification_logs": "Append-only send log of notifications.",
   "notifications": "Notification read state: the Notifications panel marks items read (UPDATE of own rows only).",

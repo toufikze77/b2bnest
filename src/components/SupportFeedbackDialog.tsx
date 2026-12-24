@@ -31,17 +31,32 @@ interface SupportFeedbackDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** The row's ticket number, or null when there is none yet (or it could not be read). Never throws. */
+async function readReference(id: string): Promise<string | null> {
+  try {
+    // ticket_number is not in the generated types until the SQL is applied, hence the cast.
+    const { data, error } = await supabase.from('feedback_requests').select('ticket_number').eq('id', id).maybeSingle();
+    const t = !error && data ? (data as unknown as { ticket_number?: unknown }).ticket_number : null;
+    return typeof t === 'string' && /^BN-[0-9]{6,}$/.test(t) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
 const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onOpenChange }) => {
   const { user } = useAuth();
   const [kind, setKind] = useState<FeedbackKind | null>(null);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** docs/admin-tickets: the ticket number the database gave this message, shown after sending. */
+  const [reference, setReference] = useState<string | null>(null);
 
   const reset = () => {
     setKind(null);
     setSubject('');
     setMessage('');
+    setReference(null);
   };
 
   const handleSubmit = async () => {
@@ -64,7 +79,12 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
 
     setIsSubmitting(true);
     try {
+      // The id is chosen here so the ticket number (docs/admin-tickets) can be read back with a second, separate read
+      // of the person's own row, which they can already read. No new function is needed, and before that SQL is
+      // applied the read simply fails and nothing changes: the message is never sent twice.
+      const id = crypto.randomUUID();
       const { error } = await supabase.from('feedback_requests').insert({
+        id,
         user_id: user.id,
         type: kind === 'suggestion' ? 'feature_request' : 'feedback',
         title: subject.trim() || OPTIONS.find((o) => o.key === kind)!.label,
@@ -75,6 +95,11 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
       });
       if (error) throw error;
 
+      const ticket = await readReference(id);
+      if (ticket) {
+        setReference(ticket);
+        return;
+      }
       toast({ title: 'Thank you!', description: 'Your feedback has been sent to our team.' });
       reset();
       onOpenChange(false);
@@ -106,6 +131,18 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
           </DialogTitle>
           <DialogDescription>We would love to hear your thoughts.</DialogDescription>
         </DialogHeader>
+
+        {reference ? (
+          <>
+            <div role="status" className="space-y-2 rounded-md border bg-muted/40 p-4 text-sm">
+              <p className="font-medium">Thanks. Your reference is <span className="font-mono">{reference}</span></p>
+              <p className="text-muted-foreground">Your feedback has been sent to our team. Quote this reference if you contact us about it.</p>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => { reset(); onOpenChange(false); }}>Close</Button>
+            </DialogFooter>
+          </>
+        ) : (<>
 
         <div className="grid grid-cols-3 gap-3">
           {OPTIONS.map(({ key, label, icon: Icon }) => (
@@ -157,6 +194,7 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
             {isSubmitting ? 'Sending...' : 'Send Feedback'}
           </Button>
         </DialogFooter>
+        </>)}
       </DialogContent>
     </Dialog>
   );
