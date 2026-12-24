@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminStatCard from '@/components/admin/AdminStatCard';
+import { useUnassignedTickets } from '@/hooks/useUnassignedTickets';
 import { adminRpc, formatBytes, formatMoney, percentChange } from '@/lib/adminApi';
 import { ledgerIsEmpty, metricForCard, metricPath, type AiSummary } from '@/lib/adminMetrics';
 import { fmtUsd } from '@/lib/adminMetricsCore';
@@ -19,6 +20,7 @@ export const NOT_READY = 'Not available yet: the database changes for this card 
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
+  const unassigned = useUnassignedTickets();
   const [error, setError] = useState<string | null>(null);
   // Phase 36: the AI card reads the AI credit ledger (Phase 35). Missing or failing: the card falls back to conversations.
   const [ledger, setLedger] = useState<AiSummary | null>(null);
@@ -76,7 +78,7 @@ export default function AdminDashboard() {
     { label: 'Active Projects', value: n('active_projects').toLocaleString(), icon: <FolderKanban className="h-4 w-4" />, hint: `${n('total_projects').toLocaleString()} total` },
     { label: 'Documents Created', value: n('documents').toLocaleString(), icon: <FileText className="h-4 w-4" />, hint: `${n('documents_30d').toLocaleString()} in last 30 days` },
     { label: 'Storage Used', value: formatBytes(n('storage_bytes')), icon: <HardDrive className="h-4 w-4" /> },
-    { label: 'Support Tickets', value: n('support_open').toLocaleString(), icon: <LifeBuoy className="h-4 w-4" />, hint: `${n('support_total').toLocaleString()} total` },
+    { label: 'Support Tickets', value: n('support_open').toLocaleString(), icon: <LifeBuoy className="h-4 w-4" />, hint: unassigned !== null ? `${unassigned.toLocaleString('en-GB')} unassigned · ${n('support_total').toLocaleString()} total` : `${n('support_total').toLocaleString()} total` },
     { label: 'Social Activity', value: n('social_posts').toLocaleString(), icon: <MessagesSquare className="h-4 w-4" />, hint: `${n('social_posts_7d').toLocaleString()} posts in 7 days` },
   ];
 

@@ -233,6 +233,7 @@ function App() {
                   <Route path="templates" element={<AdminTemplates />} />
                   <Route path="ai-templates" element={<AdminAITemplates />} />
                   <Route path="support" element={<AdminSupport />} />
+                  <Route path="support/:ticket" element={<AdminSupport />} />
                  <Route path="analytics" element={<AdminAnalytics />} />
                  <Route path="audit-logs" element={<AdminAuditLogs />} />
                  <Route path="export" element={<AdminExport />} />

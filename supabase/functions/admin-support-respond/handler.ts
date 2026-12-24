@@ -8,6 +8,9 @@
 //   8. at most 20 reply emails an hour and 100 a day per admin, and 10 a day per requester. Counted IN MEMORY per
 //      function instance: public.email_send_log only accepts its four existing kinds, and adding one needs SQL, so
 //      this does not use it; 9. one row in public.admin_audit_logs (who, which request, status, email outcome).
+//  10. docs/admin-tickets: the subject and body carry the ticket number (BN-000123) when the row has one, and the
+//      reply and any status change are added to public.platform_ticket_events. Both are feature-detected: before that
+//      SQL is applied (no column, no table) the function behaves exactly as before.
 // Never logged or returned: tokens, email addresses, the reply text or a provider's error message.
 import { escapeHtml, escapeHtmlMultiline } from "../_shared/html.ts";
 import { type MailProvider } from "../_shared/mail-provider.ts";
@@ -28,7 +31,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type NotSentReason = "not_requested" | "no_reply_text" | "no_email" | "not_set_up" | "limit" | "failed" | "uncertain";
 export type RespondResult = { status: number; body: Record<string, unknown> };
 
-export interface SupportRow { id: string; user_id: string | null; title: string; category: string | null }
+export interface SupportRow {
+  id: string; user_id: string | null; title: string; category: string | null;
+  /** The status before this change; undefined in older callers (then no status event is written). */
+  status?: string | null;
+  /** docs/admin-tickets; null or undefined before that SQL is applied. */
+  ticket_number?: string | null;
+}
+/** One row of public.platform_ticket_events (docs/admin-tickets). */
+export interface TicketEvent {
+  ticket_id: string; actor_id: string; kind: "reply" | "status"; body: string | null; meta: Record<string, unknown>;
+}
+export const TICKET_NUMBER = /^BN-[0-9]{6,}$/;
+/** "saved": added to the timeline; "not_available": the timeline table is not there yet; "failed": it is, but the write failed. */
+export type TimelineResult = "saved" | "not_available" | "failed" | "nothing";
 export interface AuditRow {
   admin_id: string; admin_email: string | null; action: string; target_type: string; target_id: string;
   details: Record<string, unknown>; status: string;
@@ -44,6 +60,8 @@ export interface RespondDeps {
   /** The requester's own verified account email, or null (none, not verified, or the account is gone). */
   requesterEmail: (userId: string) => Promise<string | null>;
   audit: (row: AuditRow) => Promise<{ ok: boolean; code?: string }>;
+  /** Adds timeline events. missing: true when the table does not exist (docs/admin-tickets not applied). Optional. */
+  events?: (rows: TicketEvent[]) => Promise<{ ok: boolean; missing?: boolean; code?: string }>;
   mail: () => MailProvider | null;
   /** Reply email counts. Default: one in-memory store per function instance. */
   quota?: QuotaStore;
@@ -78,18 +96,21 @@ export const FOOTER_LINES = [
 ];
 
 /** The reply email: plain text and simple HTML. Everything the admin or the requester typed is escaped. */
-export function replyEmail(title: string, reply: string): { subject: string; text: string; html: string } {
+export function replyEmail(title: string, reply: string, ticketNumber?: string | null): { subject: string; text: string; html: string } {
   const t = plainLine(title, 180) || "Your message";
-  const text = `Hello,\n\n${reply}\n\nBest regards,\nB2BNEST Support\n\nAbout your message: "${t}"\n\n--\n${FOOTER_LINES.join("\n")}`;
+  const ref = typeof ticketNumber === "string" && TICKET_NUMBER.test(ticketNumber) ? ticketNumber : null;
+  const refText = ref ? `\nYour reference: ${ref}. Please keep it in the subject if you reply.` : "";
+  const text = `Hello,\n\n${reply}\n\nBest regards,\nB2BNEST Support\n\nAbout your message: "${t}"${refText}\n\n--\n${FOOTER_LINES.join("\n")}`;
   const html = `<div style="max-width:600px;margin:0 auto;font-family:Arial,sans-serif;color:#111;">
 <p>Hello,</p>
 <div style="white-space:normal;">${escapeHtmlMultiline(reply)}</div>
 <p>Best regards,<br/>B2BNEST Support</p>
-<p style="font-size:13px;color:#555;">About your message: &quot;${escapeHtml(t)}&quot;</p>
+<p style="font-size:13px;color:#555;">About your message: &quot;${escapeHtml(t)}&quot;</p>${ref ? `
+<p style="font-size:13px;color:#555;">Your reference: <strong>${ref}</strong>. Please keep it in the subject if you reply.</p>` : ""}
 <hr style="margin-top:24px;border:none;border-top:1px solid #eee;"/>
 <p style="font-size:12px;color:#777;">${FOOTER_LINES.map(escapeHtml).join("<br/>")}</p>
 </div>`;
-  return { subject: `Re: ${t}`, text, html };
+  return { subject: ref ? `Re: ${t} [${ref}]` : `Re: ${t}`, text, html };
 }
 
 const sharedQuota = memoryQuotaStore();
@@ -131,13 +152,35 @@ export async function respond(token: string, payload: unknown, deps: RespondDeps
   let email: { sent: boolean; reason?: NotSentReason; code?: string } = { sent: false, reason: "not_requested" };
   if (wantsEmail) email = await sendReply(row, reply, caller.id, deps, log);
 
+  const timeline = await addToTimeline(row, status, reply, email, caller.id, deps, log);
+
   const audited = await deps.audit({
     admin_id: caller.id, admin_email: caller.email ?? null, action: AUDIT_ACTION, target_type: "feedback_requests", target_id: row.id,
     details: { status, category: row.category, emailed: email.sent, ...(email.reason ? { not_sent: email.reason } : {}) }, status: "success",
   }).catch(() => ({ ok: false, code: "exception" }));
   if (!audited.ok) log("admin-support-respond: audit row not written", { code: audited.code ?? null });
 
-  return { status: 200, body: { saved: true, status, email, audited: audited.ok } };
+  return { status: 200, body: { saved: true, status, email, audited: audited.ok, timeline } };
+}
+
+/** The status change and the customer-facing reply (exactly the text saved and, if sent, emailed). Never throws. */
+async function addToTimeline(row: SupportRow, status: Status, reply: string, email: { sent: boolean; reason?: NotSentReason },
+  actor: string, deps: RespondDeps, log: NonNullable<RespondDeps["log"]>): Promise<TimelineResult> {
+  if (!deps.events) return "not_available";
+  const rows: TicketEvent[] = [];
+  if (typeof row.status === "string" && row.status !== status) {
+    rows.push({ ticket_id: row.id, actor_id: actor, kind: "status", body: null, meta: { from: row.status, to: status } });
+  }
+  if (reply) {
+    rows.push({ ticket_id: row.id, actor_id: actor, kind: "reply", body: reply,
+      meta: { emailed: email.sent, ...(email.reason ? { not_sent: email.reason } : {}) } });
+  }
+  if (rows.length === 0) return "nothing";
+  const r = await deps.events(rows).catch(() => ({ ok: false, code: "exception" } as { ok: boolean; missing?: boolean; code?: string }));
+  if (r.ok) return "saved";
+  if (r.missing) return "not_available";
+  log("admin-support-respond: timeline not written", { code: r.code ?? null });
+  return "failed";
 }
 
 async function sendReply(row: SupportRow, reply: string, adminId: string, deps: RespondDeps, log: NonNullable<RespondDeps["log"]>):
@@ -160,7 +203,7 @@ async function sendReply(row: SupportRow, reply: string, adminId: string, deps: 
   });
   if (!quota.ok) return { sent: false, reason: "limit", code: quota.rule ?? String(quota.status ?? "") };
 
-  const m = replyEmail(row.title, reply);
+  const m = replyEmail(row.title, reply, row.ticket_number);
   const r = await provider.send({
     from: SUPPORT_FROM, to, replyTo: SUPPORT_ADDRESS, subject: m.subject, text: m.text, html: m.html,
     idempotencyKey: `support-reply-${row.id}-${fingerprint(reply)}`,

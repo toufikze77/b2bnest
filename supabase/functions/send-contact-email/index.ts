@@ -16,6 +16,11 @@ const corsHeaders = {
 
 const env = (n: string) => Deno.env.get(n);
 const admin = createClient(env("SUPABASE_URL") ?? "", env("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
+/** The row's ticket number (docs/admin-tickets), or null: no such column yet, or not readable. Never throws. */
+const ticketNumberOf = async (id: string): Promise<string | null> => {
+  const { data, error } = await admin.from("feedback_requests").select("ticket_number").eq("id", id).maybeSingle();
+  return error || !data ? null : ((data as { ticket_number?: string | null }).ticket_number ?? null);
+};
 
 serve(makeContactHandler({
   env,
@@ -30,11 +35,17 @@ serve(makeContactHandler({
       const { data, error } = await admin.from("feedback_requests").select("id")
         .eq("user_id", row.user_id).eq("category", row.category).eq("title", row.title).eq("description", row.description)
         .gte("created_at", since).limit(1);
-      return error ? null : (data ?? []).length > 0;
+      if (error) return null;
+      if ((data ?? []).length === 0) return false;
+      return (await ticketNumberOf(String(data![0].id))) ?? true;
     },
+    // docs/admin-tickets: the id is chosen here so the number can be read back afterwards with a separate query. If
+    // that SQL is not applied yet the read fails and the row is simply stored without a number, never inserted twice.
     insert: async (row) => {
-      const { error } = await admin.from("feedback_requests").insert(row);
-      return error ? { ok: false, code: error.code ?? "unknown" } : { ok: true };
+      const id = crypto.randomUUID();
+      const { error } = await admin.from("feedback_requests").insert({ id, ...row });
+      if (error) return { ok: false, code: error.code ?? "unknown" };
+      return { ok: true, ticket_number: await ticketNumberOf(id) };
     },
   },
 }, corsHeaders));
