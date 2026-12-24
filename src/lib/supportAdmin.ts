@@ -168,18 +168,44 @@ const NOT_SENT: Record<string, string> = {
   limit: 'Not emailed: the reply email limit was reached. Try again later.',
   failed: 'Not emailed: the email service refused it. Nothing was sent.',
   uncertain: "Not confirmed: the email may or may not have been sent. Check before sending again.",
+  duplicate: 'Not emailed: the requester was already told about this status in the last hour.',
 };
 
-/** Saves the reply and status through admin-support-respond, which also emails it when asked. */
-export async function respondToRequest(body: { id: string; response: string; status: SupportStatus; email: boolean }): Promise<RespondOutcome> {
+/** docs/ticket-status-emails: moving to these statuses emails the requester (ticked by default). */
+export const NOTICE_STATUSES: readonly SupportStatus[] = ['completed', 'closed'];
+export const isNoticeStatus = (s: unknown): boolean => NOTICE_STATUSES.includes(s as SupportStatus);
+export const NOTICE_LABEL = 'Email the requester about this status change';
+
+async function functionError(error: unknown): Promise<string> {
+  const ctx = (error as { context?: { json?: () => Promise<unknown> } }).context;
+  try { return String(((await ctx?.json?.()) as { message?: string } | undefined)?.message ?? ''); } catch { return ''; }
+}
+
+/**
+ * docs/ticket-status-emails: a status change through admin-support-respond (no reply text: the saved reply is kept).
+ * The function saves the status, writes the timeline and audit rows, and emails the requester for completed or closed
+ * when `notify` is true. Priority and owner still go through admin_support_ticket_update.
+ */
+export async function changeTicketStatus(body: { id: string; status: SupportStatus; notify: boolean }): Promise<RespondOutcome> {
+  const { data, error } = await supabase.functions.invoke('admin-support-respond', { body });
+  if (error) return { ok: false, title: 'Status not changed', description: (await functionError(error)) || 'The status was not saved. Nothing was emailed. Try again.' };
+  const d = (data ?? {}) as { unchanged?: boolean; notice?: { sent?: boolean; reason?: string } };
+  const title = `Status changed to ${statusLabel(body.status)}`;
+  if (d.unchanged) return { ok: true, title: `Already ${statusLabel(body.status)}`, description: 'Nothing changed and nothing was emailed.' };
+  if (!d.notice) return { ok: true, title, description: 'No email is sent for this status.' };
+  if (d.notice.sent) return { ok: true, title, description: 'The requester was emailed. Their reply will go to support@b2bnest.online.' };
+  return { ok: true, title, description: d.notice.reason === 'not_requested' ? 'Not emailed: you chose not to.' : NOT_SENT[d.notice.reason ?? ''] ?? 'Not emailed.' };
+}
+
+/** Saves the reply and status through admin-support-respond, which also emails it when asked (one email at most). */
+export async function respondToRequest(body: { id: string; response: string; status: SupportStatus; email: boolean; notify?: boolean }): Promise<RespondOutcome> {
   const { data, error } = await supabase.functions.invoke('admin-support-respond', { body });
   if (error) {
-    let message = '';
-    const ctx = (error as { context?: { json?: () => Promise<unknown> } }).context;
-    try { message = String(((await ctx?.json?.()) as { message?: string } | undefined)?.message ?? ''); } catch { /* no body */ }
+    const message = await functionError(error);
     return { ok: false, title: 'Reply not saved', description: message || 'The reply was not saved. Nothing was emailed. Try again.' };
   }
-  const email = (data as { email?: { sent?: boolean; reason?: string } } | null)?.email;
+  const email = (data as { email?: { sent?: boolean; reason?: string; kind?: string } } | null)?.email;
+  if (email?.sent && email.kind === 'status') return { ok: true, title: 'Saved and status email sent', description: 'The requester was told about the new status.' };
   if (email?.sent) return { ok: true, title: 'Reply saved and emailed', description: 'The requester was emailed. Their reply will go to support@b2bnest.online.' };
   return { ok: true, title: 'Reply saved', description: NOT_SENT[email?.reason ?? ''] ?? 'Not emailed.' };
 }

@@ -2,6 +2,8 @@
 // the original message, the timeline, and a composer with "Reply to customer" (the docs/support-loop email flow,
 // unchanged) and "Internal note" (staff only, never sent). Before the docs/admin-tickets SQL is applied it shows what
 // the older functions give and explains what is missing. Requester text is always rendered as text, never as HTML.
+// docs/ticket-status-emails: status changes go through admin-support-respond (which saves, records and, for Completed
+// or Closed, emails the requester when the box is ticked); priority and owner stay on admin_support_ticket_update.
 import { useEffect, useState } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,12 +14,12 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Mail } from 'lucide-react';
+import { Mail, RotateCcw } from 'lucide-react';
 import TicketNumber from './TicketNumber';
 import TicketTimeline from './TicketTimeline';
 import { formatWhen } from './ticketFormat';
 import {
-  addTicketNote, announceSupportChange, isContactRow, isTicketNumber, loadTicket, NEEDS_TICKETS_SQL, NOTE_MAX, PRIORITY_LABEL,
+  addTicketNote, announceSupportChange, changeTicketStatus, isContactRow, isNoticeStatus, NOTICE_LABEL, isTicketNumber, loadTicket, NEEDS_TICKETS_SQL, NOTE_MAX, PRIORITY_LABEL,
   priorityLabel, respondToRequest, STATUS_LABEL, statusLabel, SUPPORT_PRIORITIES, SUPPORT_STATUSES, type StaffMember,
   type SupportMode, type SupportPriority, type SupportRow, type SupportStatus, ticketErrorMessage, type TicketDetail, typedEmail,
   updateTicket,
@@ -47,6 +49,9 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
   const [response, setResponse] = useState('');
   const [nextStatus, setNextStatus] = useState<SupportStatus>('completed');
   const [sendEmail, setSendEmail] = useState(true);
+  const [notifyReply, setNotifyReply] = useState(true);
+  const [pendingStatus, setPendingStatus] = useState<SupportStatus | null>(null);
+  const [notifyStatus, setNotifyStatus] = useState(true);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -56,7 +61,7 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
     setDetail(null); setLoadError(null); setTab('reply'); setNote('');
     setResponse(row.admin_response || '');
     setNextStatus(row.status === 'open' || !row.status ? 'completed' : (row.status as SupportStatus));
-    setSendEmail(true);
+    setSendEmail(true); setNotifyReply(true); setPendingStatus(null); setNotifyStatus(true);
     if (!tickets) return;
     let live = true;
     loadTicket(row.id).then((d) => { if (live) setDetail(d); }).catch((e) => { if (live) setLoadError(ticketErrorMessage(e)); });
@@ -69,7 +74,22 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
   const typed = t && isContactRow(t) ? typedEmail(t.description) : null;
   const number = isTicketNumber(t?.ticket_number) ? t!.ticket_number! : null;
 
-  const change = async (c: { status?: SupportStatus; priority?: SupportPriority; assignee?: string | null }) => {
+  /** Status changes: through the Edge Function, then the ticket is read again for the new history. */
+  const applyStatus = async (status: SupportStatus, notify: boolean) => {
+    if (!t) return;
+    setBusy(true);
+    const out = await changeTicketStatus({ id: t.id, status, notify: isNoticeStatus(status) && notify });
+    toast({ title: out.title, description: out.description, ...(out.ok ? {} : { variant: 'destructive' as const }) });
+    if (out.ok) {
+      setPendingStatus(null);
+      try { setDetail(await loadTicket(t.id)); } catch (e) { setLoadError(ticketErrorMessage(e)); }
+      announceSupportChange();
+      onChanged();
+    }
+    setBusy(false);
+  };
+
+  const change = async (c: { priority?: SupportPriority; assignee?: string | null }) => {
     if (!t) return;
     setBusy(true);
     try {
@@ -84,10 +104,11 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
     }
   };
 
+  const replyNotice = isNoticeStatus(nextStatus) && nextStatus !== t?.status;
   const saveReply = async () => {
     if (!t) return;
     setBusy(true);
-    const out = await respondToRequest({ id: t.id, response, status: nextStatus, email: sendEmail });
+    const out = await respondToRequest({ id: t.id, response, status: nextStatus, email: sendEmail, notify: replyNotice && notifyReply });
     setBusy(false);
     toast({ title: out.title, description: out.description, ...(out.ok ? {} : { variant: 'destructive' as const }) });
     if (!out.ok) return;
@@ -161,7 +182,8 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="ticket-status">Ticket status</Label>
-                  <Select value={(t.status as SupportStatus) || 'open'} disabled={busy} onValueChange={(v) => change({ status: v as SupportStatus })}>
+                  <Select value={pendingStatus ?? ((t.status as SupportStatus) || 'open')} disabled={busy}
+                    onValueChange={(v) => { setPendingStatus(v === t.status ? null : v as SupportStatus); setNotifyStatus(true); }}>
                     <SelectTrigger id="ticket-status"><SelectValue /></SelectTrigger>
                     <SelectContent>{SUPPORT_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABEL[s]}</SelectItem>)}</SelectContent>
                   </Select>
@@ -173,6 +195,38 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
                     <SelectContent>{SUPPORT_PRIORITIES.map((p) => <SelectItem key={p} value={p}>{PRIORITY_LABEL[p]}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+              </div>
+            )}
+
+            {tickets && pendingStatus && (
+              <div className="mt-3 space-y-3 rounded-md border bg-muted/40 p-3" role="group" aria-label="Confirm status change" data-testid="status-change">
+                <p className="text-sm">Change the status from {statusLabel(t.status)} to {statusLabel(pendingStatus)}?</p>
+                {isNoticeStatus(pendingStatus) && (
+                  <div className="flex items-start gap-2">
+                    <Checkbox id="status-notify" checked={notifyStatus} onCheckedChange={(v) => setNotifyStatus(v === true)} />
+                    <div>
+                      <Label htmlFor="status-notify">{NOTICE_LABEL}</Label>
+                      <p className="text-xs text-muted-foreground">
+                        One short email to their verified account email{number ? `, with ${number} in the subject` : ''}, saying it is {pendingStatus === 'closed' ? 'closed' : 'resolved'} and that they can reply.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => setPendingStatus(null)}>Cancel</Button>
+                  <Button size="sm" disabled={busy} onClick={() => applyStatus(pendingStatus, notifyStatus)}>
+                    {busy ? 'Saving…' : isNoticeStatus(pendingStatus) && notifyStatus ? 'Change status and email' : 'Change status'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {tickets && !pendingStatus && (t.status === 'completed' || t.status === 'closed') && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                <span>Replies from the requester arrive in the support@ mailbox. Reopen the ticket if they still need help.</span>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => applyStatus('open', false)}>
+                  <RotateCcw className="mr-1 h-4 w-4" aria-hidden="true" />Reopen
+                </Button>
               </div>
             )}
 
@@ -221,9 +275,20 @@ export default function TicketView({ row, mode, staff, onClose, onChanged }: Pro
                     </p>
                   </div>
                 </div>
+                {replyNotice && (
+                  <div className="flex items-start gap-2">
+                    <Checkbox id="support-notify" checked={notifyReply} onCheckedChange={(v) => setNotifyReply(v === true)} />
+                    <div>
+                      <Label htmlFor="support-notify">{NOTICE_LABEL}</Label>
+                      <p className="text-xs text-muted-foreground">With reply text and both boxes ticked, they get one email: the reply, ending with a line about the new status.</p>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-end gap-2">
                   <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-                  <Button disabled={busy} onClick={saveReply}>{busy ? 'Saving…' : sendEmail && response.trim() ? 'Save and email' : 'Save'}</Button>
+                  <Button disabled={busy} onClick={saveReply}>
+                    {busy ? 'Saving…' : (sendEmail && response.trim()) || (replyNotice && notifyReply) ? 'Save and email' : 'Save'}
+                  </Button>
                 </div>
               </TabsContent>
               <TabsContent value="note" className="space-y-3">
