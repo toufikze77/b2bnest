@@ -2,11 +2,12 @@ import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { OPERATOR, OPERATOR_NAME_AND_NUMBER } from '@/lib/operator';
 
 // HMRC P7d (9 Nov 2026): every statement here is backed by the code or the database (docs/hmrc-p7d/README.md and
 // docs/hmrc-p7/privacy-wording.md, which lists what was deliberately not published and why). No legal basis is named
 // where none is confirmed, and nothing about roles, archives or deletion timelines that isn't proven.
-export const PRIVACY_LAST_UPDATED = "21 December 2026";
+export const PRIVACY_LAST_UPDATED = "25 December 2026";
 export const PRIVACY_CONTACT = "info@b2bnest.online";
 /** Google's required statement (Google API Services User Data Policy, Limited Use), word for word. */
 export const GOOGLE_LIMITED_USE =
@@ -231,7 +232,7 @@ const PrivacyPolicy = () => {
         <Card className="bg-white shadow-lg mb-8">
           <CardContent className="p-8">
             <p className="text-lg text-gray-700 mb-6">
-              B2BNEST is operated by NG TELECOM LTD (Company No. 11626188). This Privacy Policy explains what information we collect
+              B2BNEST is operated by {OPERATOR_NAME_AND_NUMBER}. This Privacy Policy explains what information we collect
               when you use B2BNEST, how we use it, how long we keep it, and how you can download or delete it.
             </p>
             <p className="text-gray-700">If anything here is unclear, email {PRIVACY_CONTACT}.</p>
@@ -289,10 +290,10 @@ const PrivacyPolicy = () => {
           <CardContent>
             <p className="text-gray-700 mb-4">For any question about this Privacy Policy or your data, contact us:</p>
             <div className="space-y-2 text-gray-700">
-              <p><strong>NG TELECOM LTD</strong> (Company No. 11626188) trading as B2BNEST</p>
-              <p>Registered in England & Wales</p>
+              <p><strong>{OPERATOR.legalName}</strong> (Company No. {OPERATOR.companyNumber})</p>
+              <p>Registered in {OPERATOR.jurisdiction}</p>
               <p>Email: {PRIVACY_CONTACT}</p>
-              <p>Registered office: 1 St. Katharines Way, London, England, E1W 1UN</p>
+              <p>Registered office: {OPERATOR.registeredOffice}</p>
             </div>
           </CardContent>
         </Card>

@@ -6,17 +6,17 @@
 // Prices come from the plan catalogue (./plans.ts, which src/test/planCatalogue.test.ts keeps identical to
 // src/lib/plans.ts, the Pricing page). Nothing here hard-codes a price.
 import { PLAN_CATALOG } from "./plans.ts";
+import { OPERATOR } from "./operator.ts";
 
 /** The production site. Every link in every email starts with this, and has no tracking parameters. */
 export const SITE_URL = "https://www.b2bnest.online";
 
-/** Registered details, as on the Privacy Policy and Terms pages (src/pages/PrivacyPolicy.tsx). Owner: confirm before sending. */
+/** Registered details, from ./operator.ts (the same values as the Privacy Policy and Terms pages). */
 export const COMPANY = {
-  legalName: "NG TELECOM LTD",
-  companyNumber: "11626188",
-  tradingAs: "B2BNEST",
-  registeredOffice: "1 St. Katharines Way, London, England, E1W 1UN",
-  contactEmail: "support@b2bnest.online",
+  legalName: OPERATOR.legalName,
+  companyNumber: OPERATOR.companyNumber,
+  registeredOffice: OPERATOR.registeredOffice,
+  contactEmail: OPERATOR.supportEmail,
 } as const;
 
 export const BRAND = { navy: "#001A4C", blue: "#0069FF" } as const;
@@ -103,7 +103,7 @@ function footer(i: TrialEmailInput, unsub: string) {
   return {
     sentTo: `This email was sent to ${oneLine(i.to)} because you started a free trial of B2BNEST. We send at most three emails about your trial.`,
     unsub: "Don't want these emails? Unsubscribe with one click (no sign-in needed):",
-    company: `${COMPANY.legalName} (Company No. ${COMPANY.companyNumber}), trading as ${COMPANY.tradingAs}. Registered office: ${COMPANY.registeredOffice}. ${COMPANY.contactEmail}`,
+    company: `${COMPANY.legalName} (Company No. ${COMPANY.companyNumber}). Registered office: ${COMPANY.registeredOffice}. ${COMPANY.contactEmail}`,
     unsubUrl: unsub,
   };
 }

@@ -40,7 +40,9 @@ describe('supabase/functions', () => {
     ['send-document-email', ['shared_cors.ts', 'shared_demo-guard.ts', 'wse_handler.ts']],
   ])('%s flattens to the expected layout', (name, extra) => {
     const files = flattenFunction(name);
-    expect(Object.keys(files).sort()).toEqual(['handler.ts', 'index.ts', 's2e_send.ts', 'shared_mail-provider.ts', ...extra].sort());
+    // shared_operator.ts: send-2fa-email/send.ts (the shared From address) reads the operator's details for the code
+    // email's footer (docs/operator-change); these senders bundle it but do not print it.
+    expect(Object.keys(files).sort()).toEqual(['handler.ts', 'index.ts', 's2e_send.ts', 'shared_mail-provider.ts', 'shared_operator.ts', ...extra].sort());
     expect(Object.keys(files).some((f) => /smtp|mime/i.test(f))).toBe(false);
   });
 
