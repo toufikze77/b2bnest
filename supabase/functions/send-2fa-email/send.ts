@@ -3,6 +3,8 @@
 // address and answered 502, so the screen can say the code was not sent instead of waiting for an email that never comes.
 
 /** Our verified domain in Resend (DKIM and SPF verified 23 Nov 2026), the same sender as the Supabase Auth emails. */
+import { OPERATOR } from "../_shared/operator.ts";
+
 export const FROM = "B2BNEST <notifications@b2bnest.online>";
 export const SEND_FAILED = "Could not send the code. Please try again.";
 
@@ -17,7 +19,7 @@ export interface Mailer {
 export const maskEmail = (email: string) => `${email.substring(0, 3)}***@${email.split("@")[1]}`;
 
 const FOOTER = `
-          <p style="border-top: 1px solid #e3e8f0; padding-top: 16px; margin-top: 24px; font-size: 12px; line-height: 18px; color: #7a8497;">B2BNEST is a brand of NG TELECOM LTD (Company No. 11626188). This is an automated message about your B2BNEST account, so please don't reply to it.</p>`;
+          <p style="border-top: 1px solid #e3e8f0; padding-top: 16px; margin-top: 24px; font-size: 12px; line-height: 18px; color: #7a8497;">${OPERATOR.legalName} (Company No. ${OPERATOR.companyNumber}). This is an automated message about your B2BNEST account, so please don't reply to it.</p>`;
 
 export function codeEmail(type: CodeType, code: string, name?: string): { subject: string; html: string } {
   const subject = type === "verification"

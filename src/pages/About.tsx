@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import VideoTutorialSection from "@/components/media/VideoTutorialSection";
 import SEOHead from "@/components/SEOHead";
+import { OPERATOR, OPERATOR_NAME_AND_NUMBER } from '@/lib/operator';
 
 
 const About = () => {
@@ -37,7 +38,7 @@ const About = () => {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <SEOHead
         title="About B2BNest — Our Mission and Story"
-        description="B2BNest, operated by NG TELECOM LTD, builds AI-powered automation tools that help businesses streamline operations and scale efficiently."
+        description={`B2BNest, operated by ${OPERATOR.legalName}, builds AI-powered automation tools that help businesses streamline operations and scale efficiently.`}
         canonicalUrl="https://www.b2bnest.online/about"
         ogTitle="About B2BNest"
         ogDescription="Meet the team behind B2BNest — AI-powered business automation for entrepreneurs and small businesses."
@@ -57,7 +58,7 @@ const About = () => {
           </div>
           <h1 className="text-4xl font-bold text-gray-900 mb-6">About B2BNEST — AI-Powered Business Automation Solutions</h1>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-            B2BNEST is a platform operated by NG TELECOM LTD, empowering businesses with AI-powered automation solutions that streamline operations and drive efficiency.
+            B2BNEST is a platform operated by {OPERATOR.legalName}, empowering businesses with AI-powered automation solutions that streamline operations and drive efficiency.
           </p>
         </div>
 
@@ -69,7 +70,7 @@ const About = () => {
             </CardHeader>
             <CardContent>
               <p className="text-lg text-gray-700 text-center max-w-4xl mx-auto">
-                At B2BNEST, operated by NG TELECOM LTD (Company No. 11626188), we believe that every business deserves access to intelligent automation tools. 
+                At B2BNEST, operated by {OPERATOR_NAME_AND_NUMBER}, we believe that every business deserves access to intelligent automation tools. 
                 Our mission is to simplify complex business processes by providing AI-driven solutions, automation workflows, 
                 and intelligent tools that help companies operate more efficiently, reduce manual work, and focus on strategic growth.
               </p>

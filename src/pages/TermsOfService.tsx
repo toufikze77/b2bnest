@@ -1,5 +1,8 @@
 
 import Footer from "@/components/Footer";
+import { OPERATOR, OPERATOR_NAME_AND_NUMBER } from "@/lib/operator";
+
+export const TERMS_LAST_UPDATED = "25 December 2026";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const TermsOfService = () => {
@@ -53,14 +56,14 @@ const TermsOfService = () => {
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold text-gray-900 mb-4">Terms of Service</h1>
           <p className="text-lg text-gray-600">
-            Last updated: June 14, 2025
+            Last updated: {TERMS_LAST_UPDATED}
           </p>
         </div>
 
         <Card className="bg-white shadow-lg mb-8">
           <CardContent className="p-8">
             <p className="text-lg text-gray-700 mb-6">
-              These Terms of Service ("Terms") govern your use of the B2BNEST platform and services operated by NG TELECOM LTD (Company No. 11626188). 
+              These Terms of Service ("Terms") govern your use of the B2BNEST platform and services operated by {OPERATOR_NAME_AND_NUMBER}. 
               Please read these Terms carefully before using our service.
             </p>
             <p className="text-gray-700">
@@ -91,10 +94,10 @@ const TermsOfService = () => {
               If you have any questions about these Terms of Service, please contact us:
             </p>
             <div className="space-y-2 text-gray-700">
-              <p><strong>NG TELECOM LTD</strong> (Company No. 11626188) trading as B2BNEST</p>
-              <p>Registered in England & Wales</p>
+              <p><strong>{OPERATOR.legalName}</strong> (Company No. {OPERATOR.companyNumber})</p>
+              <p>Registered in {OPERATOR.jurisdiction}</p>
               <p>Email: info@b2bnest.online</p>
-              <p>Registered office: 1 St. Katharines Way, London, England, E1W 1UN</p>
+              <p>Registered office: {OPERATOR.registeredOffice}</p>
             </div>
           </CardContent>
         </Card>

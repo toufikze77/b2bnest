@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import ContactForm from '@/components/ContactForm';
 import Footer from '@/components/Footer';
+import { OPERATOR } from '@/lib/operator';
 import { useAuth } from '@/hooks/useAuth';
 import { useOptionalActiveOrganization } from '@/contexts/OrganizationContext';
 
@@ -27,9 +28,9 @@ const Contact = () => {
     {
       icon: MapPin,
       title: 'Address',
-      description: 'Visit our office',
-      value: '1 St Katharine\'s Way, London E1W 1UN',
-      action: () => window.open('https://maps.google.com/?q=1+St+Katharine\'s+Way,+London+E1W+1UN', '_blank', 'noopener,noreferrer'),
+      description: 'Our registered office',
+      value: OPERATOR.registeredOffice,
+      action: () => window.open(`https://maps.google.com/?q=${encodeURIComponent(OPERATOR.registeredOffice)}`, '_blank', 'noopener,noreferrer'),
     },
   ];
 

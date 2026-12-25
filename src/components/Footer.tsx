@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import ShareButton from "./ShareButton";
 import { useAccess } from "@/hooks/useAccess";
+import { OPERATOR, OPERATOR_NAME_AND_NUMBER } from "@/lib/operator";
 
 const Footer = () => {
   const navigate = useNavigate();
@@ -16,7 +17,6 @@ const Footer = () => {
           <div>
             <div className="mb-4">
               <span className="text-xl font-bold">B2BNEST</span>
-              <p className="text-sm text-gray-400 mt-1">A brand of NG TELECOM LTD</p>
             </div>
             <p className="text-gray-400">
               AI-powered business tools and automation for modern companies.
@@ -139,8 +139,8 @@ const Footer = () => {
             </div>
           </div>
           <div className="text-center text-gray-400">
-            <p>&copy; {new Date().getFullYear()} NG TELECOM LTD (Company No. 11626188) trading as B2BNEST. All rights reserved.</p>
-            <p className="text-sm mt-2">Registered in England & Wales. Registered office: 1 St. Katharines Way, London, England, E1W 1UN</p>
+            <p>&copy; {new Date().getFullYear()} {OPERATOR_NAME_AND_NUMBER}. All rights reserved.</p>
+            <p className="text-sm mt-2">Registered in {OPERATOR.jurisdiction}. Registered office: {OPERATOR.registeredOffice}</p>
           </div>
         </div>
       </div>

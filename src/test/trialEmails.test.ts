@@ -80,15 +80,16 @@ describe('trial emails: honest copy', () => {
       expect(m.text, kind).toContain('This email was sent to person@example.test because you started a free trial of B2BNEST.');
       expect(m.text).toContain('We send at most three emails about your trial.');
       expect(m.text).toContain('Unsubscribe with one click');
-      expect(m.text).toContain(`${COMPANY.legalName} (Company No. ${COMPANY.companyNumber}), trading as B2BNEST. Registered office: ${COMPANY.registeredOffice}.`);
+      expect(m.text).toContain(`${COMPANY.legalName} (Company No. ${COMPANY.companyNumber}). Registered office: ${COMPANY.registeredOffice}.`);
+      expect(m.text).not.toMatch(/trading as|a brand of/i);
     }
   });
 
   it('company details match the legal pages (nothing invented)', async () => {
-    const fs = await import('node:fs');
-    const privacy = fs.readFileSync('src/pages/PrivacyPolicy.tsx', 'utf8');
-    expect(privacy).toContain(`${COMPANY.legalName}</strong> (Company No. ${COMPANY.companyNumber})`);
-    expect(privacy).toContain(`Registered office: ${COMPANY.registeredOffice}`);
+    // The pages read src/lib/operator.ts; the emails read supabase/functions/_shared/operator.ts. Same values.
+    const { OPERATOR } = await import('@/lib/operator');
+    expect(COMPANY).toEqual({ legalName: OPERATOR.legalName, companyNumber: OPERATOR.companyNumber,
+      registeredOffice: OPERATOR.registeredOffice, contactEmail: OPERATOR.supportEmail });
   });
 
   it('no fake urgency, countdown pressure, discounts or scarcity', () => {
