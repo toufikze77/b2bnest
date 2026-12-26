@@ -1,14 +1,15 @@
-import { PLANS } from '@/lib/plans';
+import { PLANS, type Plan } from '@/lib/plans';
 
 /**
- * Cost comparison on the homepage: B2BNEST Business (flat) against two per-user products, at a team size of 10 to 50.
- * Benchmarks are published list prices as of December 2026, before add-ons. Sources are linked on the page and listed
- * in docs/homepage-rebuild/README.md. Change a figure here only with a new source and date.
+ * Cost comparison on the homepage: B2BNEST (the plan that covers the team) against two per-user products, for a team
+ * of 1 to 100 (the Scale plan's size). Benchmarks are published list prices, checked December 2026, before add-ons.
+ * Sources are linked on the page and listed in docs/homepage-rebuild/README.md. Change a figure only with a new
+ * source and date.
  */
 export const USD_PER_GBP = 1.27;
 export const BENCHMARK_DATE = 'December 2026';
-export const MIN_TEAM = 10;
-export const MAX_TEAM = 50;
+export const MIN_TEAM = 1;
+export const MAX_TEAM = Math.max(...PLANS.map((p) => p.users));
 
 export interface Benchmark {
   id: string;
@@ -36,11 +37,13 @@ export const BENCHMARKS: Benchmark[] = [
   },
 ];
 
-export const BUSINESS = PLANS.find((p) => p.id === 'professional')!;
-
 /** Monthly list price in US dollars for a team. */
 export const benchmarkUsd = (b: Benchmark, users: number) => b.usdPerUser * users;
 /** The same in pounds, converted at USD_PER_GBP and rounded to the nearest pound. */
 export const usdToGbp = (usd: number) => Math.round(usd / USD_PER_GBP);
-/** B2BNEST Business is flat: the same price for any team size the plan covers. */
-export const b2bnestGbp = (_users: number) => BUSINESS.monthly;
+
+/** The smallest plan whose terms cover the team: Solo at 1, Business up to 50, Scale up to 100. */
+export const planForTeam = (users: number): Plan =>
+  [...PLANS].sort((a, b) => a.users - b.users).find((p) => users <= p.users) ?? PLANS[PLANS.length - 1];
+/** B2BNEST's monthly price for that plan: flat, whatever the team size within it. */
+export const b2bnestGbp = (users: number) => planForTeam(users).monthly;

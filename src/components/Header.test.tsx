@@ -57,11 +57,11 @@ describe('public header spacing (Phase 16)', () => {
     expect(screen.queryByText('Sam Taylor')).toBeNull();
   });
 
-  it('signed out: Sign In and Sign Up are shown', () => {
+  it('signed out: Sign In and Start free trial are shown', () => {
     signedIn = false;
     renderHeader();
     expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign Up' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start free trial' })).toHaveAttribute('href', '/auth?mode=signup');
     signedIn = true;
   });
 });

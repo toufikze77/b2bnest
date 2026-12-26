@@ -79,7 +79,7 @@ describe('/business-resources (public)', () => {
     expect(screen.getByText(/After 14 days you choose a plan to continue/)).toBeInTheDocument();
   });
 
-  it('is in the sitemap, llms.txt, the router, nav, footer and homepage', () => {
+  it('is in the sitemap, llms.txt, the router, nav and footer', () => {
     const root = path.resolve(__dirname, '../..');
     const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
     expect(read('public/sitemap.xml')).toContain('<loc>https://www.b2bnest.online/business-resources</loc>');
@@ -87,6 +87,6 @@ describe('/business-resources (public)', () => {
     expect(read('src/App.tsx')).toContain('<Route path="/business-resources" element={<BusinessResourcesPage />} />');
     expect(read('src/components/Header.tsx').match(/to="\/business-resources"/g)).toHaveLength(2);
     expect(read('src/components/Footer.tsx')).toContain("navigate('/business-resources')");
-    expect(read('src/pages/Index.tsx')).toContain('to="/business-resources"');
+    // The homepage block was removed in the marketing rebuild (docs/homepage-rebuild); the footer link stays.
   });
 });

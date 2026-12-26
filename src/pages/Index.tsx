@@ -1,46 +1,69 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchProvider } from "@/contexts/SearchContext";
 import HeroSection from "@/components/HeroSection";
 import SEOHead from "@/components/SEOHead";
 import AdvancedSEOSchema from "@/components/AdvancedSEOSchema";
-import CTASection from "@/components/CTASection";
 import Footer from "@/components/Footer";
 import AIDocumentAssistant from "@/components/AIDocumentAssistant";
-import LiveCostSavingsCalculator from "@/components/LiveCostSavingsCalculator";
-import ProductShots from "@/components/home/ProductShots";
-import { BuiltForTeams, HowItWorks, PriceStrip, WhatWorksToday, WhoRunsIt } from "@/components/home/HomeSections";
-import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/homepage";
+import { Button } from "@/components/ui/button";
+import { HOME_DESCRIPTION, HOME_TITLE, REPLACED_TOOLS, REPLACE_LINE, SIGN_UP_PATH } from "@/lib/homepage";
+import { cn } from "@/lib/utils";
 
-// The homepage for owner-led businesses of 10 to 50 people (docs/homepage-rebuild/README.md).
+// Below the first screen: one lazy chunk (docs/homepage-rebuild/README.md).
+const HomeBelowFold = lazy(() => import("@/components/home/HomeBelowFold"));
+
+const ReplaceStrip = () => (
+  <section aria-labelledby="home-replace" className="border-y border-border bg-card px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <h2 id="home-replace" className="text-xl font-semibold text-foreground">{REPLACE_LINE}</h2>
+      <ul aria-label="Tools B2BNEST replaces" className="flex flex-wrap gap-2">
+        {REPLACED_TOOLS.map((t) => (
+          <li key={t} className="rounded-full border border-border bg-muted/60 px-3 py-1 text-sm text-foreground">{t}</li>
+        ))}
+      </ul>
+    </div>
+  </section>
+);
+
+/** Phones only: a slim trial bar once the hero has scrolled out of view. */
+const MobileCtaBar = ({ visible }: { visible: boolean }) => (
+  <div
+    aria-hidden={!visible}
+    className={cn(
+      'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 py-3 pl-4 pr-24 backdrop-blur sm:hidden',
+      'motion-safe:transition-transform motion-safe:duration-300',
+      visible ? 'translate-y-0' : 'pointer-events-none translate-y-full',
+    )}
+  >
+    <Button asChild className="h-11 w-full">
+      <Link to={SIGN_UP_PATH} tabIndex={visible ? 0 : -1}>Start free trial</Link>
+    </Button>
+  </div>
+);
+
 const IndexContent = () => {
+  const heroRef = useRef<HTMLElement>(null);
+  const [heroGone, setHeroGone] = useState(false);
+
+  useEffect(() => {
+    if (!heroRef.current || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setHeroGone(!e.isIntersecting));
+    io.observe(heroRef.current);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-16 sm:pb-0">
       <SEOHead title={HOME_TITLE} description={HOME_DESCRIPTION} canonicalUrl="https://www.b2bnest.online/" />
       <AdvancedSEOSchema page="home" />
-      <HeroSection />
-      <ProductShots />
-      <HowItWorks />
-      <PriceStrip />
-
-      {/* Official GOV.UK guidance (no sign-in) */}
-      <section aria-labelledby="home-resources" className="px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-start gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 id="home-resources" className="text-lg font-semibold text-foreground">Free resources for UK small businesses</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Official GOV.UK guidance on starting up, VAT, PAYE and employing people. No account needed.</p>
-          </div>
-          <Link to="/business-resources" className="inline-flex h-10 shrink-0 items-center rounded-md border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
-            Browse resources
-          </Link>
-        </div>
-      </section>
-
-      <BuiltForTeams />
-      <LiveCostSavingsCalculator />
-      <WhatWorksToday />
-      <WhoRunsIt />
-      <CTASection />
+      <HeroSection ref={heroRef} />
+      <ReplaceStrip />
+      <Suspense fallback={<div className="min-h-[100vh]" aria-busy="true" />}>
+        <HomeBelowFold />
+      </Suspense>
       <Footer />
+      <MobileCtaBar visible={heroGone} />
 
       {/* AI Document Assistant - Always visible */}
       <AIDocumentAssistant />

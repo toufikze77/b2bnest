@@ -47,7 +47,7 @@ const Header = () => {
   };
 
   return (
-    <header className="bg-white dark:bg-card shadow-sm border-b border-border">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur dark:bg-card/95 shadow-sm border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className={HEADER_ROW_CLASS} data-testid="header-row">
           {/* Logo */}
@@ -94,7 +94,7 @@ const Header = () => {
           </nav>
 
           {/* Company, Dashboard, More, theme and account */}
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             {user && (
               // Capped so the company name truncates instead of pushing the menu into the logo.
               <div className="hidden 2xl:block [&_[role=combobox]]:w-[150px] [&_[role=combobox]>span]:block [&_[role=combobox]>span]:min-w-0 [&_[role=combobox]>span]:truncate">
@@ -212,11 +212,9 @@ const Header = () => {
                     Sign In
                   </Button>
                 </Link>
-                <Link to="/auth?mode=signup">
-                  <Button size="sm" className="bg-primary hover:bg-primary/90 animate-pulse">
-                    Sign Up
-                  </Button>
-                </Link>
+                <Button asChild size="sm" className="bg-primary hover:bg-primary/90">
+                  <Link to="/auth?mode=signup" aria-label="Start free trial"><span className="sm:hidden">Free trial</span><span className="hidden sm:inline">Start free trial</span></Link>
+                </Button>
               </div>
             )}
 

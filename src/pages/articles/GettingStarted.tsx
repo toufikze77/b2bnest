@@ -41,7 +41,7 @@ const GettingStarted = () => {
               <div>
                 <h3 className="font-semibold mb-2">1. Sign Up</h3>
                 <p className="text-muted-foreground mb-2">
-                  Visit <Link to="/auth" className="text-primary hover:underline">b2bnest.online/auth</Link> and click "Sign Up"
+                  Visit <Link to="/auth" className="text-primary hover:underline">b2bnest.online/auth</Link> and click "Start free trial"
                 </p>
                 <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-4">
                   <li>Enter your email address and create a strong password</li>
