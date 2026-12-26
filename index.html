@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <title>B2BNest — Affordable Business Tools &amp; Free AI</title>
+    <title>B2BNEST: one workspace for teams of 10 to 50, from £59 a month</title>
     <link rel="icon" href="/brand/svg/b2bnest-mark-color.svg" type="image/svg+xml">
     <link rel="icon" href="/brand/png/b2bnest-mark-color-64w.png" type="image/png" sizes="64x64">
     <meta charset="UTF-8" />
@@ -33,9 +33,9 @@
     <link rel="canonical" href="https://www.b2bnest.online/">
 
     <!-- Primary Meta -->
-    <meta name="title" content="B2BNest — Affordable Business Tools & Free AI">
-    <meta name="description" content="Free and affordable business tools in one platform: AI documents, CRM, invoicing, and financial tracking for modern entrepreneurs.">
-    <meta name="keywords" content="affordable business tools, free business tools, free CRM, free project management, free invoice generator, affordable SaaS">
+    <meta name="title" content="B2BNEST: one workspace for teams of 10 to 50, from £59 a month">
+    <meta name="description" content="Quotes, projects, invoices and CRM in one workspace. £59 a month for up to 50 team members, flat. 14-day free trial, no card needed. UK company.">
+    <meta name="keywords" content="CRM and invoicing for small teams, project and invoicing software UK, quotes and invoices with VAT number, team workspace for small businesses, project management for agencies">
     <meta name="author" content="B2BNest">
 
     <!-- Open Graph -->
@@ -43,16 +43,16 @@
     <meta property="og:site_name" content="B2BNest">
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="https://www.b2bnest.online/">
-    <meta property="og:title" content="B2BNest — Affordable Business Tools &amp; Free AI">
-    <meta property="og:description" content="Free and affordable business tools in one platform: AI documents, CRM, invoicing, and financial tracking for modern entrepreneurs.">
+    <meta property="og:title" content="B2BNEST: one workspace for teams of 10 to 50, from £59 a month">
+    <meta property="og:description" content="Quotes, projects, invoices and CRM in one workspace. £59 a month for up to 50 team members, flat. 14-day free trial, no card needed. UK company.">
     <meta property="og:image" content="https://www.b2bnest.online/og-image.jpg">
-    <meta property="og:image:alt" content="B2BNest — affordable business tools, CRM, invoicing and free AI">
+    <meta property="og:image:alt" content="B2BNEST: one workspace for quotes, projects, invoices and CRM">
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://www.b2bnest.online/">
-    <meta name="twitter:title" content="B2BNest — Affordable Business Tools &amp; Free AI">
-    <meta name="twitter:description" content="Free and affordable business tools in one platform: AI documents, CRM, invoicing, and financial tracking for modern entrepreneurs.">
+    <meta name="twitter:title" content="B2BNEST: one workspace for teams of 10 to 50, from £59 a month">
+    <meta name="twitter:description" content="Quotes, projects, invoices and CRM in one workspace. £59 a month for up to 50 team members, flat. 14-day free trial, no card needed. UK company.">
     <meta name="twitter:image" content="https://www.b2bnest.online/og-image.jpg">
     <meta name="twitter:site" content="@B2BNest">
     <meta name="twitter:creator" content="@B2BNest">
@@ -67,7 +67,7 @@
       "@type": "WebSite",
       "name": "B2BNest",
       "url": "https://www.b2bnest.online/",
-      "description": "Affordable business tools and free AI-powered solutions for modern entrepreneurs",
+      "description": "One workspace for owner-led businesses of 10 to 50 people: quotes, projects, invoices and CRM for one flat price",
       "sameAs": [
         "https://twitter.com/B2BNest",
         "https://www.linkedin.com/company/b2bnest"
@@ -83,7 +83,7 @@
       "name": "B2BNest",
       "url": "https://www.b2bnest.online/",
       "logo": "https://www.b2bnest.online/lovable-uploads/86c25eed-4258-4e9e-9fd3-c368f065e452.png",
-      "description": "Provider of affordable business tools and free AI-powered solutions for entrepreneurs and small businesses",
+      "description": "UK company that runs B2BNEST, one workspace for quotes, projects, invoices and CRM for businesses of 10 to 50 people",
       "contactPoint": {
         "@type": "ContactPoint",
         "contactType": "customer service",
@@ -132,7 +132,23 @@
 </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static fallback for crawlers and no-JavaScript visitors; React replaces it on mount. Keep in step with
+           src/lib/homepage.ts and src/lib/plans.ts (src/pages/Index.test.tsx checks the h1 and the prices). -->
+      <main>
+        <h1>Run your whole team in one workspace, for one flat price.</h1>
+        <p>Quotes, projects, invoices, contacts and notes in one place. Business is £59 a month for up to 50 team members, not per user.</p>
+        <ul>
+          <li>Solo: £19 a month</li>
+          <li>Business: £59 a month</li>
+          <li>Scale: £89 a month</li>
+        </ul>
+        <p>14-day free trial. No card needed. Annual billing gives 2 months free.</p>
+        <nav aria-label="Main pages">
+          <a href="/pricing">Pricing</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a>
+        </nav>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
