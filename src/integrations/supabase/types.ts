@@ -590,6 +590,7 @@ export type Database = {
           email: string
           id: string
           industry: string | null
+          ip_hash: string | null
           message: string
           phone: string | null
           priority: string | null
@@ -608,6 +609,7 @@ export type Database = {
           email: string
           id?: string
           industry?: string | null
+          ip_hash?: string | null
           message: string
           phone?: string | null
           priority?: string | null
@@ -625,6 +627,7 @@ export type Database = {
           email?: string
           id?: string
           industry?: string | null
+          ip_hash?: string | null
           message?: string
           phone?: string | null
           priority?: string | null
@@ -1339,6 +1342,37 @@ export type Database = {
         }
         Relationships: []
       }
+      email_send_log: {
+        Row: {
+          created_at: string
+          id: number
+          kind: string
+          organization_id: string | null
+          recipient_count: number
+          subject_id: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          kind: string
+          organization_id?: string | null
+          recipient_count: number
+          subject_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          kind?: string
+          organization_id?: string | null
+          recipient_count?: number
+          subject_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           amount: number
@@ -1427,12 +1461,17 @@ export type Database = {
       feedback_requests: {
         Row: {
           admin_response: string | null
+          assignee_id: string | null
           category: string
+          closed_at: string | null
           created_at: string
           description: string
+          first_response_at: string | null
           id: string
           priority: string
+          resolved_at: string | null
           status: string
+          ticket_number: string
           title: string
           type: string
           updated_at: string
@@ -1441,12 +1480,17 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_response?: string | null
+          assignee_id?: string | null
           category: string
+          closed_at?: string | null
           created_at?: string
           description: string
+          first_response_at?: string | null
           id?: string
           priority?: string
+          resolved_at?: string | null
           status?: string
+          ticket_number: string
           title: string
           type: string
           updated_at?: string
@@ -1454,12 +1498,17 @@ export type Database = {
         }
         Update: {
           admin_response?: string | null
+          assignee_id?: string | null
           category?: string
+          closed_at?: string | null
           created_at?: string
           description?: string
+          first_response_at?: string | null
           id?: string
           priority?: string
+          resolved_at?: string | null
           status?: string
+          ticket_number?: string
           title?: string
           type?: string
           updated_at?: string
@@ -2006,6 +2055,7 @@ export type Database = {
           client_name: string | null
           company_address: string | null
           company_name: string | null
+          company_vat_number: string | null
           created_at: string
           currency: string | null
           due_date: string | null
@@ -2035,6 +2085,7 @@ export type Database = {
           client_name?: string | null
           company_address?: string | null
           company_name?: string | null
+          company_vat_number?: string | null
           created_at?: string
           currency?: string | null
           due_date?: string | null
@@ -2063,6 +2114,7 @@ export type Database = {
           client_name?: string | null
           company_address?: string | null
           company_name?: string | null
+          company_vat_number?: string | null
           created_at?: string
           currency?: string | null
           due_date?: string | null
@@ -3382,6 +3434,45 @@ export type Database = {
           },
         ]
       }
+      organization_business_details: {
+        Row: {
+          business_address: string | null
+          business_name: string | null
+          created_at: string
+          organization_id: string
+          updated_at: string
+          updated_by: string | null
+          vat_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_address?: string | null
+          business_name?: string | null
+          created_at?: string
+          organization_id: string
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string | null
+        }
+        Update: {
+          business_address?: string | null
+          business_name?: string | null
+          created_at?: string
+          organization_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_business_details_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_invitations: {
         Row: {
           accepted_at: string | null
@@ -4369,6 +4460,45 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_ticket_events: {
+        Row: {
+          actor_id: string | null
+          body: string | null
+          created_at: string
+          id: string
+          kind: string
+          meta: NonNullable<Json>
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          meta?: NonNullable<Json>
+          ticket_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          meta?: NonNullable<Json>
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_ticket_events_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "feedback_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_tools: {
         Row: {
           category: string
@@ -5022,6 +5152,7 @@ export type Database = {
           client_name: string | null
           company_address: string | null
           company_name: string | null
+          company_vat_number: string | null
           created_at: string
           currency: string | null
           id: string
@@ -5046,6 +5177,7 @@ export type Database = {
           client_name?: string | null
           company_address?: string | null
           company_name?: string | null
+          company_vat_number?: string | null
           created_at?: string
           currency?: string | null
           id?: string
@@ -5069,6 +5201,7 @@ export type Database = {
           client_name?: string | null
           company_address?: string | null
           company_name?: string | null
+          company_vat_number?: string | null
           created_at?: string
           currency?: string | null
           id?: string
@@ -7663,8 +7796,46 @@ export type Database = {
         Returns: boolean
       }
       admin_social_stats: { Args: { _limit?: number }; Returns: Json }
-      admin_support_overview: {
-        Args: { _limit?: number; _offset?: number; _status?: string }
+      admin_support_overview:
+        | {
+            Args: { _limit?: number; _offset?: number; _status?: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _limit: number
+              _offset: number
+              _source: string
+              _status: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _assignee: string
+              _limit: number
+              _offset: number
+              _priority: string
+              _search: string
+              _source: string
+              _status: string
+            }
+            Returns: Json
+          }
+      admin_support_staff: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_support_ticket: { Args: { _id: string }; Returns: Json }
+      admin_support_ticket_note: {
+        Args: { _body: string; _id: string }
+        Returns: Json
+      }
+      admin_support_ticket_update: {
+        Args: {
+          _assignee: string
+          _id: string
+          _priority: string
+          _set_assignee: boolean
+          _status: string
+        }
         Returns: Json
       }
       admin_system_health: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -8416,6 +8587,28 @@ export type Database = {
           used: number
         }[]
       }
+      organization_business_details_get: {
+        Args: { p_organization_id: string }
+        Returns: Json
+      }
+      organization_business_details_set:
+        | {
+            Args: {
+              p_business_address: string
+              p_business_name: string
+              p_organization_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_business_address: string
+              p_business_name: string
+              p_organization_id: string
+              p_vat_number: string
+            }
+            Returns: Json
+          }
       organization_region_get: { Args: { p_org: string }; Returns: Json }
       organization_region_set: {
         Args: {
