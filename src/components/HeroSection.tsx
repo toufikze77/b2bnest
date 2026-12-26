@@ -1,79 +1,27 @@
-
-import SmartSearch from "@/components/SmartSearch";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { HERO_EYEBROW, HERO_H1, HERO_SUB, SIGN_UP_PATH, TRIAL_CTA, TRUST_LINE } from "@/lib/homepage";
 
-interface HeroSectionProps {
-  onSearch: (query: string) => void;
-}
-
-const HeroSection = ({ onSearch }: HeroSectionProps) => {
+// The homepage hero: one customer, one promise, one action. The Privacy Policy and Terms links live in the footer
+// (real links, reachable without signing in); the tool search lives on /business-tools.
+const HeroSection = () => {
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto text-center">
-        <h1 className="text-5xl font-bold text-gray-900 mb-6">
-          Your Unified AI-Powered <span className="text-blue-600">Business Operations Hub</span>
+    <section aria-labelledby="home-hero" className="px-4 pb-16 pt-16 sm:px-6 sm:pt-20 lg:px-8">
+      <div className="mx-auto max-w-4xl text-center">
+        <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-brand-blue">{HERO_EYEBROW}</p>
+        <h1 id="home-hero" className="text-balance text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+          {HERO_H1}
         </h1>
-        <p className="text-xl text-gray-600 mb-6 max-w-3xl mx-auto">
-          Run your entire business from one secure workspace. CRM, projects, invoicing, payroll, cash flow, contracts, AI business advisor and integrations — all synced across your organization for a complete, real-time overview.
-        </p>
-        <div className="flex justify-center gap-4 mb-8">
-          <div className="bg-purple-100 text-purple-800 px-4 py-2 rounded-full font-semibold">
-            🤖 AI-Powered
-          </div>
-          <div className="bg-blue-100 text-blue-800 px-4 py-2 rounded-full font-semibold">
-            ⚡ All-in-One Solution
-          </div>
+        <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl">{HERO_SUB}</p>
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+          <Button asChild size="lg" className="h-12 w-full bg-brand-blue px-8 text-base text-white hover:bg-brand-blue/90 sm:w-auto">
+            <Link to={SIGN_UP_PATH}>{TRIAL_CTA}</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="h-12 w-full px-8 text-base sm:w-auto">
+            <Link to="/pricing">See pricing</Link>
+          </Button>
         </div>
-        
-        {/* Smart Search Bar */}
-        <div className="mb-8">
-          <SmartSearch onSearch={onSearch} placeholder="Search business tools, CRM, invoicing, finance..." unified={true} />
-        </div>
-        
-        {/* Quick Links */}
-        <div className="flex justify-center gap-6 mb-8">
-          <a
-            href="https://www.linkedin.com/company/b2bnest"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 py-2 rounded-xl font-bold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 hover:from-blue-700 hover:to-blue-800"
-          >
-            <span className="flex items-center gap-2">
-              💼 LinkedIn
-            </span>
-            <div className="absolute inset-0 bg-white/20 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-          </a>
-          <a
-            href="https://twitter.com/B2BNEST"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative bg-gradient-to-r from-gray-800 to-black text-white px-4 py-2 rounded-xl font-bold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 hover:from-black hover:to-gray-900"
-          >
-            <span className="flex items-center gap-2">
-              X @B2BNEST
-            </span>
-            <div className="absolute inset-0 bg-white/20 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-          </a>
-        </div>
-        
-        {/* Legal Links for Google Verification */}
-        <div className="mt-8 pt-4 border-t border-gray-200">
-          <p className="text-sm text-gray-700 mb-2">Legal & Compliance</p>
-          <div className="flex justify-center gap-6 text-sm">
-            <Link 
-              to="/privacy" 
-              className="text-blue-700 hover:text-blue-900 font-medium hover:underline"
-            >
-              Privacy Policy
-            </Link>
-            <Link 
-              to="/terms" 
-              className="text-blue-700 hover:text-blue-900 font-medium hover:underline"
-            >
-              Terms of Service
-            </Link>
-          </div>
-        </div>
+        <p className="mt-4 text-sm text-muted-foreground">{TRUST_LINE}</p>
       </div>
     </section>
   );

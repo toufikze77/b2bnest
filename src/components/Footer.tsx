@@ -137,6 +137,20 @@ const Footer = () => {
               <span className="text-gray-400 text-sm">Share B2BNEST:</span>
               <ShareButton variant="outline" size="sm" />
             </div>
+            <ul aria-label="B2BNEST on social media" className="flex items-center gap-6 text-sm text-gray-400">
+              <li>
+                <a href="https://www.linkedin.com/company/b2bnest" target="_blank" rel="noopener noreferrer"
+                  className="hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+                  LinkedIn
+                </a>
+              </li>
+              <li>
+                <a href="https://twitter.com/B2BNEST" target="_blank" rel="noopener noreferrer"
+                  className="hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+                  X @B2BNEST
+                </a>
+              </li>
+            </ul>
           </div>
           <div className="text-center text-gray-400">
             <p>&copy; {new Date().getFullYear()} {OPERATOR_NAME_AND_NUMBER}. All rights reserved.</p>

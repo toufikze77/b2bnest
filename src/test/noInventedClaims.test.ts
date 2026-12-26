@@ -42,7 +42,8 @@ const BANNED: { what: string; re: RegExp; allow?: RegExp }[] = [
   // "coming soon" line is gone too and there is no exception left.
   // HMRC hide switch (owner decision, 9 Nov 2026): the one exact sentence shown while HMRC is hidden from customers
   // (src/lib/hmrcAccess.ts HMRC_COMING_SOON). No date, no other promise.
-  { what: '"coming soon" promise', re: /coming soon/i, allow: /'Sending VAT returns to HMRC straight from B2BNEST is coming soon\. You can still prepare your figures and download them\.'/ },
+  // Homepage rebuild (owner request, Dec 2026): one exact honesty line on the homepage (src/components/home/HomeSections.tsx).
+  { what: '"coming soon" promise', re: /coming soon/i, allow: /'Sending VAT returns to HMRC straight from B2BNEST is coming soon\. You can still prepare your figures and download them\.'|'Coming soon: a client portal and online payment links\.'/ },
   // Phase 25: two-step sign-in is real now; the old "not active yet" wording must not come back anywhere.
   { what: 'stale "two-step not active" wording', re: /two-step sign-in is not active|not active yet\. Signing in needs only|TWO_STEP_NOT_ACTIVE|TWO_STEP_COMING_SOON/i },
   { what: 'unbuilt collaboration / payroll / VAT claim', re: /video conferenc|team chat|P45 and P60 generation|Workplace pension compliance|Student loan deductions|Statutory payments \(SSP, SMP, SPP\)<|Flat Rate Scheme support|Reverse charge transactions|Internal rate of return|auto-calculates based on your data|Connect your first account|mentioned you|Powered by GPT-4|would be calculated here in production|planned, not available/i, allow: /There is no team chat/ },
