@@ -1,96 +1,135 @@
-# Homepage rebuild: teams of 10 to 50
+# Homepage rebuild: the full marketing homepage
 
-The homepage now speaks to one customer: owner-led businesses with 10 to 50 employees (agencies, consultancies,
-recruiters, IT services, contractors), UK first. It makes one promise (one workspace for the whole team, one flat
-price) and asks for one action (start the 14-day trial). No Supabase SQL, Edge Function, Stripe code, plan constant or
-pricing logic changed.
+This replaces the earlier 10-to-50 homepage (PR 146). The homepage now speaks to everyone B2BNEST serves (freelancers,
+small businesses and growing teams, UK first, worldwide audience). It explains the product quickly, shows the price
+and pushes one action: start the 14-day trial. The 10-to-50 segment gets its own campaign page later.
+
+No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Google OAuth consent screen changed.
 
 ## What changed
 
-| Area | Now |
+### Page order (`src/pages/Index.tsx`, sections in `src/components/home/`)
+
+| # | Section | Notes |
+| --- | --- | --- |
+| 1 | Hero (`HeroSection.tsx`) | H1, sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", three trust chips. The right side is a layered sample-data preview: pipeline, invoice and project card. |
+| 2 | Replace strip | "Stop paying per user for five separate tools." and five category chips. |
+| 3 | Feature showcase | Radix tabs (arrow keys, Home and End) with six tabs. Each tab has a heading, three confirmed bullets and a sample-data preview. |
+| 4 | How it works | Four steps: lead, quote, project, paid invoice. |
+| 5 | Who it is for | Solo, Business and Scale cards with prices from `PLANS`, then sector chips. These are plain cards, because no `/for/*` route exists yet (`AUDIENCE_ROUTES_LIVE`; a test checks it against `App.tsx`). |
+| 6 | Cost comparison (`LiveCostSavingsCalculator.tsx`) | A 1 to 100 slider showing the plan for the team size (Solo at 1, Business from 2 to 50, Scale from 51 to 100). The maths is in `src/lib/costComparison.ts`. |
+| 7 | Pricing strip | Plans from `PLANS`, with Business highlighted. A monthly/annual switch, the same `Switch` control and 10x annual rule as `/pricing`. Team members, admins and AI credits are shown as numbers, with the seat-limits note and a link to `/pricing`. |
+| 8 | Trust and control | Four confirmed cards. |
+| 9 | Quick tools | Six tools that open without an account, plus a link to `/business-tools`. |
+| 10 | FAQ | A Radix accordion with 9 questions. The brief said 8 but listed 9 topics, so all 9 are kept. The `FAQPage` JSON-LD is built from the same `HOME_FAQ` array. |
+| 11 | Company line | Two sentences and the operator line from `src/lib/operator.ts`. |
+| 12 | Final CTA (`CTASection.tsx`) | "Try everything for 14 days.", "Start 14-day free trial", "Talk to us" (`/contact`) and the trial line. |
+
+### Design, motion and performance
+
+- **Layout:** a 1200px max width on a 12-column grid. Section backgrounds alternate between base, `bg-muted/40` and a navy-to-primary gradient band.
+- **Cards:** consistent `rounded-2xl` cards. Theme tokens only, no hard-coded greys in the new sections.
+- **Header (`Header.tsx`, every public page):**
+  - it is sticky;
+  - "Sign Up" is now "Start free trial" ("Free trial" on phones, same accessible name), with no pulse animation and no button nested inside a link;
+  - the article `GettingStarted.tsx` now says "Start free trial".
+- **Mobile CTA bar:** once the hero scrolls out of view, phones get a slim "Start free trial" bar. It leaves room for the help button.
+- **Motion:** `Reveal` fades and slides sections in on scroll, and cards lift on hover. Only opacity and transform change, so nothing shifts the layout. Both use `motion-safe:`, so they are off under `prefers-reduced-motion`.
+- **Lazy loading:** everything below the replace strip loads as one lazy chunk (`HomeBelowFold`). There are no images on the page, and no new dependencies.
+- **Footer headings:** changed from `h4` to `h2` (same look), so the page's heading order has no skipped level.
+
+### SEO
+
+- **Title:** `B2BNEST: CRM, projects and invoicing in one workspace, from £19/month` (69 characters, as given).
+- **Description:** 147 characters.
+- **`index.html`:**
+  - the same title and description, og and twitter text;
+  - new keywords;
+  - JSON-LD descriptions updated;
+  - the static FAQ JSON-LD was removed. It described free tools and was not visible on the page. The visible FAQ's JSON-LD now comes from `AdvancedSEOSchema`.
+- **Static fallback in `#root`:** the h1, sub line, three prices and key links. A test keeps it in step with the hero.
+- **`AdvancedSEOSchema`:**
+  - offers are quick tools (£0) plus Solo, Business and Scale in GBP from `PLANS`;
+  - the FAQPage block is added on the homepage only.
+- **`public/llms.txt`:** the intro sentence is refreshed. Prices are unchanged.
+
+## Wording changed from the brief
+
+**"An AI assistant that asks before it acts" could not be confirmed.**
+- The assistant (`supabase/functions/ai-assistant`) only answers and drafts. It writes nothing but its own conversation history and insights.
+- It never creates or changes business records, and nothing in the repo lets it propose an action for approval. So there is nothing for it to ask about.
+
+The page therefore says instead:
+- **Hero:** "an AI assistant that suggests but never changes your records";
+- **Description:** "an AI that only suggests";
+- **Trust card:** "The AI suggests but never changes your records".
+
+## Old homepage pieces no longer used
+
+| Component | Used elsewhere? |
 | --- | --- |
-| Hero (`src/components/HeroSection.tsx`) | Eyebrow, the new H1 and sub line, "Start 14-day free trial" (`/auth?mode=signup`, the route the Header and Pricing page already use), "See pricing" (`/pricing`), and the trust line. No props, search, emoji, social buttons or legal block. |
-| How it works | Four steps: lead, quote, project, invoice (paid). |
-| Price strip | Solo, Business (highlighted), Scale, built from `PLANS` in `src/lib/plans.ts`. Has a monthly/annual switch, the same `Switch` control as `PricingPlans`, plus a "Start free trial" button for each plan and the seat-limits note. |
-| UK resources | The same block, smaller, below the price strip. |
-| Built for teams | Five confirmed items (see below), with lucide icons. |
-| Cost comparison (`LiveCostSavingsCalculator.tsx`) | A team-size slider (10 to 50) comparing two per-user benchmarks with B2BNEST Business at £59 flat. The figures and maths are in `src/lib/costComparison.ts`. |
-| What works today | A short live list, plus "Coming soon: a client portal and online payment links." No HMRC mention. |
-| Who runs it | Two sentences, plus the operator line from `src/lib/operator.ts`. |
-| Final CTA (`CTASection.tsx`) | "Try it with your team for 14 days.", with the same button and trust line. |
-| `ProductShots` | Renders `public/screenshots/<file>` only for entries in `PRODUCT_SHOTS` (`src/lib/productShots.ts`), which is empty. No mockups. |
-| Footer | LinkedIn and X links, the same URLs as the old hero. Privacy and Terms are unchanged. |
-| SEO | New title and description (`src/lib/homepage.ts`), the same in `index.html`, including og and twitter. The keywords are replaced, and the "free AI-powered" JSON-LD descriptions are rewritten. `AdvancedSEOSchema` offers are now quick tools (£0) plus Solo £19, Business £59 and Scale £89, all in GBP, read from `PLANS`. |
-| `public/llms.txt` | The first paragraph says who it is for. Prices are unchanged. |
-| Crawler fallback | `index.html` has a static `h1`, the promise, the three prices and links to `/pricing`, `/about`, `/contact`, `/privacy` and `/terms` inside `<div id="root">`. React replaces it on mount. `src/pages/Index.test.tsx` fails if its h1, promise or prices drift from the page. |
-
-The title is 62 characters and the description 144.
-
-## Removed from the homepage
-
-The homepage no longer imports any of these. No files were deleted.
-
-| Component | Still used elsewhere? |
-| --- | --- |
-| `AIInvestmentShowcase` | No. It is now unused. |
+| UK resources block | Removed. `/business-resources` stays, linked from the footer and Header. |
+| `SmartSearch` (hero search) | No. It was dropped rather than moved: the search-results blocks would be dead code, and "Quick tools" links to `/business-tools`. |
+| `SearchResults`, `UnifiedSearchResults` | No (unused since PR 146). |
+| `AIInvestmentShowcase` | No (unused since PR 146). |
 | `BusinessToolsSection` | Yes, on `/pricing`. |
-| `SmartSearch` (hero search bar) | No. It is now unused. `/business-tools` has its own tool picker. |
-| `SearchResults`, `UnifiedSearchResults` (the search-results branch) | No. They are now unused, because the branch could not be reached without the hero search. |
-| `templateService` featured templates | It is no longer read by the homepage. |
-
-`SearchProvider`, `SEOHead`, `AdvancedSEOSchema`, `Footer` and the floating `AIDocumentAssistant` stay. The calculator's
-share link (`?savings=`), its print button and its list of guessed tool prices, marked "(not verified)", are gone.
-Sharing a choice of tools no longer makes sense with a single slider.
+| The "What works today" and "coming soon" line | Removed, and the guard exception added in PR 146 is gone. Client portal and payment links are not mentioned. |
 
 ## Feature claims
 
-Each claim was checked in the repo for a first-time user. Read-only checks in production are noted.
+**Confirmed in the repo, for a first-time user:**
+- **CRM:** contacts with company, phone and notes (`crm_contacts`). Deal pipeline stages (`DealsView`). CSV import and export (`ContactsImportExport`).
+- **Projects:**
+  - company-wide projects and tasks (`organization_id`);
+  - list, board, calendar and timeline views (`src/lib/pmView.ts`);
+  - priorities (`PriorityBadge`), subtasks and comments (`todo_subtasks`, `todo_comments`).
+- **Quotes and invoices:**
+  - company name, address and VAT number prefilled (`company_vat_number` is live in production, a read-only check);
+  - PDF download and email (`send-document-email`);
+  - "Mark as paid".
+- **Finance:** expenses, outgoings, suppliers and reports (Finance tabs). Cash Flow Tracker.
+- **Documents:** contract and notice generator (`generate-legal-document`), document templates and notes.
+- **AI advisor:** answers and drafts, with AI credits per plan (250, 1,000 and 5,000).
+- **Trust:**
+  - two-step sign-in with an authenticator app or an emailed code;
+  - roles (admin, manager, member);
+  - company separation by database access rules (Privacy Policy wording);
+  - the UK operator.
+- **Quick tools:** all six are in `OPEN_FREE_TOOL_IDS` (a test checks this).
+- **FAQ:**
+  - trial and cancellation (Help FAQ);
+  - after the trial, settings stay open (`src/lib/access.ts`);
+  - data download (Settings, Your data);
+  - HMRC is a sandbox connection only.
 
-**Confirmed and shown**
-- **Projects and tasks shared by the company:** `projects` and `todos` are read by `organization_id` (`ProjectManagement.tsx`, `useDashboardData.ts`). The views are list, board (kanban), calendar and timeline (`src/lib/pmView.ts`).
-- **Quotes and invoices with your VAT number:** `QuoteInvoiceCreationSection.tsx` prefills the company name, address and VAT number. `company_vat_number` exists on `invoices` and `quotes` in production (read-only check, 26 Dec 2026).
-- **Team roles:** `InviteMembers.tsx` with `invitableRoles` (`admin`, `manager`, `member`).
-- **Workflow Studio:** in Business and Scale and during the trial (`src/lib/plans.ts`, `workflow-access.ts`).
-- **Calendar sync:** the Google, Outlook and Apple (iCloud feed) cards in `IntegrationHub.tsx`. Open tasks with a due date. See the caveat under "Not verified".
-- **Steps:** a CRM deals pipeline (`DealsView`), quote PDF and email (`send-document-email`), and invoice "Mark as paid" (`documentActions.ts`).
-
-**Dropped**
-- **Shared pipeline and contacts.** `crm_contacts` and `crm_deals` are read and written with `.eq('user_id', user.id)` (`CRM.tsx`, `useDashboardData.ts`), so each person sees only their own. The same is true of invoices. The page says "contacts" but never "shared contacts".
-- **AI assistant that asks before it acts.** The AI assistant answers and drafts, but it takes no actions in the app, so there is nothing for it to ask about. Nothing in `ai-assistant` or the AI UI proposes an action for approval.
+**Dropped:**
+- "AI that asks before it acts" (see above).
+- Shared CRM pipeline and contacts: those are per person (`user_id`). The CRM tab doesn't say "shared".
 
 ## Cost comparison sources
 
-The benchmarks are published list prices as of December 2026, before add-ons, converted at `USD_PER_GBP = 1.27`:
+Published list prices before add-ons, checked December 2026, converted at `USD_PER_GBP = 1.27`:
 
 | Product | List price | Source |
 | --- | --- | --- |
 | Bonsai Essentials | $19 per user per month, billed annually | https://www.hellobonsai.com/blog/freelance-software-starting-prices |
 | Zoho One | $37 per user per month | https://dupple.com/learn/best-small-business-management-software |
-| B2BNEST Business | £59 a month for up to 50 team members | `src/lib/plans.ts` |
 
-At 25 users, Bonsai is $475 and Zoho One $925. At 50 users, they are $950 and $1,850. The page states the rate and date,
-and says this is a comparison of two products, not the whole market. Dollar figures appear only in this section (tested).
-No dollar price is shown as buyable.
-
-## Guard test change
-
-`src/test/noInventedClaims.test.ts` bans "coming soon" (Phase 21 owner decision). It now allows one more exact
-sentence, the homepage line "Coming soon: a client portal and online payment links.", as the owner asked. To remove it,
-delete the line in `src/components/home/HomeSections.tsx` and its exception in the test.
+At 25 users: $475 and $925. At 50 users: $950 and $1,850. At 100 users: $1,900 and $3,700. Dollar figures appear only
+in this section (tested), and none is shown as a B2BNEST price. Print and share were removed: a link to a single
+slider value adds nothing.
 
 ## Not verified
 
-- **The Google and Outlook calendar connections** depend on Google's OAuth verification and Microsoft's publisher
-  verification, which are outside the repo. Until they are complete, a new user may see the provider's own warning
-  screen. The Apple feed needs neither.
-- **The vendor prices** are taken from the two pages the owner chose. Check them against each vendor's own pricing page before a campaign.
-- **`/pricing` fallback:** there is no static fallback for `/pricing`. Every route shares `index.html`, so a route-specific fallback needs a proper pre-render step.
+- **Lighthouse:** not run here (no network to a deployed preview). Check the Vercel preview on mobile.
+- **Calendar connections:** they depend on Google's and Microsoft's app verification, outside the repo. Calendar sync is not claimed on the page.
+- **Vendor prices:** check each vendor's own pricing page before a paid campaign.
 
 ## Follow-ups
 
-1. Real screenshots: five files in `public/screenshots/` plus entries in `PRODUCT_SHOTS`.
+1. Real screenshots: files in `public/screenshots/` plus entries in `src/lib/productShots.ts`. The sample previews stay as the default.
 2. A 90-second demo video.
-3. USD prices ($24, $74, $114) and Stripe Tax, in a billing PR.
-4. Pre-render of key pages (`/`, `/pricing`, `/about`) for crawlers.
-5. A founding-customer offer, once there is real content for it.
-6. Shared CRM (company-wide contacts and deals), if the owner wants "shared pipeline" on the homepage.
+3. Campaign landing pages: `/for/teams` (10 to 50), `/for/freelancers` and `/for/growing-firms`. Then set `AUDIENCE_ROUTES_LIVE = true`.
+4. USD prices with Stripe Tax, and a visitor-currency toggle.
+5. Pre-render of key pages (`/`, `/pricing`, `/about`).
+6. A founding-customer offer, once there is real content for it.

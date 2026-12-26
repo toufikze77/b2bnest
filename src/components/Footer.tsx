@@ -23,7 +23,7 @@ const Footer = () => {
             </p>
           </div>
           <div>
-            <h4 className="font-semibold mb-4">Pages</h4>
+            <h2 className="text-base font-semibold mb-4">Pages</h2>
             <ul className="space-y-2 text-gray-400">
               <li>
                 <button 
@@ -52,7 +52,7 @@ const Footer = () => {
             </ul>
           </div>
           <div>
-            <h4 className="font-semibold mb-4">Support</h4>
+            <h2 className="text-base font-semibold mb-4">Support</h2>
             <ul className="space-y-2 text-gray-400">
               <li>
                 <button 
@@ -81,7 +81,7 @@ const Footer = () => {
             </ul>
           </div>
           <div>
-            <h4 className="font-semibold mb-4">Company</h4>
+            <h2 className="text-base font-semibold mb-4">Company</h2>
             <ul className="space-y-2 text-gray-400">
               <li>
                 <button 

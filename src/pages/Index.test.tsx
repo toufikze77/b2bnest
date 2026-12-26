@@ -1,9 +1,9 @@
-// The homepage for teams of 10 to 50 (docs/homepage-rebuild/README.md): prices come only from src/lib/plans.ts, dollar
-// figures appear only in the cost comparison, the title and description make no "free" claim beyond the trial, and the
-// static crawler fallback in index.html says the same as the page.
+// The marketing homepage (docs/homepage-rebuild/README.md): prices come only from src/lib/plans.ts, dollar figures only
+// appear in the cost comparison, the title and description make no "free" claim beyond the trial, the tabs and FAQ work
+// from the keyboard, the FAQ JSON-LD matches the visible FAQ, and the index.html fallback says the same as the hero.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,10 +12,15 @@ vi.mock('@/components/ShareButton', () => ({ default: () => null }));
 vi.mock('@/components/AIDocumentAssistant', () => ({ default: () => null }));
 import Index from './Index';
 import { PLANS } from '@/lib/plans';
-import { HERO_H1, HERO_SUB, TRUST_LINE } from '@/lib/homepage';
+import { AUDIENCE_ROUTES_LIVE, FEATURE_TABS, HERO_H1, HERO_SUB, HOME_FAQ, HOME_TITLE, HOME_DESCRIPTION, QUICK_TOOLS } from '@/lib/homepage';
+import { OPEN_FREE_TOOL_IDS } from '@/lib/freeTools';
 
-const show = () => render(<MemoryRouter><Index /></MemoryRouter>);
-/** Page text without the cost comparison section. */
+/** Renders the page and waits for the lazy below-the-fold chunk. */
+const show = async () => {
+  const r = render(<MemoryRouter><Index /></MemoryRouter>);
+  await screen.findByRole('heading', { name: 'Questions people ask' }, { timeout: 5000 });
+  return r;
+};
 const textOutsideComparison = (container: HTMLElement) => {
   const copy = container.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[data-section="cost-comparison"]').forEach((el) => el.remove());
@@ -24,73 +29,179 @@ const textOutsideComparison = (container: HTMLElement) => {
 // Pictographs, not the ©, ® and ™ signs (Unicode counts those too).
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}/u;
 
-beforeEach(() => { document.title = ''; });
+beforeEach(() => {
+  document.title = '';
+  document.head.querySelectorAll('script[data-seo-schema]').forEach((s) => s.remove());
+});
 
-describe('homepage', () => {
-  it('has one H1, the hero copy and the trial line', () => {
-    show();
+describe('homepage content', () => {
+  it('has one H1 and the sections in order, ending with the final CTA', async () => {
+    await show();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(HERO_H1);
-    expect(screen.getByText(HERO_SUB)).toBeInTheDocument();
-    expect(screen.getAllByText(TRUST_LINE).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole('heading', { name: 'Try it with your team for 14 days.' })).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Explore our free business tools/i);
+    expect(screen.getByRole('heading', { level: 2, name: 'Stop paying per user for five separate tools.' })).toBeInTheDocument();
+    const final = screen.getByRole('heading', { name: 'Try everything for 14 days.' }).closest('section')!;
+    expect(within(final).getByRole('link', { name: 'Start 14-day free trial' })).toHaveAttribute('href', '/auth?mode=signup');
+    expect(within(final).getByRole('link', { name: 'Talk to us' })).toHaveAttribute('href', '/contact');
+    expect(final).toHaveTextContent('No card needed. After 14 days you choose a plan.');
   });
 
-  it('shows the three plans from the constants, monthly then annual', () => {
-    show();
+  it('headings go in order (no level skipped)', async () => {
+    const { container } = await show();
+    const levels = [...container.querySelectorAll('h1, h2, h3, h4')].map((h) => Number(h.tagName[1]));
+    for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
+  });
+
+  it('plan cards show the plans, seats and AI credits from the constants, monthly then annual', async () => {
+    await show();
     for (const p of PLANS) {
       const card = screen.getByTestId(`plan-${p.id}`);
       expect(within(card).getByRole('heading', { name: p.name })).toBeInTheDocument();
       expect(within(card).getByTestId(`price-${p.id}`)).toHaveTextContent(`£${p.monthly}`);
+      expect(within(card).getByTestId(`users-${p.id}`)).toHaveTextContent(String(p.users));
+      expect(within(card).getByTestId(`credits-${p.id}`)).toHaveTextContent(p.aiCredits.toLocaleString('en-GB'));
       expect(within(card).getByRole('link', { name: `Start free trial (${p.name})` })).toHaveAttribute('href', '/auth?mode=signup');
     }
     fireEvent.click(screen.getByRole('switch', { name: 'Annual billing' }));
     for (const p of PLANS) expect(screen.getByTestId(`price-${p.id}`)).toHaveTextContent(`£${p.annual}`);
   });
 
-  it('every pound figure outside the cost comparison is a plan price', () => {
-    const { container } = show();
+  it('every pound figure outside the cost comparison and sample previews is a plan price', async () => {
+    const { container } = await show();
+    const copy = container.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[data-section="cost-comparison"]').forEach((el) => el.remove());
+    // Sample-data previews show made-up invoice amounts, clearly labelled.
+    copy.querySelectorAll('[role="group"][aria-label*="sample data"], [role="tabpanel"]').forEach((el) => el.remove());
     const allowed = new Set(PLANS.flatMap((p) => [p.monthly, p.annual]));
-    const figures = [...textOutsideComparison(container).matchAll(/£\s?([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
+    const figures = [...(copy.textContent ?? '').matchAll(/£\s?([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, '')));
     expect(figures.length).toBeGreaterThan(0);
     for (const n of figures) expect(allowed, `£${n}`).toContain(n);
   });
 
-  it('has no dollar sign outside the cost comparison', () => {
-    const { container } = show();
+  it('who it is for: three plans with prices, plain cards until the /for routes exist', async () => {
+    await show();
+    const app = fs.readFileSync(path.resolve(__dirname, '../App.tsx'), 'utf8');
+    expect(AUDIENCE_ROUTES_LIVE).toBe(/path="\/for\//.test(app));
+    for (const [id, planId] of [['freelancers', 'starter'], ['teams', 'professional'], ['growing', 'enterprise']] as const) {
+      const p = PLANS.find((x) => x.id === planId)!;
+      const card = screen.getByTestId(`audience-${id}`);
+      expect(card).toHaveTextContent(`${p.name} · £${p.monthly} a month`);
+      if (!AUDIENCE_ROUTES_LIVE) expect(within(card).queryByRole('link')).toBeNull();
+    }
+  });
+
+  it('has no dollar sign outside the cost comparison', async () => {
+    const { container } = await show();
     expect(textOutsideComparison(container)).not.toContain('$');
     expect(container.querySelector('[data-section="cost-comparison"]')?.textContent).toContain('$');
   });
 
-  it('makes no "free" claim in the title or meta description, apart from the trial', () => {
-    show();
-    expect(document.title).toBe('B2BNEST: one workspace for teams of 10 to 50, from £59 a month');
+  it('makes no "free" claim in the title or description beyond "free trial"', async () => {
+    await show();
+    expect(document.title).toBe('B2BNEST: CRM, projects and invoicing in one workspace, from £19/month');
+    expect(document.title).toBe(HOME_TITLE);
     expect(document.title).not.toMatch(/free/i);
     const description = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
-    expect(description).toContain('14-day free trial');
-    expect(description.replace(/14-day free trial/g, '')).not.toMatch(/free/i);
+    expect(description).toBe(HOME_DESCRIPTION);
+    expect(description.replace(/free trial/g, '')).not.toMatch(/free/i);
     expect(description.length).toBeLessThanOrEqual(155);
   });
 
-  it('has no emoji in headings or badges, and no invented social proof', () => {
-    const { container } = show();
-    for (const h of container.querySelectorAll('h1, h2, h3, h4')) expect(h.textContent ?? '').not.toMatch(EMOJI);
-    expect(container.textContent).not.toMatch(EMOJI);
-    expect(container.textContent).not.toMatch(/testimonial|trusted by|customers? (say|love)|as seen in|\d+ (businesses|customers|teams) use/i);
+  it('has no emoji, invented social proof, unbuilt features, coming-soon promises or HMRC filing claims', async () => {
+    const { container } = await show();
+    for (const h of container.querySelectorAll('h1, h2, h3, h4, button, a')) expect(h.textContent ?? '').not.toMatch(EMOJI);
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(EMOJI);
+    expect(text).not.toMatch(/testimonial|trusted by|customers? (say|love)|as seen in|rated|\d+ (businesses|customers|teams|users) (use|trust)|most popular|bank-grade|uptime|ISO 27001|SOC ?2/i);
+    expect(text).not.toMatch(/coming soon|client portal|payment links?/i);
+    expect(text).not.toMatch(/(files?|submits?|sends?) (your )?(VAT|payroll)[^.]*to HMRC(?! only)/i);
+    expect(HOME_FAQ.find((f) => /HMRC/.test(f.q))?.a).toContain('does not send VAT returns or payroll to HMRC');
+    expect(text).not.toMatch(/Free resources for UK small businesses/);
   });
 
-  it('names the operator and does not mention HMRC', () => {
-    const { container } = show();
+  it('labels every product preview as sample data', async () => {
+    await show();
+    const hero = screen.getByRole('group', { name: 'Product preview with sample data' });
+    expect(within(hero).getAllByText('Sample data')).toHaveLength(3);
+    expect(within(screen.getByRole('tabpanel')).getByText('Sample data')).toBeInTheDocument();
+  });
+
+  it('quick tools only link to tools that open without an account', async () => {
+    await show();
+    for (const t of QUICK_TOOLS) {
+      expect(OPEN_FREE_TOOL_IDS as readonly string[]).toContain(t.id);
+      expect(screen.getByRole('link', { name: t.name })).toHaveAttribute('href', `/business-tools?tool=${t.id}`);
+    }
+    expect(screen.getByRole('link', { name: 'Browse all tools' })).toHaveAttribute('href', '/business-tools');
+  });
+
+  it('names the operator, and the footer keeps the legal, resources and social links', async () => {
+    const { container } = await show();
     expect(container.textContent).toContain('B2BNEST LTD (Company No. 17653697). Registered office: 66 Paul Street, London, England, EC2A 4NA.');
-    expect(container.textContent).not.toMatch(/HMRC/);
-  });
-
-  it('keeps the UK resources link and the footer legal links', () => {
-    show();
-    expect(screen.getByRole('link', { name: 'Browse resources' })).toHaveAttribute('href', '/business-resources');
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('button', { name: 'Business Resources' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/company/b2bnest');
+  });
+});
+
+describe('keyboard', () => {
+  it('feature tabs: arrow keys move between tabs and show each panel', async () => {
+    await show();
+    const tabs = within(screen.getByRole('tablist', { name: 'Features' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(FEATURE_TABS.map((t) => t.label));
+    act(() => tabs[0].focus());
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    // Radix moves focus on the next tick.
+    await vi.waitFor(() => expect(document.activeElement).toBe(tabs[1]));
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(FEATURE_TABS[1].heading);
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(tabs[tabs.length - 1]));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(FEATURE_TABS[tabs.length - 1].heading);
+  });
+
+  it('FAQ: questions are real buttons that toggle, and arrow keys move between them', async () => {
+    await show();
+    const faq = screen.getByRole('heading', { name: 'Questions people ask' }).closest('section')!;
+    const triggers = within(faq).getAllByRole('button');
+    expect(triggers).toHaveLength(HOME_FAQ.length);
+    expect(triggers.every((b) => b.tagName === 'BUTTON')).toBe(true);
+    expect(triggers[0]).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(triggers[0]);
+    expect(triggers[0]).toHaveAttribute('aria-expanded', 'true');
+    expect(within(faq).getByText(HOME_FAQ[0].a)).toBeVisible();
+    act(() => triggers[0].focus());
+    fireEvent.keyDown(triggers[0], { key: 'ArrowDown' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(triggers[1]));
+  });
+});
+
+describe('FAQ JSON-LD', () => {
+  it('has exactly the visible questions and answers', async () => {
+    await show();
+    const scripts = [...document.head.querySelectorAll('script[type="application/ld+json"][data-seo-schema]')]
+      .map((s) => JSON.parse(s.textContent ?? '{}'));
+    const faq = scripts.find((s) => s['@type'] === 'FAQPage');
+    const jsonLd = faq.mainEntity.map((q: { name: string; acceptedAnswer: { text: string } }) => [q.name, q.acceptedAnswer.text]);
+    const section = screen.getByRole('heading', { name: 'Questions people ask' }).closest('section')!;
+    const triggers = within(section).getAllByRole('button');
+    const visible = triggers.map((b) => {
+      fireEvent.click(b);
+      return [b.textContent, within(section).getByText(HOME_FAQ.find((f) => f.q === b.textContent)!.a).textContent];
+    });
+    expect(jsonLd).toEqual(visible);
+    // The brief listed nine topics (card, after 14 days, cancel, currency, users, separation, export, HMRC, who).
+    expect(jsonLd).toHaveLength(9);
+  });
+
+  it('plan offers are the real plans in GBP', async () => {
+    await show();
+    const product = [...document.head.querySelectorAll('script[data-seo-schema]')]
+      .map((s) => JSON.parse(s.textContent ?? '{}')).find((s) => s['@type'] === 'Product');
+    const plans = product.offers.filter((o: { price: string }) => o.price !== '0');
+    expect(plans.map((o: { name: string; price: string; priceCurrency: string }) => [o.name, o.price, o.priceCurrency]))
+      .toEqual(PLANS.map((p) => [p.name, String(p.monthly), 'GBP']));
   });
 });
 
@@ -98,7 +209,7 @@ describe('index.html static fallback (crawlers see it before React mounts)', () 
   const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
   const root = html.slice(html.indexOf('<div id="root">'), html.indexOf('<script type="module"'));
 
-  it('has the hero h1 and promise, word for word', () => {
+  it('has the hero h1 and sub line, word for word', () => {
     expect(root.match(/<h1>([^<]*)<\/h1>/)?.[1]).toBe(HERO_H1);
     expect(root).toContain(HERO_SUB);
   });
@@ -108,8 +219,9 @@ describe('index.html static fallback (crawlers see it before React mounts)', () 
     for (const href of ['/pricing', '/about', '/contact', '/privacy', '/terms']) expect(root).toContain(`href="${href}"`);
   });
 
-  it('has the same title and description as the page, with no free-tool keywords', () => {
-    expect(html).toContain('<title>B2BNEST: one workspace for teams of 10 to 50, from £59 a month</title>');
+  it('has the same title and description as the page, and no free-tool keywords', () => {
+    expect(html).toContain(`<title>${HOME_TITLE}</title>`);
+    expect(html).toContain(`<meta name="description" content="${HOME_DESCRIPTION}">`);
     expect(html).not.toMatch(/free CRM|free project management|free invoice generator|affordable SaaS|free AI-powered/i);
   });
 });

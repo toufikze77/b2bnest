@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { PLANS, limitText } from '@/lib/plans';
+import { HOME_FAQ } from '@/lib/homepage';
 
 interface AdvancedSEOSchemaProps {
   page?: 'home' | 'business-tools' | 'pricing' | 'about';
@@ -89,8 +90,19 @@ const AdvancedSEOSchema = ({ page = 'home' }: AdvancedSEOSchemaProps) => {
       }
     };
 
+    // The homepage FAQ, word for word from the visible accordion (src/lib/homepage.ts HOME_FAQ).
+    const faqSchema = {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": HOME_FAQ.map((f) => ({
+        "@type": "Question",
+        "name": f.q,
+        "acceptedAnswer": { "@type": "Answer", "text": f.a },
+      })),
+    };
+
     // Create and inject schema scripts
-    const schemas = [productCatalogSchema, breadcrumbSchema, serviceSchema];
+    const schemas = [productCatalogSchema, breadcrumbSchema, serviceSchema, ...(page === 'home' ? [faqSchema] : [])];
     
     schemas.forEach((schema, index) => {
       const script = document.createElement('script');

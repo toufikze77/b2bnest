@@ -1,23 +1,24 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { SIGN_UP_PATH, TRIAL_CTA, TRUST_LINE } from "@/lib/homepage";
+import { SIGN_UP_PATH, TRIAL_CTA } from "@/lib/homepage";
 
-const CTASection = () => {
-  return (
-    <section aria-labelledby="home-final-cta" className="bg-brand-navy px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-3xl text-center">
-        <h2 id="home-final-cta" className="text-3xl font-bold text-brand-navy-foreground sm:text-4xl">
-          Try it with your team for 14 days.
-        </h2>
-        <div className="mt-8 flex justify-center">
-          <Button asChild size="lg" variant="secondary" className="h-12 w-full px-8 text-base sm:w-auto">
-            <Link to={SIGN_UP_PATH}>{TRIAL_CTA}</Link>
-          </Button>
-        </div>
-        <p className="mt-4 text-sm text-brand-navy-muted">{TRUST_LINE}</p>
+const CTASection = () => (
+  <section aria-labelledby="home-final-cta" className="bg-gradient-to-br from-brand-navy to-primary px-4 py-20 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl text-center">
+      <h2 id="home-final-cta" className="text-3xl font-bold tracking-tight text-brand-navy-foreground sm:text-4xl">
+        Try everything for 14 days.
+      </h2>
+      <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+        <Button asChild size="lg" variant="secondary" className="h-12 px-7 text-base">
+          <Link to={SIGN_UP_PATH}>{TRIAL_CTA}</Link>
+        </Button>
+        <Button asChild size="lg" variant="outline" className="h-12 border-brand-navy-foreground/60 bg-transparent px-7 text-base text-brand-navy-foreground hover:bg-brand-navy-foreground/10 hover:text-brand-navy-foreground">
+          <Link to="/contact">Talk to us</Link>
+        </Button>
       </div>
-    </section>
-  );
-};
+      <p className="mt-4 text-sm text-brand-navy-muted">No card needed. After 14 days you choose a plan.</p>
+    </div>
+  </section>
+);
 
 export default CTASection;
