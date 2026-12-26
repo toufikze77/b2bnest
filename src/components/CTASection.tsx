@@ -1,39 +1,20 @@
-
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
+import { SIGN_UP_PATH, TRIAL_CTA, TRUST_LINE } from "@/lib/homepage";
 
 const CTASection = () => {
-  const { user } = useAuth();
   return (
-    <section className="py-20 px-4 sm:px-6 lg:px-8 bg-blue-600">
-      <div className="max-w-4xl mx-auto text-center">
-        <h3 className="text-4xl font-bold text-white mb-6">
-          Ready to Unify and Scale Your Business Operations?
-        </h3>
-        <p className="text-xl text-blue-100 mb-8">
-          Explore our free business tools or unlock the full suite — CRM, projects, invoicing, payroll, contracts and AI advisor — with our premium plans.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Button 
-            size="lg" 
-            variant="secondary" 
-            className="text-lg px-8 py-3"
-            onClick={() => window.location.href = '/business-tools'}
-          >
-            Explore Business Tools
-          </Button>
-          <Button 
-            size="lg" 
-            variant="outline" 
-            className="text-lg px-8 py-3 text-white border-white bg-transparent hover:bg-white hover:text-blue-600 transition-colors duration-200"
-            onClick={() => window.location.href = '/pricing'}
-          >
-            Start 14-Day Free Trial
+    <section aria-labelledby="home-final-cta" className="bg-brand-navy px-4 py-16 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl text-center">
+        <h2 id="home-final-cta" className="text-3xl font-bold text-brand-navy-foreground sm:text-4xl">
+          Try it with your team for 14 days.
+        </h2>
+        <div className="mt-8 flex justify-center">
+          <Button asChild size="lg" variant="secondary" className="h-12 w-full px-8 text-base sm:w-auto">
+            <Link to={SIGN_UP_PATH}>{TRIAL_CTA}</Link>
           </Button>
         </div>
-        <p className="text-blue-100 text-sm mt-4">
-          14-day free trial • No card needed • After 14 days you choose a plan
-        </p>
+        <p className="mt-4 text-sm text-brand-navy-muted">{TRUST_LINE}</p>
       </div>
     </section>
   );

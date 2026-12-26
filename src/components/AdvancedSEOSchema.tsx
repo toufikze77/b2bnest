@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { PLANS, limitText } from '@/lib/plans';
 
 interface AdvancedSEOSchemaProps {
   page?: 'home' | 'business-tools' | 'pricing' | 'about';
@@ -24,21 +25,21 @@ const AdvancedSEOSchema = ({ page = 'home' }: AdvancedSEOSchemaProps) => {
       "offers": [
         {
           "@type": "Offer",
-          "name": "Free Tools Package",
+          "name": "Quick tools",
           "price": "0",
-          "priceCurrency": "USD",
-          "availability": "https://schema.org/InStock",
-          "description": "Free business tools including QR generator, currency converter, business name generator, domain checker, and more"
-        },
-        {
-          "@type": "Offer",
-          "name": "Premium Tools Package", 
-          "price": "19",
           "priceCurrency": "GBP",
           "availability": "https://schema.org/InStock",
-          "billingDuration": "P1M",
-          "description": "Paid plans (Solo, Business, Scale) including invoicing, CRM, project management, AI tools and financial tracking"
-        }
+          "description": "Some quick tools, such as the QR code generator, currency converter and ROI calculator, work without an account"
+        },
+        // The three plans, from the same source as the Pricing page (src/lib/plans.ts). Prices in GBP, per month.
+        ...PLANS.map((p) => ({
+          "@type": "Offer",
+          "name": p.name,
+          "price": String(p.monthly),
+          "priceCurrency": "GBP",
+          "availability": "https://schema.org/InStock",
+          "description": `${p.description}. ${limitText(p)}. 14-day free trial, no card needed.`,
+        })),
       ]
     };
 
@@ -82,9 +83,9 @@ const AdvancedSEOSchema = ({ page = 'home' }: AdvancedSEOSchemaProps) => {
       "category": "Business Software Services",
       "offers": {
         "@type": "Offer",
-        "priceCurrency": "USD",
-        "price": "0",
-        "description": "Some quick tools can be used without an account. The full workspace has a 14-day free trial, then you choose a paid plan"
+        "priceCurrency": "GBP",
+        "price": String(PLANS[0].monthly),
+        "description": `Plans from £${PLANS[0].monthly} a month. The full workspace has a 14-day free trial, then you choose a paid plan`
       }
     };
 

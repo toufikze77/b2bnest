@@ -40,3 +40,14 @@ describe('Footer: Privacy Policy and Terms are real links (Google OAuth verifica
     expect(container.textContent).toContain('B2BNEST');
   });
 });
+
+describe('Footer: social links (moved from the homepage hero)', () => {
+  it('links to LinkedIn and X in a new tab', () => {
+    access = { state: 'unknown', loading: false };
+    show();
+    const li = screen.getByRole('link', { name: 'LinkedIn' });
+    expect(li).toHaveAttribute('href', 'https://www.linkedin.com/company/b2bnest');
+    expect(li).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('link', { name: 'X @B2BNEST' })).toHaveAttribute('href', 'https://twitter.com/B2BNEST');
+  });
+});
