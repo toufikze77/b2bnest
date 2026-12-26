@@ -15,6 +15,7 @@ import { Lightbulb, Smile, Bug, MessageCircleHeart } from 'lucide-react';
 import { contactItem } from '@/components/shell/navItems';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
+import { newFeedbackRequest } from '@/lib/feedbackRequests';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/components/ui/use-toast';
 
@@ -83,7 +84,7 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
       // of the person's own row, which they can already read. No new function is needed, and before that SQL is
       // applied the read simply fails and nothing changes: the message is never sent twice.
       const id = crypto.randomUUID();
-      const { error } = await supabase.from('feedback_requests').insert({
+      const { error } = await supabase.from('feedback_requests').insert(newFeedbackRequest({
         id,
         user_id: user.id,
         type: kind === 'suggestion' ? 'feature_request' : 'feedback',
@@ -92,7 +93,7 @@ const SupportFeedbackDialog: React.FC<SupportFeedbackDialogProps> = ({ open, onO
         category: kind === 'bug' ? 'Bug Report' : kind === 'suggestion' ? 'New Feature' : 'General',
         priority: kind === 'bug' ? 'high' : 'medium',
         status: 'open',
-      });
+      }));
       if (error) throw error;
 
       const ticket = await readReference(id);

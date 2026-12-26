@@ -18,6 +18,7 @@ import Footer from '@/components/Footer';
 import SEOHead from '@/components/SEOHead';
 import CsvImportWizard, { type ImportResult } from '@/components/onboarding/CsvImportWizard';
 import { supabase } from '@/integrations/supabase/client';
+import { newFeedbackRequest } from '@/lib/feedbackRequests';
 import { useAuth } from '@/hooks/useAuth';
 import { toNumber, toDate, type ImportField } from '@/lib/csvImport';
 import { useActiveOrganization } from '@/contexts/OrganizationContext';
@@ -239,14 +240,14 @@ const Onboarding = () => {
       return;
     }
     setSending(true);
-    const { error } = await supabase.from('feedback_requests').insert({
+    const { error } = await supabase.from('feedback_requests').insert(newFeedbackRequest({
       user_id: user.id,
       type: 'support',
       category,
       title: help.title.trim(),
       description: help.description.trim(),
       priority: 'medium',
-    });
+    }));
     setSending(false);
     if (error) {
       toast.error(error.message);

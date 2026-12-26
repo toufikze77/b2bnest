@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
+import { newFeedbackRequest } from '@/lib/feedbackRequests';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/components/ui/use-toast';
 import { MessageSquare, Lightbulb, Bug, Star } from 'lucide-react';
@@ -54,7 +55,7 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ type }) => {
     try {
       const { error } = await supabase
         .from('feedback_requests')
-        .insert({
+        .insert(newFeedbackRequest({
           user_id: user.id,
           type,
           title: formData.title.trim(),
@@ -62,7 +63,7 @@ const FeedbackForm: React.FC<FeedbackFormProps> = ({ type }) => {
           category: formData.category || categories[0],
           priority: formData.priority,
           status: 'open'
-        });
+        }));
 
       if (error) throw error;
 
