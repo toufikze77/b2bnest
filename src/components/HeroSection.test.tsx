@@ -21,10 +21,10 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing');
   });
 
-  it('shows the three trust chips and a preview labelled as sample data', () => {
+  it('shows the two chips (no UK-only wording) and a preview labelled as sample data', () => {
     show();
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
-    expect(chips).toEqual(['No card needed', 'UK company', 'VAT-ready invoices']);
+    expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
     const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
     expect(within(preview).getAllByText('Sample data').length).toBe(3);
   });

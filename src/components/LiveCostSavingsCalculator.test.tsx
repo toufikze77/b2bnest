@@ -40,7 +40,7 @@ describe('cost comparison maths', () => {
 describe('cost comparison on the page', () => {
   const slide = (n: number) => fireEvent.change(screen.getByRole('slider', { name: /Team size/ }), { target: { value: String(n) } });
 
-  it('starts at 25 people and follows the slider, switching plan at 1, 2, 50 and 51', () => {
+  it('starts at 25 users and follows the slider, switching plan at 1, 2, 50 and 51', () => {
     render(<LiveCostSavingsCalculator />);
     expect(screen.getByTestId('cost-bonsai-usd')).toHaveTextContent('$475 a month');
     expect(screen.getByTestId('cost-zoho-one-usd')).toHaveTextContent('$925 a month');
@@ -71,5 +71,20 @@ describe('cost comparison heading', () => {
     render(<LiveCostSavingsCalculator />);
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('What the same team costs on per-user tools');
     expect(screen.getByText('Many tools charge per user, so the bill rises with every hire. B2BNEST plans are flat, with team limits. Move the slider to your team size.')).toBeInTheDocument();
+  });
+});
+
+describe('cost comparison counts users, not people', () => {
+  it('shows "25 users", "1 user" and plan notes in users', () => {
+    const { container } = render(<LiveCostSavingsCalculator />);
+    const slider = screen.getByRole('slider', { name: /Team size/ });
+    expect(container).toHaveTextContent('25 users');
+    expect(slider).toHaveAttribute('aria-valuetext', '25 users');
+    expect(screen.getByTestId('cost-b2bnest')).toHaveTextContent('Flat, for up to 50 users');
+    fireEvent.change(slider, { target: { value: '1' } });
+    expect(container).toHaveTextContent('1 user');
+    expect(slider).toHaveAttribute('aria-valuetext', '1 user');
+    expect(screen.getByTestId('cost-b2bnest')).toHaveTextContent('For 1 user');
+    expect(container.textContent).not.toMatch(/\bpeople\b|\bperson\b/);
   });
 });

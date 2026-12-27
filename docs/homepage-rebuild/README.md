@@ -19,10 +19,10 @@ No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Goo
 | 5 | Who it is for | Solo, Business and Scale cards with prices from `PLANS`, then sector chips. These are plain cards, because no `/for/*` route exists yet (`AUDIENCE_ROUTES_LIVE`; a test checks it against `App.tsx`). |
 | 6 | Cost comparison (`LiveCostSavingsCalculator.tsx`) | A 1 to 100 slider showing the plan for the team size (Solo at 1, Business from 2 to 50, Scale from 51 to 100). The maths is in `src/lib/costComparison.ts`. |
 | 7 | Pricing strip | Plans from `PLANS`, with Business highlighted. A monthly/annual switch, the same `Switch` control and 10x annual rule as `/pricing`. Team members, admins and AI credits are shown as numbers, with the seat-limits note and a link to `/pricing`. |
-| 8 | Security and control | Three confirmed cards. |
+| 8 | (removed) | The trust section was removed in fix/homepage-copy-2. Security and roles are now in the FAQ. |
 | 9 | Quick tools | Six tools that open without an account, plus a link to `/business-tools`. |
 | 10 | FAQ | A Radix accordion with 9 questions. The brief said 8 but listed 9 topics, so all 9 are kept. The `FAQPage` JSON-LD is built from the same `HOME_FAQ` array. |
-| 11 | Company line | Two sentences and the operator line from `src/lib/operator.ts`. |
+| 11 | (removed) | The company line was removed in fix/homepage-copy-2. The operator line stays in the footer. |
 | 12 | Final CTA (`CTASection.tsx`) | "Try everything for 14 days.", "Start 14-day free trial", "Talk to us" (`/contact`) and the trial line. |
 
 ### Design, motion and performance
@@ -67,6 +67,16 @@ The trust section is now "Security and control", with three cards: two-step sign
 UK company card is built from `src/lib/operator.ts`. "Your company, kept separate" was removed; the same fact stays in
 the FAQ. The cost comparison is retitled "What the same team costs on per-user tools", with a new intro line. Its
 sources and caption are unchanged.
+
+**Copy fixes 2 (fix/homepage-copy-2, 27 Dec 2026).**
+- **Removed sections:** the trust section and the "Who runs B2BNEST" section are gone, along with the "Who runs" FAQ question. The operator details stay in the footer and on About, Privacy, Terms and Contact.
+- **New FAQ question:** "How do I keep my account secure?" covers two-step sign-in and roles. Owners invite admins, managers or members; admins invite managers or members (`invitableRoles`). The data-separation answer is unchanged.
+- **International wording:** the homepage, title, description, keywords, JSON-LD and fallback no longer use "UK company" or other UK-only wording:
+  - "VAT-ready invoices" became "Invoices with tax built in", because invoices handle VAT in the UK and sales tax or tax elsewhere, per document or per line;
+  - the tax-filing FAQ no longer names HMRC;
+  - the sample invoice says "Tax".
+- **Sectors:** "Trades" became "Hospitality".
+- **Calculator:** counts "users", not "people".
 
 ## Old homepage pieces no longer used
 
