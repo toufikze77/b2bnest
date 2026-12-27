@@ -4,6 +4,7 @@ import { useState, useEffect, createContext, useContext } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { DEMO_READONLY_MESSAGE, isDemoNow } from '@/lib/demoMode';
+import { clearRecoveryMark } from '@/lib/passwordRecovery';
 
 type AuthContextType = {
   user: User | null;
@@ -14,7 +15,8 @@ type AuthContextType = {
   signOut: () => Promise<void>;
   signInWithOAuth: (provider: 'google' | 'github' | 'twitter', options?: any) => Promise<any>;
   resetPassword: (email: string) => Promise<{ error: any }>;
-  updatePassword: (password: string) => Promise<{ error: any }>;
+  /** opts.recovery: the reset page confirmed a recovery session from an emailed link (the only way a demo login may change it). */
+  updatePassword: (password: string, opts?: { recovery?: boolean }) => Promise<{ error: any; othersSignedOut?: boolean }>;
   verify2FA: (email: string, code: string, isLogin: boolean) => Promise<{ error: any }>;
   sendVerificationCode: (email: string, type: 'verification' | 'login') => Promise<{ error: any, code?: string }>;
   
@@ -148,11 +150,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Update password
-  const updatePassword = async (password: string) => {
-    // Demo read-only: Supabase Auth is not covered by the database guard, so the app does not offer it.
-    if (isDemoNow()) return { error: { message: DEMO_READONLY_MESSAGE } };
+  // Demo read-only: Supabase Auth is not covered by the database guard, so a plain demo session (Settings) is refused.
+  // The one exception is a recovery session opened from a reset link emailed to the demo mailbox: ResetPassword passes
+  // { recovery: true } only once it has verified that link. Owning the mailbox is a stronger proof than knowing the
+  // shared password (which can call updateUser directly anyway), and it is the only way to rotate the demo password.
+  // The password is passed straight to Supabase: never logged or stored.
+  const updatePassword = async (password: string, opts?: { recovery?: boolean }) => {
+    const demo = isDemoNow();
+    if (demo && opts?.recovery !== true) return { error: { message: DEMO_READONLY_MESSAGE } };
     const { error } = await supabase.auth.updateUser({ password });
-    return { error };
+    if (error || !demo) return { error };
+    // Demo rotated through the mailbox: end every other demo session, so anyone using the old password is signed out.
+    let othersSignedOut = true;
+    try {
+      const res = await supabase.auth.signOut({ scope: 'others' });
+      if (res?.error) othersSignedOut = false;
+    } catch { othersSignedOut = false; }
+    clearRecoveryMark();
+    return { error: null, othersSignedOut };
   };
 
   // 2FA verification - delegated to secure edge function (table is no longer client-readable)

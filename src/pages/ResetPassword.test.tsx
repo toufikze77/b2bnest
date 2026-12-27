@@ -13,6 +13,8 @@ const st = vi.hoisted(() => ({
   updatePassword: vi.fn(async () => ({ error: null as null | { message?: string; code?: string } })),
 }));
 const toast = vi.hoisted(() => vi.fn());
+const demo = vi.hoisted(() => ({ isDemo: false, loading: false }));
+vi.mock('@/contexts/demoModeState', () => ({ useDemoMode: () => ({ isDemo: demo.isDemo, loading: demo.loading }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ updatePassword: st.updatePassword }) }));
 vi.mock('@/integrations/supabase/client', () => ({
@@ -57,7 +59,7 @@ const fillAndSubmit = (a: string, b: string) => {
 beforeEach(() => {
   st.session = null; st.listeners = []; st.exchange.mockReset(); st.verify.mockReset(); st.signOut.mockClear(); st.updatePassword.mockReset();
   st.updatePassword.mockResolvedValue({ error: null });
-  toast.mockClear(); sessionStorage.clear();
+  toast.mockClear(); sessionStorage.clear(); demo.isDemo = false; demo.loading = false;
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -208,7 +210,8 @@ describe('the form', () => {
     await ready();
     fillAndSubmit('new-password-1', 'new-password-1');
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/auth?reset=done'));
-    expect(st.updatePassword).toHaveBeenCalledWith('new-password-1');
+    expect(st.updatePassword).toHaveBeenCalledWith('new-password-1', { recovery: true });
+    expect(screen.queryByTestId('demo-reset-note')).toBeNull();
     expect(st.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(sessionStorage.getItem('b2bnest.passwordRecovery')).toBeNull();
   });
@@ -228,5 +231,34 @@ describe('the form', () => {
     st.updatePassword.mockResolvedValue({ error: { code: 'session_not_found', message: 'Session not found' } });
     fillAndSubmit('new-password-1', 'new-password-1');
     expect(await screen.findByTestId('reset-link-problem')).toHaveTextContent('This link has expired or was already used.');
+  });
+
+  it('demo login from a reset link: a one-line note, no "view only" error, and the change goes through as a recovery', async () => {
+    demo.isDemo = true;
+    await ready();
+    expect(screen.getByTestId('demo-reset-note')).toHaveTextContent('You are changing the demo account password. Anyone using the old password will be signed out.');
+    expect(document.body.textContent).not.toContain('This is a demo account. It is view only.');
+    st.updatePassword.mockResolvedValue({ error: null, othersSignedOut: true } as never);
+    fillAndSubmit('new-password-1', 'new-password-1');
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/auth?reset=done'));
+    expect(st.updatePassword).toHaveBeenCalledWith('new-password-1', { recovery: true });
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('demo login: if other sessions could not be signed out, a toast says so (the password still changed)', async () => {
+    demo.isDemo = true;
+    await ready();
+    st.updatePassword.mockResolvedValue({ error: null, othersSignedOut: false } as never);
+    fillAndSubmit('new-password-1', 'new-password-1');
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/auth?reset=done'));
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Password changed' }));
+  });
+
+  it('while the demo check is still running, the form cannot be submitted', async () => {
+    demo.loading = true;
+    await ready();
+    expect(screen.getByRole('button', { name: 'Update Password' })).toBeDisabled();
+    fillAndSubmit('new-password-1', 'new-password-1');
+    expect(st.updatePassword).not.toHaveBeenCalled();
   });
 });
