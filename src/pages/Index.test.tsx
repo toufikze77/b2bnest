@@ -115,7 +115,7 @@ describe('homepage content', () => {
     expect(text).not.toMatch(/testimonial|trusted by|customers? (say|love)|as seen in|rated|\d+ (businesses|customers|teams|users) (use|trust)|most popular|bank-grade|uptime|ISO 27001|SOC ?2/i);
     expect(text).not.toMatch(/coming soon|client portal|payment links?/i);
     expect(text).not.toMatch(/(files?|submits?|sends?) (your )?(VAT|payroll)[^.]*to HMRC(?! only)/i);
-    expect(HOME_FAQ.find((f) => /HMRC/.test(f.q))?.a).toContain('does not send VAT returns or payroll to HMRC');
+    expect(HOME_FAQ.find((f) => /file tax returns/.test(f.q))?.a).toContain('does not send tax returns or payroll to any tax authority');
     expect(text).not.toMatch(/Free resources for UK small businesses/);
   });
 
@@ -135,9 +135,11 @@ describe('homepage content', () => {
     expect(screen.getByRole('link', { name: 'Browse all tools' })).toHaveAttribute('href', '/business-tools');
   });
 
-  it('names the operator, and the footer keeps the legal, resources and social links', async () => {
+  it('the footer keeps the operator line and the legal, resources and social links', async () => {
     const { container } = await show();
-    expect(container.textContent).toContain('B2BNEST LTD (Company No. 17653697). Registered office: 66 Paul Street, London, England, EC2A 4NA.');
+    const footer = container.querySelector('footer')!;
+    expect(footer).toHaveTextContent('B2BNEST LTD (Company No. 17653697). All rights reserved.');
+    expect(footer).toHaveTextContent('Registered office: 66 Paul Street, London, England, EC2A 4NA');
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
     expect(screen.getByRole('button', { name: 'Business Resources' })).toBeInTheDocument();
@@ -191,7 +193,7 @@ describe('FAQ JSON-LD', () => {
       return [b.textContent, within(section).getByText(HOME_FAQ.find((f) => f.q === b.textContent)!.a).textContent];
     });
     expect(jsonLd).toEqual(visible);
-    // The brief listed nine topics (card, after 14 days, cancel, currency, users, separation, export, HMRC, who).
+    // Card, after 14 days, cancel, currency, users, separation, security, export, tax filing.
     expect(jsonLd).toHaveLength(9);
   });
 
@@ -226,15 +228,49 @@ describe('index.html static fallback (crawlers see it before React mounts)', () 
   });
 });
 
-describe('trust section and AI wording (fix/homepage-trust-copy)', () => {
-  it('shows exactly three trust cards, with the operator built from operator.ts', async () => {
+describe('homepage copy fixes (fix/homepage-copy-2)', () => {
+  it('has no trust section, no company section and no "Who runs" question', async () => {
+    const { container } = await show();
+    for (const name of [/Trust and control/i, /Security and control/i, /Who runs/i]) {
+      expect(screen.queryByRole('heading', { name })).toBeNull();
+    }
+    expect(container.textContent).not.toMatch(/Who runs/i);
+    expect(HOME_FAQ.some((f) => /Who runs/i.test(f.q))).toBe(false);
+  });
+
+  it('moves security and roles into the FAQ, and keeps the data-separation answer', async () => {
     await show();
-    const section = screen.getByRole('heading', { level: 2, name: 'Security and control' }).closest('section')!;
-    const titles = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(titles).toEqual(['Two-step sign-in', 'Roles for your team', 'A UK company']);
-    expect(within(section).getAllByRole('listitem')).toHaveLength(3);
-    expect(section).toHaveTextContent('Run by B2BNEST LTD (company number 17653697), registered in England and Wales.');
-    expect(section).not.toHaveTextContent(/kept separate/i);
+    const faq = screen.getByRole('heading', { name: 'Questions people ask' }).closest('section')!;
+    const q = within(faq).getByRole('button', { name: 'How do I keep my account secure?' });
+    fireEvent.click(q);
+    expect(within(faq).getByText(/two-step sign-in with an authenticator app or an emailed code/)).toBeInTheDocument();
+    expect(within(faq).getByText(/admins, managers or members/)).toBeInTheDocument();
+    expect(HOME_FAQ.find((f) => f.q === 'Is my data kept separate from other companies?')?.a)
+      .toBe("Yes. Each company's records are kept separate by database access rules: people only see the companies they belong to.");
+  });
+
+  it('is international: no "UK company" or UK-only wording on the page, title, description or fallback', async () => {
+    const { container } = await show();
+    const ukOnly = /UK company|\bUK\b|HMRC|\bVAT\b|England/;
+    // The footer keeps the operator's registered office (England), so check the page without it.
+    const page = container.cloneNode(true) as HTMLElement;
+    page.querySelector('footer')?.remove();
+    expect(page.textContent).not.toMatch(ukOnly);
+    expect(document.title).not.toMatch(ukOnly);
+    expect(document.querySelector('meta[name="description"]')?.getAttribute('content'))
+      .toBe('Run your business from one workspace: CRM, projects, quotes, invoices and an AI assistant. 14-day free trial, no card needed.');
+    const html = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+    const head = html.slice(0, html.indexOf('</head>'));
+    const root = html.slice(html.indexOf('<div id="root">'), html.indexOf('<script type="module"'));
+    expect(head).not.toMatch(/UK company|\bUK\b/);
+    expect(root).not.toMatch(ukOnly);
+  });
+
+  it('sector chips include Hospitality, in order, and not Trades', async () => {
+    await show();
+    const chips = within(screen.getByRole('list', { name: 'Example sectors' })).getAllByRole('listitem').map((li) => li.textContent);
+    expect(chips).toEqual(['Agencies', 'Consultancies', 'Hospitality', 'Recruiters', 'IT services']);
+    expect(chips).not.toContain('Trades');
   });
 
   it('makes no promise that the AI never changes anything, on the page or in the static files', async () => {

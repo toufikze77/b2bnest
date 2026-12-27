@@ -1,16 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeftRight, Building2, Calculator, Check, ClipboardList, KeyRound, QrCode, Target, Ticket, Users, Wrench,
+  ArrowLeftRight, Calculator, Check, ClipboardList, QrCode, Target, Ticket, Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PLANS, SEAT_LIMITS_NOTE } from '@/lib/plans';
-import { OPERATOR, OPERATOR_NAME_AND_NUMBER } from '@/lib/operator';
 import {
-  AUDIENCES, AUDIENCE_ROUTES_LIVE, FEATURE_TABS, HOME_FAQ, HOW_IT_WORKS, QUICK_TOOLS, SECTORS, SIGN_UP_PATH, TRUST_CARDS,
+  AUDIENCES, AUDIENCE_ROUTES_LIVE, FEATURE_TABS, HOME_FAQ, HOW_IT_WORKS, QUICK_TOOLS, SECTORS, SIGN_UP_PATH,
   planAudience,
 } from '@/lib/homepage';
 import { cn } from '@/lib/utils';
@@ -165,27 +164,6 @@ export const PricingStrip = () => {
   );
 };
 
-const TRUST_ICONS = [KeyRound, Users, Building2];
-export const TrustSection = () => (
-  <section aria-labelledby="home-trust" className={cn(SECTION, 'bg-muted/40')}>
-    <Reveal className={WRAP}>
-      <SectionHead id="home-trust" eyebrow="Trust" title="Security and control" />
-      <ul className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {TRUST_CARDS.map((c, i) => {
-          const Icon = TRUST_ICONS[i];
-          return (
-            <li key={c.title} className={cn(CARD, LIFT, 'p-6')}>
-              <Icon className="h-6 w-6 text-primary" aria-hidden="true" />
-              <h3 className="mt-4 font-semibold text-foreground">{c.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{c.text}</p>
-            </li>
-          );
-        })}
-      </ul>
-    </Reveal>
-  </section>
-);
-
 const TOOL_ICONS = [QrCode, ArrowLeftRight, Calculator, Ticket, Target, ClipboardList];
 export const QuickTools = () => (
   <section aria-labelledby="home-tools" className={cn(SECTION, 'bg-gradient-to-br from-brand-navy to-primary')}>
@@ -226,19 +204,6 @@ export const HomeFaq = () => (
           </AccordionItem>
         ))}
       </Accordion>
-    </Reveal>
-  </section>
-);
-
-export const CompanyLine = () => (
-  <section aria-labelledby="home-company" className={cn(SECTION, 'bg-muted/40 py-16')}>
-    <Reveal className="mx-auto max-w-3xl text-center">
-      <h2 id="home-company" className="text-2xl font-bold text-foreground">Who runs B2BNEST</h2>
-      <p className="mt-3 text-foreground">
-        B2BNEST is built and run by {OPERATOR.legalName}, a company registered in {OPERATOR.jurisdiction}. Questions before you
-        start? Write to <a href={`mailto:${OPERATOR.supportEmail}`} className={LINK}>{OPERATOR.supportEmail}</a>.
-      </p>
-      <p className="mt-3 text-sm text-muted-foreground">{OPERATOR_NAME_AND_NUMBER}. Registered office: {OPERATOR.registeredOffice}.</p>
     </Reveal>
   </section>
 );

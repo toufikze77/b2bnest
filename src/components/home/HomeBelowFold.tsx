@@ -3,7 +3,7 @@ import CTASection from '@/components/CTASection';
 import LiveCostSavingsCalculator from '@/components/LiveCostSavingsCalculator';
 import ProductShots from './ProductShots';
 import {
-  CompanyLine, FeatureShowcase, HomeFaq, HowItWorks, PricingStrip, QuickTools, TrustSection, WhoItsFor,
+  FeatureShowcase, HomeFaq, HowItWorks, PricingStrip, QuickTools, WhoItsFor,
 } from './HomeSections';
 
 const HomeBelowFold = () => (
@@ -14,10 +14,8 @@ const HomeBelowFold = () => (
     <WhoItsFor />
     <LiveCostSavingsCalculator />
     <PricingStrip />
-    <TrustSection />
     <QuickTools />
     <HomeFaq />
-    <CompanyLine />
     <CTASection />
   </>
 );

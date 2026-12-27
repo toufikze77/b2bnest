@@ -56,13 +56,13 @@ export const InvoicePreview = ({ className }: { className?: string }) => (
     <div className="flex items-start justify-between gap-3 text-xs">
       <div>
         <p className="font-semibold text-foreground">Your Company Ltd</p>
-        <p className="text-muted-foreground">VAT number GB123 4567 89</p>
+        <p className="text-muted-foreground">Tax number 123 4567 89</p>
       </div>
       <StatusBadge value="Paid" tone="success" prefix="Status" />
     </div>
     <dl className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
       <div className="flex justify-between"><dt className="text-muted-foreground">Design work, 3 days</dt><dd className="text-foreground">£1,800.00</dd></div>
-      <div className="flex justify-between"><dt className="text-muted-foreground">VAT at 20%</dt><dd className="text-foreground">£360.00</dd></div>
+      <div className="flex justify-between"><dt className="text-muted-foreground">Tax at 20%</dt><dd className="text-foreground">£360.00</dd></div>
       <div className="flex justify-between border-t border-border pt-1 font-semibold"><dt className="text-foreground">Total</dt><dd className="text-foreground">£2,160.00</dd></div>
     </dl>
   </Frame>

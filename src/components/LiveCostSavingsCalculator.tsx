@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 // only here, as other vendors' list prices (src/pages/Index.test.tsx checks that).
 const usd = (n: number) => `$${n.toLocaleString('en-GB')}`;
 const gbp = (n: number) => `£${n.toLocaleString('en-GB')}`;
-const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+const usersText = (n: number) => `${n} ${n === 1 ? 'user' : 'users'}`;
 
 const LiveCostSavingsCalculator = () => {
   const [users, setUsers] = useState(25);
@@ -29,7 +29,7 @@ const LiveCostSavingsCalculator = () => {
         <div className="mt-10 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <label htmlFor={sliderId} className="flex items-baseline justify-between gap-4 text-sm font-medium text-foreground">
             <span>Team size</span>
-            <span className="text-3xl font-bold tabular-nums" aria-hidden="true">{people(users)}</span>
+            <span className="text-3xl font-bold tabular-nums" aria-hidden="true">{usersText(users)}</span>
           </label>
           <input
             id={sliderId}
@@ -39,7 +39,7 @@ const LiveCostSavingsCalculator = () => {
             step={1}
             value={users}
             onChange={(e) => setUsers(Number(e.target.value))}
-            aria-valuetext={people(users)}
+            aria-valuetext={usersText(users)}
             className="mt-4 h-2 w-full cursor-pointer accent-[hsl(var(--primary))] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           />
           <div className="mt-1 flex justify-between text-xs text-muted-foreground">
@@ -64,7 +64,7 @@ const LiveCostSavingsCalculator = () => {
               <p className="font-semibold text-foreground">B2BNEST <span data-testid="cost-b2bnest-plan">{plan.name}</span></p>
               <p className="mt-3 text-3xl font-bold tabular-nums text-foreground" data-testid="cost-b2bnest-gbp">{gbp(plan.monthly)}<span className="text-base font-medium text-muted-foreground"> a month</span></p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {plan.users === 1 ? 'For one person' : `Flat, for a team of up to ${plan.users}`}
+                {plan.users === 1 ? 'For 1 user' : `Flat, for up to ${plan.users} users`}
               </p>
             </li>
           </ul>

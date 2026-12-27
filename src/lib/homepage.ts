@@ -7,7 +7,6 @@
  * are not HERO_H1 and HERO_SUB. The FAQ JSON-LD (AdvancedSEOSchema) is built from HOME_FAQ, so it always matches.
  */
 import { PLANS, type Plan, type PlanId } from '@/lib/plans';
-import { OPERATOR, OPERATOR_NAME_AND_NUMBER } from '@/lib/operator';
 
 export const SIGN_UP_PATH = '/auth?mode=signup';
 export const TRIAL_CTA = 'Start 14-day free trial';
@@ -23,12 +22,14 @@ export const HERO_H1 = 'Run your whole business from one workspace.';
 export const HERO_SUB =
   `CRM, projects, quotes, invoices, finance and an AI assistant. ` +
   `One login, one bill, from £${SOLO.monthly} a month.`;
-export const TRUST_CHIPS = ['No card needed', 'UK company', 'VAT-ready invoices'] as const;
+// Homepage is international: no UK-only wording. Invoices handle VAT in the UK and sales tax or tax elsewhere,
+// with a rate per document or per line (QuoteInvoiceCreationSection), so "tax built in" is true everywhere.
+export const TRUST_CHIPS = ['No card needed', 'Invoices with tax built in'] as const;
 
 export const HOME_TITLE = `B2BNEST: CRM, projects and invoicing in one workspace, from £${SOLO.monthly}/month`;
 export const HOME_DESCRIPTION =
   'Run your business from one workspace: CRM, projects, quotes, invoices and an AI assistant. ' +
-  '14-day free trial, no card needed. UK company.';
+  '14-day free trial, no card needed.';
 
 export const REPLACED_TOOLS = ['CRM', 'Project management', 'Quoting and invoicing', 'Notes and documents', 'Cash-flow tracking'] as const;
 export const REPLACE_LINE = 'Stop paying per user for five separate tools.';
@@ -56,7 +57,7 @@ export const FEATURE_TABS: FeatureTab[] = [
   {
     id: 'invoices', label: 'Quotes and invoices', heading: 'Quote, invoice and get paid',
     bullets: [
-      'Your company name, address and VAT number fill in for you',
+      'Your company name and address fill in for you; set a tax rate per document or per line',
       'Download a PDF or email it from B2BNEST',
       'Mark invoices paid and see what is still owed',
     ],
@@ -89,7 +90,7 @@ export const FEATURE_TABS: FeatureTab[] = [
 
 export const HOW_IT_WORKS = [
   { title: 'Win the lead', text: 'Add the contact and move the deal through your pipeline.' },
-  { title: 'Send the quote', text: 'Your details and VAT number fill in; send it as a PDF or by email.' },
+  { title: 'Send the quote', text: 'Your details fill in; send it as a PDF or by email.' },
   { title: 'Run the project', text: 'Plan tasks and due dates the whole team can see.' },
   { title: 'Get paid', text: 'Send the invoice and mark it paid when the money arrives.' },
 ] as const;
@@ -106,16 +107,7 @@ export const AUDIENCES: Audience[] = [
 ];
 /** Flip to true once the /for/* routes exist in src/App.tsx (a test checks the two agree). */
 export const AUDIENCE_ROUTES_LIVE = false;
-export const SECTORS = ['Agencies', 'Consultancies', 'Trades', 'Recruiters', 'IT services'] as const;
-
-export const TRUST_CARDS = [
-  { title: 'Two-step sign-in', text: 'Protect each account with an authenticator app or an emailed code.' },
-  { title: 'Roles for your team', text: 'Invite colleagues as admins, managers or members.' },
-  {
-    title: 'A UK company',
-    text: `Run by ${OPERATOR.legalName} (company number ${OPERATOR.companyNumber}), registered in ${OPERATOR.jurisdiction.replace('&', 'and')}.`,
-  },
-] as const;
+export const SECTORS = ['Agencies', 'Consultancies', 'Hospitality', 'Recruiters', 'IT services'] as const;
 
 /** Tools that open without an account (src/lib/freeTools.ts OPEN_FREE_TOOL_IDS). */
 export const QUICK_TOOLS = [
@@ -134,9 +126,10 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   { q: 'Which currency are prices in?', a: `Pounds sterling (GBP). Solo is £${SOLO.monthly}, Business £${BUSINESS.monthly} and Scale £${SCALE.monthly} a month; paying annually gives you 2 months free.` },
   { q: 'How many people can use each plan?', a: `Solo is for 1 person. Business covers a team of up to ${BUSINESS.users}, with up to ${BUSINESS.admins} admins. Scale covers up to ${SCALE.users}, with up to ${SCALE.admins} admins. These are plan terms; the limits aren't applied in the app yet.` },
   { q: 'Is my data kept separate from other companies?', a: "Yes. Each company's records are kept separate by database access rules: people only see the companies they belong to." },
+  // Roles: owners can invite admins, managers and members; admins can invite managers and members (invitableRoles).
+  { q: 'How do I keep my account secure?', a: 'Each account can use two-step sign-in with an authenticator app or an emailed code. Owners invite colleagues as admins, managers or members, and admins can invite managers and members, so you choose who can do what.' },
   { q: 'Can I export my data?', a: 'Yes. Settings has a Your data section where you can download a copy of your data at any time.' },
-  { q: 'Does B2BNEST file VAT returns or payroll with HMRC?', a: 'No. You can prepare figures and download them, but B2BNEST does not send VAT returns or payroll to HMRC. Its HMRC connection is a test (sandbox) connection only.' },
-  { q: 'Who runs B2BNEST?', a: `${OPERATOR_NAME_AND_NUMBER}, registered in ${OPERATOR.jurisdiction}. Registered office: ${OPERATOR.registeredOffice}.` },
+  { q: 'Does B2BNEST file tax returns or payroll for me?', a: 'No. You can prepare your figures and download them to file yourself or with your accountant. B2BNEST does not send tax returns or payroll to any tax authority.' },
 ];
 
 /** One line on who each plan is for. Plan terms only: user and admin limits are not applied yet (SEAT_LIMITS_NOTE). */
