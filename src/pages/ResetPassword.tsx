@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/hooks/use-toast';
+import { useDemoMode } from '@/contexts/demoModeState';
 import {
   cleanRecoveryUrl, clearRecoveryMark, hasRecoveryMark, initialRecoveryLink, markRecovery, mergeLinks, passwordUpdateMessage, readRecoveryLink, tokenHashFromUrl,
 } from '@/lib/passwordRecovery';
@@ -36,6 +37,9 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
  */
 const ResetPassword = () => {
   const { updatePassword } = useAuth();
+  // Demo read-only: the demo mailbox owner may rotate the demo password here (and only here), from a verified link.
+  // Wait for the demo check before allowing a submit, so a demo rotation always signs out the other sessions.
+  const { isDemo, loading: demoLoading } = useDemoMode();
   const navigate = useNavigate();
   // A scanner-proof link (?token_hash=…&type=recovery) waits for the person to press Continue: nothing is verified on
   // load, so an email scanner that only opens the page leaves the one-time token unused.
@@ -174,13 +178,17 @@ const ResetPassword = () => {
       return;
     }
     setIsSubmitting(true);
-    const { error } = await updatePassword(password);
+    // The form shows only after a recovery link was verified, so this is a recovery session.
+    const { error, othersSignedOut } = await updatePassword(password, { recovery: true });
     if (error) {
       const m = passwordUpdateMessage(error);
       setIsSubmitting(false);
       if (m.kind === 'expired') { clearRecoveryMark(); setView('expired'); return; }
       setProblem(m.text);
       return;
+    }
+    if (othersSignedOut === false) {
+      toast({ title: 'Password changed', description: 'Other sessions could not be signed out just now. Reset the password again to end them.' });
     }
     // End the recovery session on this device and sign in again with the new password.
     clearRecoveryMark();
@@ -196,6 +204,11 @@ const ResetPassword = () => {
         <CardDescription>Enter your new password below.</CardDescription>
       </CardHeader>
       <CardContent>
+        {isDemo && (
+          <p className="mb-4 rounded-md border bg-muted/50 p-3 text-sm text-foreground" data-testid="demo-reset-note">
+            You are changing the demo account password. Anyone using the old password will be signed out.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="password">New Password</Label>
@@ -213,7 +226,7 @@ const ResetPassword = () => {
               {/two-step/.test(problem) && <Link to="/help" className="font-medium underline">Help</Link>}
             </p>
           )}
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={isSubmitting || demoLoading}>
             {isSubmitting ? 'Updating Password...' : 'Update Password'}
           </Button>
         </form>

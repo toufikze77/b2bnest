@@ -139,7 +139,7 @@ Removed on 21 Dec 2026 (docs/security-1): `create-coinbase-charge` (was refused)
   - for normal users nothing is ever noted, so nothing changes.
 - **Hidden or disabled in demo mode** (cheap and central):
   - **Settings → Security:** two-step setup and "Sign out other devices", which would sign out every viewer of the shared login.
-  - **Settings → Account:** the Change password card. `updatePassword` itself also refuses.
+  - **Settings → Account:** the Change password card. `updatePassword` itself also refuses, unless the call comes from the reset page in a recovery session (below).
   - **Settings → Members:** the invite form.
   - **Settings → Billing:** shown, but its controls sit in a disabled fieldset.
   - **Integrations:** connecting through `useOAuthConnect` (all the OAuth cards) shows the message instead.
@@ -149,8 +149,21 @@ Removed on 21 Dec 2026 (docs/security-1): `create-coinbase-charge` (was refused)
 - **Left to the database and Edge Function guard:** every other create, edit or delete button. Hiding them isn't central, and the failure toast already says "view only".
 
 ## Supabase Auth: what the demo password can still do
+### Rotating the demo password (the supported way)
+The demo password can be changed in the app **only through a reset link emailed to the demo mailbox**. This is the supported way to rotate it.
+1. Go to `/forgot-password` and enter the demo address.
+2. Open the link in that mailbox.
+3. On the reset page, set the new password. The page says "You are changing the demo account password. Anyone using the old password will be signed out."
+
+How it works:
+- **Recovery sessions only:** `updatePassword(password, { recovery: true })` is the only call that goes through for a demo session. `ResetPassword.tsx` passes it only after it has verified the recovery link, so a plain signed-in demo session is still refused with the demo message. The Settings card stays hidden.
+- **Other sessions end:** after the change, the app calls `signOut({ scope: 'others' })`, which ends every other session of the demo login, and clears the recovery mark. If that sign-out fails, the page says so; reset again to end them.
+- **Why this is safe:** owning the mailbox is a stronger proof than knowing the shared password, which can already call the API directly (below).
+- **Why it's needed:** the Supabase dashboard only offers "Send password recovery", so without this path nobody could set a new demo password.
+- **Unchanged:** the database guard, the Edge Function refusals, email change, two-step enrolment and the Settings card are all still blocked.
+
 Table triggers don't cover Supabase Auth. Anyone with the demo password and the public anon key can call the Auth API directly, outside the app. The items below come from the documented Supabase Auth client API. I have **not verified them against this project's Auth settings**.
-- **Change the password** (`updateUser({ password })`), which locks the next viewer out. The app hides this; the API doesn't. If "Secure password change" is on, it asks for a recent sign-in, which a fresh demo session already has.
+- **Change the password** (`updateUser({ password })`), which locks the next viewer out. The app refuses it outside a recovery session from an emailed link; the API doesn't. If "Secure password change" is on, it asks for a recent sign-in, which a fresh demo session already has.
 - **Change the email** (`updateUser({ email })`). With "Secure email change" on (Supabase's default; not verified here), both addresses must confirm, so it can't finish without access to the owner's inbox.
 - **Enrol a two-step factor** (`mfa.enroll`, then verify). Every later viewer would then need that factor, and the Phase 25 policies would ask for aal2.
 - **Sign out every session** (`signOut({ scope: 'global' })`), ending other viewers' sessions.
@@ -159,10 +172,10 @@ Table triggers don't cover Supabase Auth. Anyone with the demo password and the 
 - **Delete the account:** the supabase-js client has no self-service delete (deleting needs the admin API).
 
 **Hardening you can do in the dashboard:**
-- Give the demo account a long random password and rotate it when you share a new link.
+- Give the demo account a long random password and rotate it when you share a new link, through a reset link to the demo mailbox (above).
 - Don't enrol two-step on it.
 - Keep "Secure email change" on.
-- Watch Authentication → Users for a changed email or a new factor. To recover, reset the password and remove the factor from the dashboard (the existing `admin-reset-mfa` works for factors).
+- Watch Authentication → Users for a changed email or a new factor. To recover, reset the password through the emailed link and remove the factor from the dashboard (the existing `admin-reset-mfa` works for factors).
 
 I couldn't find an Auth hook that blocks a signed-in user from changing their own password or enrolling a factor, so I'm not claiming one exists. Banning the user would also block sign-in, so it doesn't help a demo.
 
