@@ -18,16 +18,16 @@ const BUSINESS = planOf('professional');
 const SCALE = planOf('enterprise');
 
 export const HERO_H1 = 'Run your whole business from one workspace.';
-// Owner's line said "an AI assistant that asks before it acts". The assistant never creates or changes records (it
-// answers and drafts; ai-assistant only stores its own conversation), so there is nothing for it to ask about.
+// No promise about what the AI does or doesn't change: it writes its own rows (conversation history and business
+// insights), so "never changes your records" is not provably true (docs/homepage-rebuild/README.md).
 export const HERO_SUB =
-  `CRM, projects, quotes, invoices, finance and an AI assistant that suggests but never changes your records. ` +
+  `CRM, projects, quotes, invoices, finance and an AI assistant. ` +
   `One login, one bill, from £${SOLO.monthly} a month.`;
 export const TRUST_CHIPS = ['No card needed', 'UK company', 'VAT-ready invoices'] as const;
 
 export const HOME_TITLE = `B2BNEST: CRM, projects and invoicing in one workspace, from £${SOLO.monthly}/month`;
 export const HOME_DESCRIPTION =
-  'Run your business from one workspace: CRM, projects, quotes, invoices and an AI that only suggests. ' +
+  'Run your business from one workspace: CRM, projects, quotes, invoices and an AI assistant. ' +
   '14-day free trial, no card needed. UK company.';
 
 export const REPLACED_TOOLS = ['CRM', 'Project management', 'Quoting and invoicing', 'Notes and documents', 'Cash-flow tracking'] as const;
@@ -82,7 +82,7 @@ export const FEATURE_TABS: FeatureTab[] = [
     bullets: [
       'Ask business questions and get plain-English answers',
       'Draft emails, plans and documents to edit yourself',
-      `Suggests only: it never changes your records. AI credits come with every plan (${SOLO.aiCredits.toLocaleString('en-GB')} a month on Solo)`,
+      `AI credits come with every plan (${SOLO.aiCredits.toLocaleString('en-GB')} a month on Solo)`,
     ],
   },
 ];
@@ -111,8 +111,10 @@ export const SECTORS = ['Agencies', 'Consultancies', 'Trades', 'Recruiters', 'IT
 export const TRUST_CARDS = [
   { title: 'Two-step sign-in', text: 'Protect each account with an authenticator app or an emailed code.' },
   { title: 'Roles for your team', text: 'Invite colleagues as admins, managers or members.' },
-  { title: 'Your company, kept separate', text: "Each company's records are kept separate by database access rules: people only see the companies they belong to." },
-  { title: 'A UK company', text: `Run by ${OPERATOR.legalName}, registered in ${OPERATOR.jurisdiction}. The AI suggests but never changes your records.` },
+  {
+    title: 'A UK company',
+    text: `Run by ${OPERATOR.legalName} (company number ${OPERATOR.companyNumber}), registered in ${OPERATOR.jurisdiction.replace('&', 'and')}.`,
+  },
 ] as const;
 
 /** Tools that open without an account (src/lib/freeTools.ts OPEN_FREE_TOOL_IDS). */

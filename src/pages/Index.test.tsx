@@ -225,3 +225,25 @@ describe('index.html static fallback (crawlers see it before React mounts)', () 
     expect(html).not.toMatch(/free CRM|free project management|free invoice generator|affordable SaaS|free AI-powered/i);
   });
 });
+
+describe('trust section and AI wording (fix/homepage-trust-copy)', () => {
+  it('shows exactly three trust cards, with the operator built from operator.ts', async () => {
+    await show();
+    const section = screen.getByRole('heading', { level: 2, name: 'Security and control' }).closest('section')!;
+    const titles = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles).toEqual(['Two-step sign-in', 'Roles for your team', 'A UK company']);
+    expect(within(section).getAllByRole('listitem')).toHaveLength(3);
+    expect(section).toHaveTextContent('Run by B2BNEST LTD (company number 17653697), registered in England and Wales.');
+    expect(section).not.toHaveTextContent(/kept separate/i);
+  });
+
+  it('makes no promise that the AI never changes anything, on the page or in the static files', async () => {
+    const { container } = await show();
+    const promise = /never changes|suggests but never|only suggests|never edits/i;
+    expect(container.textContent).not.toMatch(promise);
+    expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).not.toMatch(promise);
+    for (const f of ['index.html', 'public/llms.txt']) {
+      expect(fs.readFileSync(path.resolve(__dirname, '../..', f), 'utf8'), f).not.toMatch(promise);
+    }
+  });
+});
