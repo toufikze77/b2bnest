@@ -65,3 +65,11 @@ describe('cost comparison on the page', () => {
     expect(container.textContent).not.toMatch(/not verified/i);
   });
 });
+
+describe('cost comparison heading', () => {
+  it('has the new title and intro', () => {
+    render(<LiveCostSavingsCalculator />);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('What the same team costs on per-user tools');
+    expect(screen.getByText('Many tools charge per user, so the bill rises with every hire. B2BNEST plans are flat, with team limits. Move the slider to your team size.')).toBeInTheDocument();
+  });
+});

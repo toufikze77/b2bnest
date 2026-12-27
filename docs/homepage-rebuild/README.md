@@ -19,7 +19,7 @@ No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Goo
 | 5 | Who it is for | Solo, Business and Scale cards with prices from `PLANS`, then sector chips. These are plain cards, because no `/for/*` route exists yet (`AUDIENCE_ROUTES_LIVE`; a test checks it against `App.tsx`). |
 | 6 | Cost comparison (`LiveCostSavingsCalculator.tsx`) | A 1 to 100 slider showing the plan for the team size (Solo at 1, Business from 2 to 50, Scale from 51 to 100). The maths is in `src/lib/costComparison.ts`. |
 | 7 | Pricing strip | Plans from `PLANS`, with Business highlighted. A monthly/annual switch, the same `Switch` control and 10x annual rule as `/pricing`. Team members, admins and AI credits are shown as numbers, with the seat-limits note and a link to `/pricing`. |
-| 8 | Trust and control | Four confirmed cards. |
+| 8 | Security and control | Three confirmed cards. |
 | 9 | Quick tools | Six tools that open without an account, plus a link to `/business-tools`. |
 | 10 | FAQ | A Radix accordion with 9 questions. The brief said 8 but listed 9 topics, so all 9 are kept. The `FAQPage` JSON-LD is built from the same `HOME_FAQ` array. |
 | 11 | Company line | Two sentences and the operator line from `src/lib/operator.ts`. |
@@ -55,14 +55,18 @@ No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Goo
 
 ## Wording changed from the brief
 
-**"An AI assistant that asks before it acts" could not be confirmed.**
-- The assistant (`supabase/functions/ai-assistant`) only answers and drafts. It writes nothing but its own conversation history and insights.
-- It never creates or changes business records, and nothing in the repo lets it propose an action for approval. So there is nothing for it to ask about.
+**No promise about what the AI changes (fix/homepage-trust-copy, 27 Dec 2026).** The first version said the AI
+"suggests but never changes your records". That is not provably true: the assistant writes its own rows (conversation
+history and business insights). The claim is gone everywhere it appeared:
+- the hero sub line, the meta and og/twitter descriptions, and the `index.html` fallback, which now say "an AI assistant";
+- the AI tab bullet;
+- the trust card;
+- `llms.txt`.
 
-The page therefore says instead:
-- **Hero:** "an AI assistant that suggests but never changes your records";
-- **Description:** "an AI that only suggests";
-- **Trust card:** "The AI suggests but never changes your records".
+The trust section is now "Security and control", with three cards: two-step sign-in, roles, and "A UK company". The
+UK company card is built from `src/lib/operator.ts`. "Your company, kept separate" was removed; the same fact stays in
+the FAQ. The cost comparison is retitled "What the same team costs on per-user tools", with a new intro line. Its
+sources and caption are unchanged.
 
 ## Old homepage pieces no longer used
 
@@ -89,12 +93,12 @@ The page therefore says instead:
   - "Mark as paid".
 - **Finance:** expenses, outgoings, suppliers and reports (Finance tabs). Cash Flow Tracker.
 - **Documents:** contract and notice generator (`generate-legal-document`), document templates and notes.
-- **AI advisor:** answers and drafts, with AI credits per plan (250, 1,000 and 5,000).
+- **AI advisor:** answers and drafts, with AI credits per plan (250, 1,000 and 5,000). The page makes no promise about what it changes.
 - **Trust:**
   - two-step sign-in with an authenticator app or an emailed code;
   - roles (admin, manager, member);
-  - company separation by database access rules (Privacy Policy wording);
   - the UK operator.
+  - Company separation by database access rules (Privacy Policy wording) is now stated in the FAQ only.
 - **Quick tools:** all six are in `OPEN_FREE_TOOL_IDS` (a test checks this).
 - **FAQ:**
   - trial and cancellation (Help FAQ);
@@ -103,7 +107,7 @@ The page therefore says instead:
   - HMRC is a sandbox connection only.
 
 **Dropped:**
-- "AI that asks before it acts" (see above).
+- "AI that asks before it acts", and later "never changes your records" (see above).
 - Shared CRM pipeline and contacts: those are per person (`user_id`). The CRM tab doesn't say "shared".
 
 ## Cost comparison sources

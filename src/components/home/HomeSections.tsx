@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeftRight, Building2, Calculator, Check, ClipboardList, KeyRound, QrCode, ShieldCheck, Target, Ticket, Users, Wrench,
+  ArrowLeftRight, Building2, Calculator, Check, ClipboardList, KeyRound, QrCode, Target, Ticket, Users, Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -165,12 +165,12 @@ export const PricingStrip = () => {
   );
 };
 
-const TRUST_ICONS = [KeyRound, Users, ShieldCheck, Building2];
+const TRUST_ICONS = [KeyRound, Users, Building2];
 export const TrustSection = () => (
   <section aria-labelledby="home-trust" className={cn(SECTION, 'bg-muted/40')}>
     <Reveal className={WRAP}>
-      <SectionHead id="home-trust" eyebrow="Trust and control" title="You stay in control of your company" />
-      <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <SectionHead id="home-trust" eyebrow="Trust" title="Security and control" />
+      <ul className="mt-10 grid grid-cols-1 gap-4 lg:grid-cols-3">
         {TRUST_CARDS.map((c, i) => {
           const Icon = TRUST_ICONS[i];
           return (

@@ -21,9 +21,9 @@ const LiveCostSavingsCalculator = () => {
         <div className="max-w-2xl">
           <p className="text-sm font-semibold uppercase tracking-wide text-primary">Cost comparison</p>
           <h2 id="home-cost" className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Per-user pricing grows with every hire
+            What the same team costs on per-user tools
           </h2>
-          <p className="mt-3 text-lg text-muted-foreground">Move the slider to your team size.</p>
+          <p className="mt-3 text-lg text-muted-foreground">Many tools charge per user, so the bill rises with every hire. B2BNEST plans are flat, with team limits. Move the slider to your team size.</p>
         </div>
 
         <div className="mt-10 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
