@@ -145,6 +145,7 @@ export const NOT_EXPORTED: Record<string, string> = {
   job_postings: 'Linked to the old public companies directory, not to your B2BNEST company; it holds no personal column.',
   _data_rights_gate: 'An internal, always-empty table used by the deletion and purge functions.',
   ledger_post_queue: 'A short-lived list of invoices waiting to be posted to the ledger; what was posted is in ledger_postings.',
+  email_send_log: 'Counts behind the daily email limits (how many share and workflow emails were sent, and when): an anti-abuse record with no addresses, subjects or messages.',
 };
 
 /** Column names that never leave B2BNEST, whatever the table: tokens, secrets, passwords, codes, keys and payment-provider references. */
