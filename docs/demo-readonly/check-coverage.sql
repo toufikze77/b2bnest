@@ -6,7 +6,7 @@ DO $$
 DECLARE
 -- BEGIN ALLOWED
   v_allowed text[] := ARRAY[
-    'audit_logs', 'banking_audit_logs', 'demo_readonly_users', 'integration_audit_logs', 'notification_logs',
+    'audit_logs', 'banking_audit_logs', 'demo_readonly_users', 'email_send_log', 'integration_audit_logs', 'notification_logs',
     'notification_type_prefs', 'notifications', 'payment_audit_logs', 'platform_ticket_events', 'security_audit_logs', 'trial_email_log',
     'user_favorite_tools', 'user_favorites', 'user_notification_preferences'
   ];
