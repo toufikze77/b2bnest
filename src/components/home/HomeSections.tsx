@@ -15,6 +15,8 @@ import {
 import { cn } from '@/lib/utils';
 import Reveal, { LIFT } from './Reveal';
 import { FeaturePreview } from './Previews';
+import { RealShot } from './RealShot';
+import { PRODUCT_SHOTS, tabShots, type ProductShot } from '@/lib/productShots';
 
 const WRAP = 'mx-auto max-w-[1200px]';
 const SECTION = 'px-4 py-20 sm:px-6 lg:px-8';
@@ -32,7 +34,8 @@ const SectionHead = ({ id, eyebrow, title, intro, center, light }: {
 );
 
 /** Feature showcase: Radix tabs (arrow keys move between tabs, Tab moves into the panel). */
-export const FeatureShowcase = () => (
+/** Real shots (src/lib/productShots.ts) replace a tab's sample-data preview; tabs without one keep it. */
+export const FeatureShowcase = ({ shots = PRODUCT_SHOTS }: { shots?: ProductShot[] } = {}) => (
   <section aria-labelledby="home-features" className={SECTION}>
     <Reveal className={WRAP}>
       <SectionHead id="home-features" eyebrow="What's inside" title="Everything a small business runs on" intro="One workspace for the work you do every week." />
@@ -42,10 +45,14 @@ export const FeatureShowcase = () => (
             <TabsTrigger key={t.id} value={t.id} className="shrink-0 rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">{t.label}</TabsTrigger>
           ))}
         </TabsList>
-        {FEATURE_TABS.map((t) => (
+        {FEATURE_TABS.map((t) => {
+          const real = tabShots(t.id, shots);
+          // Two shots (quotes and invoices) get the full width: side by side on wide screens, stacked below that.
+          const pair = real.length > 1;
+          return (
           <TabsContent key={t.id} value={t.id} className="mt-8">
-            <div className="grid items-center gap-10 lg:grid-cols-12">
-              <div className="lg:col-span-5">
+            <div className={cn('grid items-center gap-10', !pair && 'lg:grid-cols-12')}>
+              <div className={cn(!pair && 'lg:col-span-5')}>
                 <h3 className="text-2xl font-semibold text-foreground">{t.heading}</h3>
                 <ul className="mt-5 space-y-3">
                   {t.bullets.map((b) => (
@@ -55,10 +62,17 @@ export const FeatureShowcase = () => (
                   ))}
                 </ul>
               </div>
-              <div className="lg:col-span-7"><FeaturePreview kind={t.id} /></div>
+              {real.length === 0 ? (
+                <div className="lg:col-span-7"><FeaturePreview kind={t.id} /></div>
+              ) : (
+                <div className={cn('grid gap-6', pair ? 'xl:grid-cols-2' : 'lg:col-span-7')}>
+                  {real.map((s) => <RealShot key={s.id} shot={s} minWidth={560} showCaption={pair} />)}
+                </div>
+              )}
             </div>
           </TabsContent>
-        ))}
+          );
+        })}
       </Tabs>
     </Reveal>
   </section>

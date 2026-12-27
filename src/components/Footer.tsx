@@ -12,7 +12,8 @@ const Footer = () => {
 
   return (
     <footer className="bg-gray-900 text-white py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
+      {/* Same 1200px content width as the homepage sections, so every left edge lines up on wide screens. */}
+      <div className="max-w-[1200px] mx-auto" data-testid="footer-inner">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div>
             <div className="mb-4">

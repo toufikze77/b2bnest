@@ -3,12 +3,16 @@ import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InvoicePreview, PipelinePreview, ProjectCardPreview } from '@/components/home/Previews';
+import { RealShot } from '@/components/home/RealShot';
 import { HERO_H1, HERO_SUB, SIGN_UP_PATH, TRIAL_CTA, TRUST_CHIPS } from '@/lib/homepage';
+import { heroShots, PRODUCT_SHOTS, type ProductShot } from '@/lib/productShots';
 
 // The homepage hero: one promise, one action. Privacy and Terms links live in the footer (real links, reachable without
 // signing in); the tool search lives on /business-tools. The ref lets the page show the mobile CTA bar once the hero
 // has scrolled out of view.
-const HeroSection = forwardRef<HTMLElement>((_props, ref) => (
+const HeroSection = forwardRef<HTMLElement, { shots?: ProductShot[] }>(({ shots = PRODUCT_SHOTS }, ref) => {
+  const real = heroShots(shots);
+  return (
   <section ref={ref} aria-labelledby="home-hero" className="relative overflow-hidden px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
     <div className="mx-auto grid max-w-[1200px] items-center gap-12 lg:grid-cols-12">
@@ -34,19 +38,34 @@ const HeroSection = forwardRef<HTMLElement>((_props, ref) => (
         </ul>
       </div>
 
-      {/* Layered sample-data preview. Fixed heights keep the layout stable while it loads. */}
-      <div className="relative lg:col-span-6" aria-label="Product preview with sample data" role="group">
-        <PipelinePreview className="relative z-0" />
-        <div className="relative z-10 -mt-6 ml-auto w-[88%] sm:-mt-10 sm:w-[70%]">
-          <InvoicePreview />
+      {real ? (
+        // Real CRM and invoice screens (both exist). The project card is real too if projects.png exists, otherwise it
+        // stays a separate sample-data card with its own label: a real shot never carries that label.
+        <div className="relative lg:col-span-6" aria-label="Product preview" role="group">
+          <RealShot shot={real.crm} priority className="relative z-0" />
+          <div className="relative z-10 -mt-6 ml-auto w-[88%] sm:-mt-10 sm:w-[70%]">
+            <RealShot shot={real.invoices} />
+          </div>
+          <div className="relative z-20 -mt-10 hidden w-[62%] sm:block">
+            {real.projects ? <RealShot shot={real.projects} /> : <ProjectCardPreview />}
+          </div>
         </div>
-        <div className="relative z-20 -mt-10 hidden w-[62%] sm:block">
-          <ProjectCardPreview />
+      ) : (
+        // Layered sample-data preview. Fixed heights keep the layout stable while it loads.
+        <div className="relative lg:col-span-6" aria-label="Product preview with sample data" role="group">
+          <PipelinePreview className="relative z-0" />
+          <div className="relative z-10 -mt-6 ml-auto w-[88%] sm:-mt-10 sm:w-[70%]">
+            <InvoicePreview />
+          </div>
+          <div className="relative z-20 -mt-10 hidden w-[62%] sm:block">
+            <ProjectCardPreview />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   </section>
-));
+  );
+});
 HeroSection.displayName = 'HeroSection';
 
 export default HeroSection;
