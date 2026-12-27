@@ -139,9 +139,59 @@ slider value adds nothing.
 - **Calendar connections:** they depend on Google's and Microsoft's app verification, outside the repo. Calendar sync is not claimed on the page.
 - **Vendor prices:** check each vendor's own pricing page before a paid campaign.
 
+## Product screenshots
+
+**Used now: none.** When this was built (27 Dec 2026), `public/screenshots/` did not exist and no PNG was on any branch, so every expected file was missing: `crm.png`, `projects.png`, `quotes.png`, `invoices.png` and `team.png`. The homepage keeps its sample-data previews, each labelled "Sample data", until real shots are added.
+
+**Where each shot goes** (the rules are in `src/lib/productShots.ts` and tested in `src/components/home/productShots.test.tsx`):
+
+| File | Feature tab | Hero | "See it" gallery |
+|---|---|---|---|
+| `crm.png` | CRM | Back card, loaded first with high priority. Needs `invoices.png` too. | No |
+| `invoices.png` | Quotes and invoices, after `quotes.png` | Middle card. Needs `crm.png` too. | No |
+| `quotes.png` | Quotes and invoices, first | No | No |
+| `projects.png` | Projects and tasks | Front card, only when the hero uses real shots | No |
+| `team.png` | None | No | Yes, the only gallery shot |
+
+- **Tabs:** a tab with no real shot keeps its sample preview. A real shot never carries the "Sample data" label.
+- **Hero:** if only one of `crm.png` and `invoices.png` exists, the hero stays fully sample data. Without `projects.png`, the front card stays a separate sample-data card.
+- **Gallery:** it renders nothing when every shot is already used in a tab.
+
+**How to add one:**
+1. Put the PNG in `public/screenshots/` under the name above.
+2. **Privacy gate.** Open every image. Don't publish one that shows any of these:
+   - a real customer's or person's name or email;
+   - a password, token or API key;
+   - a card or bank number;
+   - a browser address bar or bookmarks;
+   - an account banner such as the two-step sign-in reminder.
+
+   "B2BNEST Demo Ltd" and clearly made-up client names are fine. Never edit the pixels: retake the shot instead.
+3. Convert it with `python3 scripts/screenshots-to-webp.py`.
+   - It writes a WebP at quality 85 and drops metadata.
+   - It removes each PNG whose WebP is smaller, so the PNG isn't shipped.
+   - It prints the real width and height, and lists the missing files.
+4. Paste the printed entry into `PRODUCT_SHOTS`, then write the alt text (what the screen shows, never "screenshot") and a short caption. A test checks that each registered file exists, is a WebP, has its size, and has a specific alt text.
+
+**Display:**
+- Shots sit in a plain browser-style frame (`RealShot.tsx`): a border, a soft shadow and three window dots, with no fake address.
+- Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
+- In the tabs and the gallery, a shot never shrinks below 560px wide: on a 375px phone the frame scrolls sideways instead, so the text stays readable.
+
+**Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
+
+## Wide screens and the 404 page (feat/homepage-screenshots)
+
+- **Centring:** measured in a browser at 1440px and 1920px on the live site and on this branch. Every homepage section was already centred, with equal margins (120px and 360px) inside the 1200px container. The impression of content "sitting left" comes from:
+  - **Left-aligned headings:** section headings and intros are left-aligned inside the centred container, by design.
+  - **Header and footer width:** they used a wider 1280px box. Their left edges sat 8px (logo) and 40px (footer) outside the sections.
+
+  The header and footer now share the 1200px content width on every public page, so all left edges line up. `src/test/pageWidth.test.ts` guards the classes.
+- **404:** `/for/teams` reached the catch-all `NotFound` page, but its message sat in the middle of a full-screen box, about 470px down. On a short laptop window it fell below the fold, so the page looked empty. The page now shows "Page not found" near the top, with links to the homepage and Pricing, in theme colours. The `/for/*` pages are still not built, and `AUDIENCE_ROUTES_LIVE` stays `false`.
+
 ## Follow-ups
 
-1. Real screenshots: files in `public/screenshots/` plus entries in `src/lib/productShots.ts`. The sample previews stay as the default.
+1. Real screenshots: add the PNGs and follow "Product screenshots" above. The code is ready, and the sample previews stay until then.
 2. A 90-second demo video.
 3. Campaign landing pages: `/for/teams` (10 to 50), `/for/freelancers` and `/for/growing-firms`. Then set `AUDIENCE_ROUTES_LIVE = true`.
 4. USD prices with Stripe Tax, and a visitor-currency toggle.

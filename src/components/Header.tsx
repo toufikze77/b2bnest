@@ -48,7 +48,9 @@ const Header = () => {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur dark:bg-card/95 shadow-sm border-b border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* 1264px minus the 32px padding on each side = the homepage's 1200px content width, so the logo lines up with
+          every section on wide screens (the old 1280px box put it 8px further out, and the footer 40px). */}
+      <div className="max-w-[1264px] mx-auto px-4 sm:px-6 lg:px-8" data-testid="header-inner">
         <div className={HEADER_ROW_CLASS} data-testid="header-row">
           {/* Logo */}
           <Link to="/" aria-label="B2BNEST home" className="flex shrink-0 items-center rounded-control focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
