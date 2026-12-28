@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let user: { id: string; email: string } | null = null;
 let access: { state: string; daysLeft: number } = { state: 'unknown', daysLeft: 0 };
@@ -17,7 +17,13 @@ import PricingPlans, { TRIAL_FAQ_ANSWER } from './PricingPlans';
 const show = (variant?: 'page' | 'paywall') => render(<MemoryRouter><PricingPlans variant={variant} /></MemoryRouter>);
 
 describe('PricingPlans', () => {
-  beforeEach(() => { user = null; access = { state: 'unknown', daysLeft: 0 }; invoke.mockClear(); });
+  beforeEach(() => {
+    user = null; access = { state: 'unknown', daysLeft: 0 }; invoke.mockClear(); window.localStorage.clear();
+    // USD pricing is live: jsdom reports en-US, so pin a UK browser to keep these tests on pounds.
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Europe/London' } as Intl.ResolvedDateTimeFormatOptions);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('FAQ: the trial ends after 14 days', () => {
     show();
@@ -61,7 +67,7 @@ describe('PricingPlans', () => {
     user = { id: 'u', email: 'u@t.test' };
     show('paywall');
     fireEvent.click(screen.getAllByRole('button', { name: 'Subscribe' })[0]);
-    expect(invoke).toHaveBeenCalledWith('create-subscription-checkout', { body: { planId: 'starter', isAnnual: false } });
+    expect(invoke).toHaveBeenCalledWith('create-subscription-checkout', { body: { planId: 'starter', isAnnual: false, currency: 'gbp' } });
   });
 });
 

@@ -112,7 +112,7 @@ Deno.test("company path: an active member's checkout records the company only as
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// US dollar prices (dormant) and optional Stripe Tax (off)
+// US dollar prices (live since 28 Dec 2026) and optional Stripe Tax (off)
 
 const ana = (extra: Partial<FakeCustomer> = {}): FakeCustomer => ({ id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" }, ...extra });
 const cancelledSub = (currency: string) => ({ id: "sub_old", customer: "cus_ana", status: "canceled", currency, items: { data: [] } });
@@ -128,8 +128,15 @@ Deno.test("default (no currency, no tax secret): the session is byte-for-byte to
   }
 });
 
-Deno.test("USD is refused with 400 currency_not_available while the server switch is off (the default); nothing touched", async () => {
+Deno.test("USD is on by default now: a USD checkout uses the USD price", async () => {
   const { f, d } = deps();
+  const r = await startCheckout(user, { planId: "professional", currency: "usd" }, ORIGIN, d);
+  assertEquals([r.status, r.body.currency], [200, "usd"]);
+  assertEquals(sessionCreates(f)[0].params.line_items, [{ price: "price_b2bnest_business_monthly_usd", quantity: 1 }]);
+});
+
+Deno.test("if the server switch is turned off again, USD is refused with 400 currency_not_available; nothing touched", async () => {
+  const { f, d } = deps([], { usdEnabled: false });
   const r = await startCheckout(user, { planId: "professional", currency: "usd" }, ORIGIN, d);
   assertEquals([r.status, r.body.error], [400, "currency_not_available"]);
   assertEquals([f.writes.length, f.reads.length], [0, 0]);
@@ -172,13 +179,13 @@ Deno.test("GBP history from an earlier (cancelled) subscription or an invoice al
   }
 });
 
-Deno.test("USD history forces USD for a GBP request when the switch is on, and is refused (not switched) while it is off", async () => {
-  const on = deps([ana({ currency: "usd" })], { usdEnabled: true });
+Deno.test("USD history forces USD for a GBP request (switch on, the default), and is refused (not switched) if it is turned off", async () => {
+  const on = deps([ana({ currency: "usd" })]);
   const r = await startCheckout(user, { planId: "starter" }, ORIGIN, on.d);
   assertEquals([r.status, r.body.currency, r.body.currencyLocked], [200, "usd", true]);
   assertEquals(sessionCreates(on.f)[0].params.line_items[0].price, "price_b2bnest_starter_monthly_usd");
 
-  const off = deps([ana({ currency: "usd" })]);
+  const off = deps([ana({ currency: "usd" })], { usdEnabled: false });
   const r2 = await startCheckout(user, { planId: "starter" }, ORIGIN, off.d);
   assertEquals([r2.status, r2.body.error, r2.body.currency], [400, "currency_not_available", "usd"]);
   assertEquals(sessionCreates(off.f), []);

@@ -44,12 +44,11 @@ export interface Plan extends PlanLimits {
  */
 export const SEAT_LIMITS_ENFORCED = false;
 /**
- * US dollar prices (owner decision 28 Dec 2026). While false the site looks and behaves exactly as before: no £/$
- * switch and no USD anywhere. The server has its own matching switch (USD_PRICING_ENABLED in
- * supabase/functions/_shared/plans.ts) and refuses USD while it is off. Flip both together, in a small PR, and only after
- * the admin revenue SQL is applied (docs/phase11b/README.md, "US dollar prices").
+ * US dollar prices (owner decision 28 Dec 2026), LIVE since 28 Dec 2026: the Pricing page shows a £/$ switch. The server
+ * has its own matching switch (USD_PRICING_ENABLED in supabase/functions/_shared/plans.ts) and refuses USD while it is
+ * off. Change both together, in one small PR (docs/phase11b/README.md, "US dollar prices").
  */
-export const USD_PRICING_ENABLED = false;
+export const USD_PRICING_ENABLED = true;
 
 /** Date the limits start, once the owner sets it (shown as "from <date>"). */
 export const SEAT_LIMITS_FROM: string | null = null;

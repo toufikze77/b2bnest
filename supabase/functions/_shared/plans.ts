@@ -22,10 +22,10 @@ export const isCurrency = (value: unknown): value is Currency => value === "gbp"
 
 /**
  * Server switch for US dollar prices. Must match USD_PRICING_ENABLED in src/lib/plans.ts (planCatalogue.test.ts checks).
- * While false, a checkout that asks for USD is refused with 400 currency_not_available, whatever the browser shows.
- * Before turning it on, the admin revenue SQL must be applied (docs/phase11b/README.md, "US dollar prices").
+ * On since 28 Dec 2026. If set to false, a checkout that asks for USD is refused with 400 currency_not_available,
+ * whatever the browser shows. Read only by create-subscription-checkout (docs/phase11b/README.md, "US dollar prices").
  */
-export const USD_PRICING_ENABLED = false;
+export const USD_PRICING_ENABLED = true;
 
 export interface PlanPriceDefinition {
   amount: number; // smallest unit of `currency` (pence / cents)

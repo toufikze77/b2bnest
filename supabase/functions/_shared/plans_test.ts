@@ -120,11 +120,12 @@ Deno.test("GBP and legacy prices are exactly as before (amounts, lookup keys, cu
   for (const plan of Object.values(PLAN_CATALOG)) assertEquals(pricesFor(plan, "gbp"), plan.prices);
 });
 
-Deno.test("currency helpers and the server switch (off: only GBP is on sale)", () => {
-  assertEquals(USD_PRICING_ENABLED, false);
+Deno.test("currency helpers and the server switch (on since 28 Dec 2026: GBP and USD on sale)", () => {
+  assertEquals(USD_PRICING_ENABLED, true);
   assertEquals([...CURRENCIES], ["gbp", "usd"]);
   assertEquals(["gbp", "usd", "GBP", "eur", "", null, 1].map(isCurrency), [true, true, false, false, false, false, false]);
-  assertEquals([currencyAvailable("gbp"), currencyAvailable("usd")], [true, false]);
+  assertEquals([currencyAvailable("gbp"), currencyAvailable("usd")], [true, true]);
+  assertEquals([currencyAvailable("gbp", false), currencyAvailable("usd", false)], [true, false]); // the switch still works
   assertEquals([currencyAvailable("gbp", true), currencyAvailable("usd", true)], [true, true]);
 });
 
