@@ -1,12 +1,16 @@
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { type CheckoutDeps, startCheckout } from "./handler.ts";
+import { automaticTaxFromEnv, type CheckoutDeps, startCheckout } from "./handler.ts";
 import { activeSub, fakeStripe, type FakeCustomer } from "../_shared/stripe_fake_test.ts";
 
 const user = { id: "u-ana", email: "ana@example.test" };
 const ORIGIN = "https://www.b2bnest.online";
-function deps(customers: FakeCustomer[] = [], opts: { stored?: string | null; member?: boolean; subs?: unknown[] } = {}) {
-  const f = fakeStripe({ customers, subscriptions: opts.subs ?? [] });
-  const d: CheckoutDeps = { stripe: f.stripe, isActiveMember: async () => opts.member ?? true, storedCustomerId: async () => opts.stored ?? null };
+function deps(customers: FakeCustomer[] = [], opts: { stored?: string | null; member?: boolean; subs?: unknown[]; invoices?: unknown[]; usdEnabled?: boolean; automaticTax?: boolean; missingLookupKeys?: string[] } = {}) {
+  const f = fakeStripe({ customers, subscriptions: opts.subs ?? [], invoices: opts.invoices ?? [], missingLookupKeys: opts.missingLookupKeys });
+  const d: CheckoutDeps = {
+    stripe: f.stripe, isActiveMember: async () => opts.member ?? true, storedCustomerId: async () => opts.stored ?? null,
+    ...(opts.usdEnabled === undefined ? {} : { usdEnabled: opts.usdEnabled }),
+    ...(opts.automaticTax === undefined ? {} : { automaticTax: opts.automaticTax }),
+  };
   return { f, d };
 }
 const sessionCreates = (f: ReturnType<typeof fakeStripe>) => f.writes.filter((w) => w.op === "checkout.sessions.create");
@@ -105,4 +109,130 @@ Deno.test("company path: an active member's checkout records the company only as
   const r = await startCheckout(user, { planId: "starter", organizationId: "org-1" }, ORIGIN, d);
   assertEquals(r.status, 200);
   assert(sessionCreates(f)[0].params.metadata.organization_id === "org-1");
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// US dollar prices (dormant) and optional Stripe Tax (off)
+
+const ana = (extra: Partial<FakeCustomer> = {}): FakeCustomer => ({ id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" }, ...extra });
+const cancelledSub = (currency: string) => ({ id: "sub_old", customer: "cus_ana", status: "canceled", currency, items: { data: [] } });
+
+Deno.test("default (no currency, no tax secret): the session is byte-for-byte today's, and the response says gbp", async () => {
+  for (const payload of [{ planId: "starter", isAnnual: false }, { planId: "starter", currency: "gbp" }, { planId: "starter", currency: null }]) {
+    const { f, d } = deps();
+    const r = await startCheckout(user, payload, ORIGIN, d);
+    assertEquals(r.status, 200);
+    assertEquals(sessionCreates(f).map((w) => w.params), [EXPECTED_SESSION("cus_new_1")]);
+    assertEquals(JSON.stringify(sessionCreates(f)[0].params), JSON.stringify(EXPECTED_SESSION("cus_new_1")));
+    assertEquals([r.body.currency, r.body.currencyLocked], ["gbp", false]);
+  }
+});
+
+Deno.test("USD is refused with 400 currency_not_available while the server switch is off (the default); nothing touched", async () => {
+  const { f, d } = deps();
+  const r = await startCheckout(user, { planId: "professional", currency: "usd" }, ORIGIN, d);
+  assertEquals([r.status, r.body.error], [400, "currency_not_available"]);
+  assertEquals([f.writes.length, f.reads.length], [0, 0]);
+});
+
+Deno.test("an unknown currency is refused before Stripe is touched", async () => {
+  for (const currency of ["eur", "USD", 1, {}]) {
+    const { f, d } = deps([], { usdEnabled: true });
+    const r = await startCheckout(user, { planId: "starter", currency }, ORIGIN, d);
+    assertEquals([r.status, r.body.error], [400, "invalid_currency"], String(currency));
+    assertEquals(f.writes, []);
+  }
+});
+
+Deno.test("USD allowed when the server switch is on: USD price, same session otherwise, response says usd", async () => {
+  const { f, d } = deps([], { usdEnabled: true });
+  const r = await startCheckout(user, { planId: "professional", isAnnual: true, currency: "usd" }, ORIGIN, d);
+  assertEquals(r.status, 200);
+  const params = sessionCreates(f)[0].params;
+  assertEquals(params.line_items, [{ price: "price_b2bnest_business_annual_usd", quantity: 1 }]);
+  assertEquals(params.automatic_tax, undefined);
+  assertEquals([r.body.currency, r.body.currencyLocked], ["usd", false]);
+});
+
+Deno.test("a customer whose Stripe currency is gbp is forced to GBP even when USD is asked for", async () => {
+  const { f, d } = deps([ana({ currency: "gbp" })], { usdEnabled: true });
+  const r = await startCheckout(user, { planId: "starter", currency: "usd" }, ORIGIN, d);
+  assertEquals(r.status, 200);
+  assertEquals(sessionCreates(f)[0].params.line_items[0].price, "price_b2bnest_starter_monthly_gbp");
+  assertEquals([r.body.currency, r.body.currencyLocked], ["gbp", true]);
+});
+
+Deno.test("GBP history from an earlier (cancelled) subscription or an invoice also forces GBP", async () => {
+  for (const history of [{ subs: [cancelledSub("gbp")] }, { invoices: [{ id: "in_1", customer: "cus_ana", currency: "gbp" }] }]) {
+    const { f, d } = deps([ana()], { usdEnabled: true, ...history });
+    const r = await startCheckout(user, { planId: "enterprise", currency: "usd" }, ORIGIN, d);
+    assertEquals(r.status, 200, JSON.stringify(history));
+    assertEquals(sessionCreates(f)[0].params.line_items[0].price, "price_b2bnest_scale_monthly_gbp");
+    assertEquals([r.body.currency, r.body.currencyLocked], ["gbp", true]);
+  }
+});
+
+Deno.test("USD history forces USD for a GBP request when the switch is on, and is refused (not switched) while it is off", async () => {
+  const on = deps([ana({ currency: "usd" })], { usdEnabled: true });
+  const r = await startCheckout(user, { planId: "starter" }, ORIGIN, on.d);
+  assertEquals([r.status, r.body.currency, r.body.currencyLocked], [200, "usd", true]);
+  assertEquals(sessionCreates(on.f)[0].params.line_items[0].price, "price_b2bnest_starter_monthly_usd");
+
+  const off = deps([ana({ currency: "usd" })]);
+  const r2 = await startCheckout(user, { planId: "starter" }, ORIGIN, off.d);
+  assertEquals([r2.status, r2.body.error, r2.body.currency], [400, "currency_not_available", "usd"]);
+  assertEquals(sessionCreates(off.f), []);
+});
+
+Deno.test("a customer billed in another currency (eur) is never switched: clear 409, no session", async () => {
+  const { f, d } = deps([ana({ currency: "eur" })], { usdEnabled: true });
+  const r = await startCheckout(user, { planId: "starter" }, ORIGIN, d);
+  assertEquals([r.status, r.body.error], [409, "currency_not_supported"]);
+  assertEquals(sessionCreates(f), []);
+});
+
+Deno.test("a missing USD price gives the same 503 plan_not_available as a missing GBP price; nothing created", async () => {
+  const usd = deps([], { usdEnabled: true, missingLookupKeys: ["b2bnest_business_monthly_usd"] });
+  const r = await startCheckout(user, { planId: "professional", currency: "usd" }, ORIGIN, usd.d);
+  const gbp = deps([], { missingLookupKeys: ["b2bnest_business_monthly_gbp"] });
+  const r2 = await startCheckout(user, { planId: "professional" }, ORIGIN, gbp.d);
+  assertEquals([r.status, r.body.error, r.body.message], [503, "plan_not_available", r2.body.message]);
+  assertEquals([r2.status, r2.body.error], [503, "plan_not_available"]);
+  assertEquals([sessionCreates(usd.f), sessionCreates(gbp.f)], [[], []]);
+});
+
+Deno.test("Stripe Tax: on only when STRIPE_AUTOMATIC_TAX is exactly \"true\"", () => {
+  assertEquals([undefined, null, "", "false", "TRUE", "True", "1", "yes", " true", "true"].map(automaticTaxFromEnv),
+    [false, false, false, false, false, false, false, false, false, true]);
+});
+
+Deno.test("Stripe Tax on: the four tax fields are added, nothing else changes", async () => {
+  const { f, d } = deps([], { automaticTax: true });
+  const r = await startCheckout(user, { planId: "starter" }, ORIGIN, d);
+  assertEquals(r.status, 200);
+  assertEquals(sessionCreates(f)[0].params, {
+    ...EXPECTED_SESSION("cus_new_1"),
+    automatic_tax: { enabled: true },
+    billing_address_collection: "required",
+    tax_id_collection: { enabled: true },
+    customer_update: { address: "auto", name: "auto" },
+  });
+});
+
+Deno.test("Stripe Tax off (explicitly false): identical to today's session", async () => {
+  const { f, d } = deps([], { automaticTax: false });
+  await startCheckout(user, { planId: "starter" }, ORIGIN, d);
+  assertEquals(JSON.stringify(sessionCreates(f)[0].params), JSON.stringify(EXPECTED_SESSION("cus_new_1")));
+});
+
+Deno.test("a brand-new customer has no history to read: no extra Stripe reads", async () => {
+  const { f, d } = deps();
+  await startCheckout(user, { planId: "starter" }, ORIGIN, d);
+  assert(!f.reads.some((r) => r.startsWith("invoices.list") || r.startsWith("customers.retrieve")));
+});
+
+Deno.test("index.ts passes the tax switch only from STRIPE_AUTOMATIC_TAX via automaticTaxFromEnv", async () => {
+  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  assert(src.includes('automaticTax: automaticTaxFromEnv(Deno.env.get("STRIPE_AUTOMATIC_TAX"))'));
+  assert(!/usdEnabled/.test(src), "the USD switch comes from _shared/plans.ts only");
 });

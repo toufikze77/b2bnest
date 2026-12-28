@@ -199,3 +199,37 @@ for (const [label, p, key, tier, credits] of [
     assertEquals([row.plan_key, row.subscription_tier, row.ai_credits_limit], [key, tier, credits]);
   });
 }
+
+// US dollar prices: the webhook maps a USD subscription to the right plan, tier and limits (by lookup key or, without
+// one, by amount in the SAME currency only).
+Deno.test("USD subscription: synced to the right plan and tier by its USD lookup key", async () => {
+  const { store, h } = setup("b2bnest_scale_monthly_usd");
+  const r = await post(h, ev("evt_usd_1", "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+  assertEquals(r.status, 200);
+  const row = store.subs.get("owner@example.com")!;
+  assertEquals([row.plan_key, row.subscription_tier, row.billing_interval], ["enterprise", "Enterprise", "month"]);
+});
+
+Deno.test("USD price without a lookup key: matched by amount in USD only, never a GBP plan", async () => {
+  for (const [unit_amount, currency, plan] of [[7400, "usd", "professional"], [5900, "usd", null], [7400, "gbp", null]] as const) {
+    const store = memStore();
+    const stripe = {
+      subscriptions: {
+        retrieve: async (id: string) => ({ id, status: "active", customer: "cus_1", metadata: {}, items: { data: [{ price: { id: "price_x", unit_amount, currency, recurring: { interval: "month" } } }] } }),
+        list: async () => ({ data: [] }),
+      },
+      customers: { retrieve: async () => ({ email: "owner@example.com", metadata: {} }) },
+    };
+    const h = makeHandler({ store: store as unknown as Store, stripe, verify: async (b) => JSON.parse(b) });
+    await post(h, ev(`evt_${unit_amount}_${currency}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    assertEquals(store.subs.get("owner@example.com")!.plan_key, plan, `${unit_amount} ${currency}`);
+  }
+});
+
+Deno.test("every USD lookup key in the catalogue resolves in the webhook (no USD subscriber falls back to Solo)", async () => {
+  for (const p of Object.values(PLAN_CATALOG)) for (const pr of Object.values(p.usdPrices)) {
+    const { store, h } = setup(pr.lookupKey);
+    await post(h, ev(`evt_${pr.lookupKey}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    assertEquals([store.subs.get("owner@example.com")!.plan_key, store.subs.get("owner@example.com")!.subscription_tier], [p.key, p.tier]);
+  }
+});

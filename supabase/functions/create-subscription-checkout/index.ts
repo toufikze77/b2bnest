@@ -5,7 +5,7 @@ import { guardedServe } from '../_shared/demo-guard.ts';
 const serve = guardedServe(stdServe, { headersFor: (req) => corsFor(req) });
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { startCheckout } from "./handler.ts";
+import { automaticTaxFromEnv, startCheckout } from "./handler.ts";
 
 const jsonWith = (cors: Record<string, string>) => (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -31,6 +31,8 @@ serve(async (req) => {
     const r = await startCheckout(user, payload, req.headers.get("origin") || "https://www.b2bnest.online", {
       stripe,
       log: logStep,
+      // Off unless the function secret is exactly "true" (do not set it until VAT registration is confirmed).
+      automaticTax: automaticTaxFromEnv(Deno.env.get("STRIPE_AUTOMATIC_TAX")),
       isActiveMember: async (orgId, userId) => {
         const { data } = await supabase.from("organization_members").select("id")
           .eq("organization_id", orgId).eq("user_id", userId).eq("is_active", true).maybeSingle();

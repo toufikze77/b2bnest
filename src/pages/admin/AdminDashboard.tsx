@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminStatCard from '@/components/admin/AdminStatCard';
 import { useUnassignedTickets } from '@/hooks/useUnassignedTickets';
-import { adminRpc, formatBytes, formatMoney, percentChange } from '@/lib/adminApi';
+import { adminRpc, formatBytes, percentChange } from '@/lib/adminApi';
 import { ledgerIsEmpty, metricForCard, metricPath, type AiSummary } from '@/lib/adminMetrics';
-import { fmtUsd } from '@/lib/adminMetricsCore';
+import { fmtMoneyByCurrency, fmtUsd, statByCurrency } from '@/lib/adminMetricsCore';
 import { Skeleton } from '@/components/ui/skeleton';
 import AiSpendCard, { AiSpendBanner } from '@/components/admin/AiSpendCard';
 import LeadsSummaryCard from '@/components/admin/LeadsSummaryCard';
@@ -67,9 +67,9 @@ export default function AdminDashboard() {
     { label: 'Active Subscriptions', value: n('active_subscriptions').toLocaleString(), icon: <CreditCard className="h-4 w-4" /> },
     { label: 'No plan', value: n(stats?.no_plan_users !== undefined ? 'no_plan_users' : 'free_users').toLocaleString(), icon: <Gift className="h-4 w-4" />, hint: 'Accounts without an active subscription (on their trial, or trial ended)' },
     { label: 'Paid Subscribers', value: n('active_subscriptions').toLocaleString(), icon: <BadgePoundSterling className="h-4 w-4" /> },
-    { label: 'Monthly Recurring Revenue', value: formatMoney(n('mrr')), icon: <TrendingUp className="h-4 w-4" />, hint: n('mrr_estimated') > 0 ? `What active subscribers pay a month; ${n('mrr_estimated')} at today's price (Stripe price not mapped yet)` : 'What active subscribers pay a month (annual ÷ 12)' },
-    { label: 'Annual Recurring Revenue', value: formatMoney(n('arr')), icon: <TrendingUp className="h-4 w-4" />, hint: 'MRR × 12' },
-    { label: 'Total Revenue', value: formatMoney(n('total_revenue')), icon: <Wallet className="h-4 w-4" />, change: percentChange(n('revenue_30d'), n('revenue_prev_30d')) },
+    { label: 'Monthly Recurring Revenue', value: fmtMoneyByCurrency(statByCurrency(stats, 'mrr')), icon: <TrendingUp className="h-4 w-4" />, hint: n('mrr_estimated') > 0 ? `What active subscribers pay a month; ${n('mrr_estimated')} at today's price (Stripe price not mapped yet)` : 'What active subscribers pay a month (annual ÷ 12)' },
+    { label: 'Annual Recurring Revenue', value: fmtMoneyByCurrency(statByCurrency(stats, 'arr')), icon: <TrendingUp className="h-4 w-4" />, hint: 'MRR × 12' },
+    { label: 'Total Revenue', value: fmtMoneyByCurrency(statByCurrency(stats, 'total_revenue')), icon: <Wallet className="h-4 w-4" />, change: percentChange(n('revenue_30d'), n('revenue_prev_30d')) },
     ledgerIsEmpty(ledger)
       ? { label: 'AI Usage', value: n('ai_requests').toLocaleString(), icon: <Brain className="h-4 w-4" />,
           hint: `From conversations (no AI credits used yet) · ${n('ai_requests_30d').toLocaleString()} in last 30 days` }

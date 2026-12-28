@@ -9,11 +9,14 @@ import { useAuth } from '@/hooks/useAuth';
 import { useSubscription } from '@/hooks/useSubscription';
 import { toast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { PLANS, type Plan, limitText, aiCreditsText, SEAT_LIMITS_NOTE } from '@/lib/plans';
+import { PLANS, type Plan, limitText, aiCreditsText, SEAT_LIMITS_NOTE, USD_PRICING_ENABLED } from '@/lib/plans';
 import { TOPUP_FAQ_ANSWER, TOPUP_FAQ_QUESTION } from '@/lib/aiTopups';
 import { useBillingStatus, poundsText } from '@/hooks/useBillingStatus';
 import { BILLING_LINK_ERROR, functionErrorText, isBillingLinkError } from '@/lib/billingErrors';
 import GbpBillingNote from '@/components/billing/GbpBillingNote';
+import {
+  billedInText, formatPlanPrice, initialCurrency, isPriceCurrency, moneyText, planPrice, storeCurrency, TAX_NOTE, type PriceCurrency,
+} from '@/lib/pricingCurrency';
 
 /** Phase 19: the same answer as the Help FAQ "Which plans include workflows?" (shortened). */
 export const WORKFLOWS_FAQ_ANSWER = "Business and Scale include Workflow Studio. Solo doesn't. Every new account can use workflows during the 14-day trial.";
@@ -30,6 +33,18 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
   const isCurrent = (planId: string) => currentPlanId === planId;
   // An existing subscriber on an earlier price sees what they really pay on their own plan's card.
   const { status: billing } = useBillingStatus(subscribed);
+
+  // US dollar prices (docs/phase11b). While USD_PRICING_ENABLED is off: pounds only, no switch, and the checkout request
+  // is exactly what it was. Once on: a £/$ switch defaulting from the browser, remembered in localStorage.
+  const [chosenCurrency, setChosenCurrency] = useState<PriceCurrency>(() => (USD_PRICING_ENABLED ? initialCurrency() : 'gbp'));
+  // Set when checkout answers that this account is already billed in a currency (Stripe bills a customer in one only).
+  const [lockedCurrency, setLockedCurrency] = useState<PriceCurrency | null>(null);
+  const subscriberCurrency = subscribed && isPriceCurrency(billing?.currency) ? billing!.currency as PriceCurrency : null;
+  const currency: PriceCurrency = !USD_PRICING_ENABLED ? 'gbp' : subscriberCurrency ?? lockedCurrency ?? chosenCurrency;
+  // A subscriber sees their own currency; an account with a locked currency is told which one. Neither sees the switch.
+  const showCurrencySwitch = USD_PRICING_ENABLED && !subscribed && !lockedCurrency;
+  const fixedCurrency = USD_PRICING_ENABLED ? subscriberCurrency ?? lockedCurrency : null;
+  const chooseCurrency = (c: PriceCurrency) => { setChosenCurrency(c); storeCurrency(c); };
 
   const PLAN_STYLE: Record<Plan['id'], { icon: typeof Zap; color: string }> = {
     starter: { icon: Zap, color: 'from-blue-500 to-cyan-500' },
@@ -53,7 +68,8 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
         const body = await readError(previewError);
         throw new Error(body?.error === 'no_subscription' ? 'No active subscription was found. Open Settings → Billing, or contact support.' : functionErrorText(body, "We couldn't check this change. Your plan hasn't changed. Please try again later."));
       }
-      const money = (pence: number) => `£${(Math.abs(pence) / 100).toFixed(2)}`;
+      // In the subscription's own currency (pounds keep exactly the format they always had).
+      const money = (minor: number) => moneyText(Math.abs(minor), preview.currency);
       const per = preview.newInterval === 'year' ? 'year' : 'month';
       const due = Number(preview.amountDueNow) || 0;
       const dateText = (d?: string | null) => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'the end of your billing period';
@@ -114,9 +130,9 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
 
     setCheckoutPlan(planId);
     try {
-      const { data, error } = await supabase.functions.invoke('create-subscription-checkout', {
-        body: { planId, isAnnual },
-      });
+      // While USD pricing is off the request is exactly as before (the server would refuse USD anyway).
+      const body = USD_PRICING_ENABLED ? { planId, isAnnual, currency } : { planId, isAnnual };
+      const { data, error } = await supabase.functions.invoke('create-subscription-checkout', { body });
 
       if (error) {
         const context = (error as { context?: { text: () => Promise<string> } }).context;
@@ -138,11 +154,18 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
           return;
         }
         // Phase 26: the function's own words, never the client's "non-2xx" text.
-        let parsed: { error?: string; message?: string } | null = null;
+        let parsed: { error?: string; message?: string; currency?: string; currencyLocked?: boolean } | null = null;
         try { parsed = details ? JSON.parse(details) : null; } catch { parsed = null; }
+        if (USD_PRICING_ENABLED && parsed?.currencyLocked && isPriceCurrency(parsed.currency)) setLockedCurrency(parsed.currency);
         throw new Error(functionErrorText(parsed, 'Checkout could not start. Nothing has been charged. Please try again later.'));
       }
 
+      // The account is already billed in another currency: say so and show its prices before going to checkout.
+      if (USD_PRICING_ENABLED && data?.currencyLocked && isPriceCurrency(data.currency) && data.currency !== currency) {
+        setLockedCurrency(data.currency);
+        toast({ title: billedInText(data.currency), description: 'Prices are now shown in that currency. Choose your plan again to continue.' });
+        return;
+      }
       if (data?.url) {
         window.location.href = data.url;
         return;
@@ -201,14 +224,25 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
               Annual
             </span>
           </div>
-          <GbpBillingNote className="-mt-4 mb-8 text-center" />
+          {USD_PRICING_ENABLED && showCurrencySwitch && (
+            <div role="radiogroup" aria-label="Currency" className="-mt-4 mb-6 inline-flex rounded-full border border-gray-200 bg-white p-1 text-sm">
+              {(['gbp', 'usd'] as const).map((c) => (
+                <button key={c} type="button" role="radio" aria-checked={currency === c} onClick={() => chooseCurrency(c)}
+                  className={`rounded-full px-4 py-1 font-medium ${currency === c ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-900'}`}>
+                  {c === 'gbp' ? '£ GBP' : '$ USD'}
+                </button>
+              ))}
+            </div>
+          )}
+          {fixedCurrency && <p className="-mt-4 mb-6 text-center text-sm text-gray-700" data-testid="billed-in">{billedInText(fixedCurrency)}</p>}
+          {(!USD_PRICING_ENABLED || currency === 'gbp') && <GbpBillingNote className="-mt-4 mb-8 text-center" />}
         </div>
 
         {/* Pricing Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
           {plans.map((plan) => {
             const PlanIcon = plan.icon;
-            const price = isAnnual ? plan.annual : plan.monthly;
+            const price = planPrice(plan, currency, isAnnual);
             
             return (
               <Card 
@@ -247,7 +281,7 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
                    <div className="mt-6">
                      <div className="flex items-center justify-center gap-2">
                        <span className="text-4xl font-bold text-gray-900">
-                         £{price}
+                         {USD_PRICING_ENABLED ? formatPlanPrice(price, currency) : <>£{price}</>}
                        </span>
                          <span className="text-sm text-gray-500">{isAnnual ? '/year' : '/month'}</span>
                       </div>
@@ -258,7 +292,7 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
                       </p>
                       {isCurrent(plan.id) && billing?.currentLegacy && billing.currentPrice != null && (
                         <p className="mt-2 rounded-md bg-blue-50 px-2 py-1 text-xs text-blue-900">
-                          You pay {poundsText(billing.currentPrice)} per {billing.currentInterval ?? 'month'}, an earlier price you keep while you stay on this plan.
+                          You pay {billing.currency && billing.currency !== 'gbp' ? moneyText(billing.currentPrice, billing.currency) : poundsText(billing.currentPrice)} per {billing.currentInterval ?? 'month'}, an earlier price you keep while you stay on this plan.
                         </p>
                       )}
                    </div>
@@ -294,6 +328,7 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
           })}
         </div>
 
+        {USD_PRICING_ENABLED && <p className="mt-8 text-center text-sm text-gray-600" data-testid="tax-note">{TAX_NOTE}</p>}
         <p className="mt-8 text-center text-sm text-gray-600">{SEAT_LIMITS_NOTE}</p>
 
         {variant === 'page' && (<>

@@ -1,22 +1,24 @@
 // A small in-memory Stripe for the billing tests (no network). Records every call that would write to Stripe.
 import { PLAN_CATALOG } from "./plans.ts";
 
-export type FakeCustomer = { id: string; email: string | null; metadata?: Record<string, string>; deleted?: boolean };
+export type FakeCustomer = { id: string; email: string | null; metadata?: Record<string, string>; deleted?: boolean; currency?: string | null };
 // deno-lint-ignore no-explicit-any
 export type Any = any;
 
 const missing = (what: string) => { const e = new Error(`No such ${what}`) as Error & { code: string }; e.code = "resource_missing"; return e; };
 
-export function fakeStripe(init: { customers?: FakeCustomer[]; subscriptions?: Any[]; sessions?: Any[] } = {}) {
+// `invoices`: past invoices ({ customer, currency }); `missingLookupKeys`: prices the owner has not created in Stripe yet.
+export function fakeStripe(init: { customers?: FakeCustomer[]; subscriptions?: Any[]; sessions?: Any[]; invoices?: Any[]; missingLookupKeys?: string[] } = {}) {
   const customers = [...(init.customers ?? [])];
   const subscriptions = [...(init.subscriptions ?? [])];
   const sessions = [...(init.sessions ?? [])];
   const writes: { op: string; params: Any }[] = [];
   const reads: string[] = [];
   let n = 0;
-  const allPrices = Object.values(PLAN_CATALOG).flatMap((p) => Object.values(p.prices).map((pr) => ({
-    id: `price_${pr.lookupKey}`, lookup_key: pr.lookupKey, unit_amount: pr.amount, currency: "gbp", recurring: { interval: pr.interval },
-  })));
+  const invoices = [...(init.invoices ?? [])];
+  const allPrices = Object.values(PLAN_CATALOG).flatMap((p) => [...Object.values(p.prices), ...Object.values(p.usdPrices)].map((pr) => ({
+    id: `price_${pr.lookupKey}`, lookup_key: pr.lookupKey, unit_amount: pr.amount, currency: pr.currency, recurring: { interval: pr.interval },
+  }))).filter((p) => !(init.missingLookupKeys ?? []).includes(p.lookup_key));
   const stripe = {
     customers: {
       retrieve: async (id: string) => { reads.push(`customers.retrieve:${id}`); const c = customers.find((x) => x.id === id); if (!c) throw missing("customer"); return c; },
@@ -36,15 +38,21 @@ export function fakeStripe(init: { customers?: FakeCustomer[]; subscriptions?: A
         retrieve: async (id: string) => { const s = sessions.find((x) => x.id === id); if (!s) throw missing("checkout.session"); return s; },
       },
     },
-    invoices: { retrieve: async (id: string) => ({ id, number: "B2B-0001", hosted_invoice_url: "https://invoice.stripe.test/i" }) },
+    invoices: {
+      retrieve: async (id: string) => ({ id, number: "B2B-0001", hosted_invoice_url: "https://invoice.stripe.test/i" }),
+      list: async ({ customer, limit }: { customer: string; limit: number }) => {
+        reads.push(`invoices.list:${customer}`);
+        return { data: invoices.filter((i) => i.customer === customer).slice(0, limit) };
+      },
+    },
     prices: { list: async ({ lookup_keys }: { lookup_keys: string[] }) => ({ data: allPrices.filter((p) => p.lookup_key === lookup_keys[0]) }) },
   };
   return { stripe, writes, reads, customers };
 }
 
 export const priceFor = (lookupKey: string) => {
-  for (const p of Object.values(PLAN_CATALOG)) for (const pr of Object.values(p.prices)) if (pr.lookupKey === lookupKey) {
-    return { id: `price_${lookupKey}`, lookup_key: lookupKey, unit_amount: pr.amount, currency: "gbp", recurring: { interval: pr.interval } };
+  for (const p of Object.values(PLAN_CATALOG)) for (const pr of [...Object.values(p.prices), ...Object.values(p.usdPrices)]) if (pr.lookupKey === lookupKey) {
+    return { id: `price_${lookupKey}`, lookup_key: lookupKey, unit_amount: pr.amount, currency: pr.currency, recurring: { interval: pr.interval } };
   }
   throw new Error("unknown lookup key");
 };

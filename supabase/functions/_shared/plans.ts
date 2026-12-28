@@ -1,5 +1,10 @@
 // B2BNEST plan catalogue — single source of truth for server-side billing.
-// Amounts are in pence (GBP). src/lib/plans.ts (the Pricing page) must match; src/test/planCatalogue.test.ts fails if not.
+// Amounts are in the currency's smallest unit (pence for GBP, cents for USD). src/lib/plans.ts (the Pricing page) must
+// match; src/test/planCatalogue.test.ts fails if not.
+//
+// US dollar prices (owner decision, 28 Dec 2026), for new subscribers only and only once USD_PRICING_ENABLED is on:
+//   Solo $24 / $240 · Business $74 / $740 · Scale $114 / $1,140 (annual = 10 x monthly). UK customers stay on GBP and
+//   existing subscribers keep their currency and price. A Stripe customer billed once in a currency stays in it.
 //
 // Plans from 23 Oct 2026 (new sign-ups and any plan change):
 //   Solo £19 / £190 · Business £59 / £590 · Scale £89 / £890
@@ -11,9 +16,20 @@
 
 export type PlanKey = "starter" | "professional" | "enterprise";
 export type BillingInterval = "month" | "year";
+export type Currency = "gbp" | "usd";
+export const CURRENCIES: readonly Currency[] = ["gbp", "usd"];
+export const isCurrency = (value: unknown): value is Currency => value === "gbp" || value === "usd";
+
+/**
+ * Server switch for US dollar prices. Must match USD_PRICING_ENABLED in src/lib/plans.ts (planCatalogue.test.ts checks).
+ * While false, a checkout that asks for USD is refused with 400 currency_not_available, whatever the browser shows.
+ * Before turning it on, the admin revenue SQL must be applied (docs/phase11b/README.md, "US dollar prices").
+ */
+export const USD_PRICING_ENABLED = false;
 
 export interface PlanPriceDefinition {
-  amount: number; // pence
+  amount: number; // smallest unit of `currency` (pence / cents)
+  currency: Currency;
   interval: BillingInterval;
   lookupKey: string; // stable Stripe Price lookup key (set when the price is created in the Stripe dashboard)
 }
@@ -29,12 +45,14 @@ export interface PlanDefinition {
   tier: string; // value stored in subscribers.subscription_tier (unchanged)
   aiCreditLimit: number;
   limits: PlanLimits;
-  prices: Record<BillingInterval, PlanPriceDefinition>; // sold to new subscribers
+  prices: Record<BillingInterval, PlanPriceDefinition>; // sold to new subscribers (GBP)
+  usdPrices: Record<BillingInterval, PlanPriceDefinition>; // sold to new subscribers billed in US dollars
   // Older prices still paid by existing subscribers. Never offered for a new checkout or a plan change.
   legacy?: { limits: PlanLimits; prices: Record<BillingInterval, PlanPriceDefinition> };
 }
 
-export const CURRENCY = "gbp";
+/** The default currency, and the only one for legacy prices. */
+export const CURRENCY: Currency = "gbp";
 
 export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
   starter: {
@@ -44,8 +62,12 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
     aiCreditLimit: 250,
     limits: { members: 1, admins: 1 },
     prices: {
-      month: { amount: 1900, interval: "month", lookupKey: "b2bnest_starter_monthly_gbp" },
-      year: { amount: 19000, interval: "year", lookupKey: "b2bnest_starter_annual_gbp" },
+      month: { amount: 1900, currency: "gbp", interval: "month", lookupKey: "b2bnest_starter_monthly_gbp" },
+      year: { amount: 19000, currency: "gbp", interval: "year", lookupKey: "b2bnest_starter_annual_gbp" },
+    },
+    usdPrices: {
+      month: { amount: 2400, currency: "usd", interval: "month", lookupKey: "b2bnest_starter_monthly_usd" },
+      year: { amount: 24000, currency: "usd", interval: "year", lookupKey: "b2bnest_starter_annual_usd" },
     },
   },
   professional: {
@@ -55,14 +77,18 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
     aiCreditLimit: 1000,
     limits: { members: 50, admins: 5 },
     prices: {
-      month: { amount: 5900, interval: "month", lookupKey: "b2bnest_business_monthly_gbp" },
-      year: { amount: 59000, interval: "year", lookupKey: "b2bnest_business_annual_gbp" },
+      month: { amount: 5900, currency: "gbp", interval: "month", lookupKey: "b2bnest_business_monthly_gbp" },
+      year: { amount: 59000, currency: "gbp", interval: "year", lookupKey: "b2bnest_business_annual_gbp" },
+    },
+    usdPrices: {
+      month: { amount: 7400, currency: "usd", interval: "month", lookupKey: "b2bnest_business_monthly_usd" },
+      year: { amount: 74000, currency: "usd", interval: "year", lookupKey: "b2bnest_business_annual_usd" },
     },
     legacy: {
       limits: { members: 5, admins: 5 },
       prices: {
-        month: { amount: 3500, interval: "month", lookupKey: "b2bnest_professional_monthly_gbp" },
-        year: { amount: 35000, interval: "year", lookupKey: "b2bnest_professional_annual_gbp" },
+        month: { amount: 3500, currency: "gbp", interval: "month", lookupKey: "b2bnest_professional_monthly_gbp" },
+        year: { amount: 35000, currency: "gbp", interval: "year", lookupKey: "b2bnest_professional_annual_gbp" },
       },
     },
   },
@@ -73,14 +99,18 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
     aiCreditLimit: 5000,
     limits: { members: 100, admins: 10 },
     prices: {
-      month: { amount: 8900, interval: "month", lookupKey: "b2bnest_scale_monthly_gbp" },
-      year: { amount: 89000, interval: "year", lookupKey: "b2bnest_scale_annual_gbp" },
+      month: { amount: 8900, currency: "gbp", interval: "month", lookupKey: "b2bnest_scale_monthly_gbp" },
+      year: { amount: 89000, currency: "gbp", interval: "year", lookupKey: "b2bnest_scale_annual_gbp" },
+    },
+    usdPrices: {
+      month: { amount: 11400, currency: "usd", interval: "month", lookupKey: "b2bnest_scale_monthly_usd" },
+      year: { amount: 114000, currency: "usd", interval: "year", lookupKey: "b2bnest_scale_annual_usd" },
     },
     legacy: {
       limits: { members: 25, admins: 10 },
       prices: {
-        month: { amount: 8500, interval: "month", lookupKey: "b2bnest_enterprise_monthly_gbp" },
-        year: { amount: 85000, interval: "year", lookupKey: "b2bnest_enterprise_annual_gbp" },
+        month: { amount: 8500, currency: "gbp", interval: "month", lookupKey: "b2bnest_enterprise_monthly_gbp" },
+        year: { amount: 85000, currency: "gbp", interval: "year", lookupKey: "b2bnest_enterprise_annual_gbp" },
       },
     },
   },
@@ -89,9 +119,18 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
 export const isPlanKey = (value: unknown): value is PlanKey =>
   typeof value === "string" && Object.prototype.hasOwnProperty.call(PLAN_CATALOG, value);
 
+/** The prices a NEW subscriber pays in this currency. */
+export const pricesFor = (plan: PlanDefinition, currency: Currency): Record<BillingInterval, PlanPriceDefinition> =>
+  currency === "usd" ? plan.usdPrices : plan.prices;
+
+/** Is this currency on sale right now? GBP always; USD only while the server switch is on. */
+export const currencyAvailable = (currency: Currency, usdEnabled: boolean = USD_PRICING_ENABLED): boolean =>
+  currency === "gbp" || usdEnabled;
+
 export interface ResolvedPrice {
   plan: PlanDefinition;
   interval: BillingInterval;
+  currency: Currency;
   price: PlanPriceDefinition;
   legacy: boolean; // an older price kept for an existing subscriber
   limits: PlanLimits; // the limits that go with THIS price (legacy prices keep their old user limit)
@@ -100,8 +139,9 @@ export interface ResolvedPrice {
 function* allPrices(): Generator<ResolvedPrice> {
   for (const plan of Object.values(PLAN_CATALOG)) {
     for (const interval of ["month", "year"] as BillingInterval[]) {
-      yield { plan, interval, price: plan.prices[interval], legacy: false, limits: plan.limits };
-      if (plan.legacy) yield { plan, interval, price: plan.legacy.prices[interval], legacy: true, limits: plan.legacy.limits };
+      yield { plan, interval, currency: "gbp", price: plan.prices[interval], legacy: false, limits: plan.limits };
+      if (plan.legacy) yield { plan, interval, currency: "gbp", price: plan.legacy.prices[interval], legacy: true, limits: plan.legacy.limits };
+      yield { plan, interval, currency: "usd", price: plan.usdPrices[interval], legacy: false, limits: plan.limits };
     }
   }
 }
@@ -114,10 +154,13 @@ export const planFromLookupKey = (lookupKey?: string | null): ResolvedPrice | nu
 
 // Fallback used only when a Stripe price has no lookup key. Covers the current AND the legacy amounts, so an
 // existing Business/Scale subscriber on £35/£350 or £85/£850 never falls back to the wrong plan.
-export const planFromAmount = (amount?: number | null, interval?: string | null): ResolvedPrice | null => {
+// Currency-aware: an amount only matches prices in the SAME currency, so a USD amount can never resolve to a GBP plan
+// (or the reverse). A missing currency means GBP (every price before USD was GBP); any other currency matches nothing.
+export const planFromAmount = (amount?: number | null, interval?: string | null, currency?: string | null): ResolvedPrice | null => {
   if (typeof amount !== "number") return null;
+  const cur = (currency || CURRENCY).toLowerCase();
   for (const r of allPrices()) {
-    if (r.price.amount === amount && (!interval || interval === r.interval)) return r;
+    if (r.currency === cur && r.price.amount === amount && (!interval || interval === r.interval)) return r;
   }
   return null;
 };
@@ -140,39 +183,41 @@ export interface StripePriceLister {
 export const PLAN_NOT_AVAILABLE_MESSAGE = "This plan can't be bought yet. Nothing has been charged. Please try again later.";
 
 /**
- * Find the Stripe Price for a plan/interval by its lookup key. Prices are created by the owner in the Stripe dashboard
- * (see docs/phase11b/README.md); this code never creates or changes anything in Stripe. A missing price throws
- * PlanPriceNotConfigured, and a price whose amount or interval differs from the catalogue is refused.
+ * Find the Stripe Price for a plan/interval/currency by its lookup key. Prices are created by the owner in the Stripe
+ * dashboard (see docs/phase11b/README.md); this code never creates or changes anything in Stripe. A missing price throws
+ * PlanPriceNotConfigured, and a price whose amount, interval or currency differs from the catalogue is refused.
  */
 export async function resolveStripePrice(
   stripe: StripePriceLister,
   planKey: PlanKey,
   interval: BillingInterval,
+  currency: Currency = CURRENCY,
 ): Promise<{ priceId: string; definition: PlanPriceDefinition; plan: PlanDefinition }> {
   const plan = PLAN_CATALOG[planKey];
-  const definition = plan.prices[interval];
+  const definition = pricesFor(plan, currency)[interval];
 
   const existing = await stripe.prices.list({ lookup_keys: [definition.lookupKey], active: true, limit: 1 });
   const price = existing.data[0];
   if (!price) throw new PlanPriceNotConfigured(definition.lookupKey);
   // Defensive: never charge an amount or currency that differs from the catalogue.
-  if (price.unit_amount !== definition.amount || price.recurring?.interval !== interval || (price.currency ?? CURRENCY) !== CURRENCY) {
+  if (price.unit_amount !== definition.amount || price.recurring?.interval !== interval || (price.currency ?? CURRENCY) !== definition.currency) {
     throw new Error(
       `Stripe price ${price.id} (${definition.lookupKey}) does not match the catalogue ` +
-        `(${price.unit_amount} ${price.currency} ${price.recurring?.interval} vs ${definition.amount} ${CURRENCY} ${interval}).`,
+        `(${price.unit_amount} ${price.currency} ${price.recurring?.interval} vs ${definition.amount} ${definition.currency} ${interval}).`,
     );
   }
   return { priceId: price.id, definition, plan };
 }
 
-/** The price a NEW checkout or a plan change uses: always today's price, never a legacy one. */
+/** The price a NEW checkout or a plan change uses: always today's price in that currency, never a legacy one. */
 export async function priceForNewSubscription(
   stripe: StripePriceLister,
   planKey: PlanKey,
   interval: BillingInterval,
+  currency: Currency = CURRENCY,
 ): Promise<{ ok: true; priceId: string } | { ok: false; status: 503; body: { error: "plan_not_available"; message: string } }> {
   try {
-    return { ok: true, priceId: (await resolveStripePrice(stripe, planKey, interval)).priceId };
+    return { ok: true, priceId: (await resolveStripePrice(stripe, planKey, interval, currency)).priceId };
   } catch (e) {
     if (e instanceof PlanPriceNotConfigured) return { ok: false, status: 503, body: { error: "plan_not_available", message: PLAN_NOT_AVAILABLE_MESSAGE } };
     throw e;

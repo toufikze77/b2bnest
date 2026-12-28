@@ -84,3 +84,24 @@ Deno.test("check never writes to Stripe", async () => {
   await checkSubscription(user, d);
   assertEquals(f.writes, []);
 });
+
+// US dollar prices: a USD subscription maps to the right plan, tier and AI limit, and never to a GBP plan.
+Deno.test("a USD subscription (lookup key) syncs the right plan, tier and AI limit, and reports usd", async () => {
+  const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
+  const { d, rows } = deps([ana], [activeSub("sub_ana", "cus_ana", "b2bnest_business_annual_usd")]);
+  const r = await checkSubscription(user, d);
+  assertEquals([r.body.plan_key, r.body.subscription_tier, r.body.billing_interval, r.body.currency], ["professional", "Professional", "year", "usd"]);
+  assertEquals([rows[0].plan_key, rows[0].ai_credits_limit], ["professional", 1000]);
+});
+
+Deno.test("a USD price with no lookup key resolves by amount in USD only; a GBP subscription still reports gbp", async () => {
+  const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
+  const noKey = (unit_amount: number, currency: string) => ({ ...activeSub("sub_ana", "cus_ana"), items: { data: [{ price: { id: "price_x", unit_amount, currency, recurring: { interval: "month" } } }] } });
+  const usd = deps([ana], [noKey(11400, "usd")]);
+  assertEquals((await checkSubscription(user, usd.d)).body.plan_key, "enterprise");
+  // 5900 is the GBP Business amount: in USD it must not match anything (no cross-currency guess).
+  const wrong = deps([ana], [noKey(5900, "usd")]);
+  assertEquals((await checkSubscription(user, wrong.d)).body.plan_key, null);
+  const gbp = deps([ana], [activeSub("sub_ana", "cus_ana")]);
+  assertEquals((await checkSubscription(user, gbp.d)).body.currency, "gbp");
+});

@@ -26,6 +26,10 @@ export interface Plan extends PlanLimits {
   monthly: number;
   /** Annual price in GBP (new subscribers): 10 x monthly. */
   annual: number;
+  /** Monthly price in US dollars (new subscribers billed in USD; shown only once USD_PRICING_ENABLED is on). */
+  usdMonthly: number;
+  /** Annual price in US dollars: 10 x usdMonthly. */
+  usdAnnual: number;
   aiCredits: number;
   features: string[];
   cta: string;
@@ -39,6 +43,14 @@ export interface Plan extends PlanLimits {
  * database step (docs/phase11b). Until then this stays false and every screen says the limits aren't applied.
  */
 export const SEAT_LIMITS_ENFORCED = false;
+/**
+ * US dollar prices (owner decision 28 Dec 2026). While false the site looks and behaves exactly as before: no £/$
+ * switch and no USD anywhere. The server has its own matching switch (USD_PRICING_ENABLED in
+ * supabase/functions/_shared/plans.ts) and refuses USD while it is off. Flip both together, in a small PR, and only after
+ * the admin revenue SQL is applied (docs/phase11b/README.md, "US dollar prices").
+ */
+export const USD_PRICING_ENABLED = false;
+
 /** Date the limits start, once the owner sets it (shown as "from <date>"). */
 export const SEAT_LIMITS_FROM: string | null = null;
 
@@ -62,6 +74,8 @@ export const PLANS: Plan[] = [
     description: 'For one person running a business',
     monthly: 19,
     annual: 190,
+    usdMonthly: 24,
+    usdAnnual: 240,
     users: 1,
     admins: 1,
     aiCredits: 250,
@@ -86,6 +100,8 @@ export const PLANS: Plan[] = [
     description: 'For teams that work together',
     monthly: 59,
     annual: 590,
+    usdMonthly: 74,
+    usdAnnual: 740,
     users: 50,
     admins: 5,
     aiCredits: 1000,
@@ -111,6 +127,8 @@ export const PLANS: Plan[] = [
     description: 'For larger teams',
     monthly: 89,
     annual: 890,
+    usdMonthly: 114,
+    usdAnnual: 1140,
     users: 100,
     admins: 10,
     aiCredits: 5000,

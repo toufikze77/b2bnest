@@ -8,7 +8,8 @@ import { CalendarClock, CreditCard, ExternalLink, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useSubscription } from '@/hooks/useSubscription';
 import { toast } from '@/hooks/use-toast';
-import { useBillingStatus, poundsText } from '@/hooks/useBillingStatus';
+import { useBillingStatus } from '@/hooks/useBillingStatus';
+import { moneyText } from '@/lib/pricingCurrency';
 import { planNameForTier, limitText, SEAT_LIMITS_NOTE } from '@/lib/plans';
 import { useAccess } from '@/hooks/useAccess';
 import AICreditsDisplay from '@/components/AICreditsDisplay';
@@ -25,7 +26,8 @@ import GbpBillingNote from '@/components/billing/GbpBillingNote';
 export interface PendingDowngrade {
   plan: string;
   interval: 'month' | 'year';
-  price: number; // pence
+  price: number; // smallest unit of `currency` (pence / cents)
+  currency?: string; // missing from older function versions: GBP
   effectiveDate: string | null;
 }
 
@@ -40,7 +42,7 @@ export const PendingPlanChange = ({ pending, busy, onKeep }: { pending: PendingD
     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted-foreground">
       <dt>New plan</dt><dd className="text-foreground">{pending.plan}</dd>
       <dt>Starts on</dt><dd className="text-foreground">{formatDate(pending.effectiveDate)}</dd>
-      <dt>Next price</dt><dd className="text-foreground">£{(pending.price / 100).toFixed(2)} per {pending.interval}</dd>
+      <dt>Next price</dt><dd className="text-foreground">{moneyText(pending.price, pending.currency)} per {pending.interval}</dd>
     </dl>
     <p className="mt-2 text-xs text-muted-foreground">
       You keep your current plan until then. Nothing is charged now and there's no automatic refund or credit for unused time.
@@ -143,10 +145,10 @@ const BillingSettings = () => {
         {subscribed && status?.currentPrice != null && status.currentInterval && (
           <div className="space-y-1 text-sm text-muted-foreground">
             <p>
-              Your price: <span className="font-medium text-foreground">{poundsText(status.currentPrice)} per {status.currentInterval}</span>
+              Your price: <span className="font-medium text-foreground">{moneyText(status.currentPrice, status.currency)} per {status.currentInterval}</span>
               {status.currentLegacy && ' (an earlier price you keep while you stay on this plan and billing period)'}
             </p>
-            <GbpBillingNote />
+            {(!status.currency || status.currency === 'gbp') && <GbpBillingNote />}
             {status.currentLimits && <p>Plan limits: {limitText({ users: status.currentLimits.members, admins: status.currentLimits.admins })}. {SEAT_LIMITS_NOTE}</p>}
           </div>
         )}

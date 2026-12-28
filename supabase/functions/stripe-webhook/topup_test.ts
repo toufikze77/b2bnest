@@ -142,3 +142,12 @@ Deno.test("logs hold ids and codes only", async () => {
   await post(h, ev("evt_17", "checkout.session.completed", session({ customer_details: { email: "ana@example.test", name: "Ana" } })));
   assert(!JSON.stringify(logs).includes("ana@example.test") && !JSON.stringify(logs).includes("Ana\""));
 });
+
+// US dollar prices do not touch AI top-ups: a top-up paid in any currency other than GBP is still refused (unchanged).
+Deno.test("a USD top-up session is not granted: ALERT currency_mismatch, event completes (GBP-only rule kept)", async () => {
+  const { h, grants, logs, events } = setup();
+  assertEquals((await post(h, ev("evt_usd_topup", "checkout.session.completed", session({ currency: "usd" })))).status, 200);
+  assertEquals(grants.length, 0);
+  assertEquals(events.get("evt_usd_topup"), "completed");
+  assertEquals(logs.find((l) => l.step.startsWith("ALERT"))?.details, { session: "cs_test_topup_1", code: "currency_mismatch" });
+});

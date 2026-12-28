@@ -38,8 +38,9 @@ serve(async (req) => {
         if (r.customerId === null) console.error("[CHANGE-PLAN] no verified customer", r.reason);
         return r.customerId;
       },
-      resolvePrice: async (plan, interval) => {
-        const r = await priceForNewSubscription(stripe, plan, interval);
+      // In the subscription's own currency: a plan change never switches currency.
+      resolvePrice: async (plan, interval, currency) => {
+        const r = await priceForNewSubscription(stripe, plan, interval, currency);
         return r.ok ? r.priceId : null;
       },
     });
