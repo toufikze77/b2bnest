@@ -41,12 +41,14 @@ const HeroSection = forwardRef<HTMLElement, { shots?: ProductShot[] }>(({ shots 
       {real ? (
         // Real CRM and invoice screens (both exist). The project card is real too if projects.png exists, otherwise it
         // stays a separate sample-data card with its own label: a real shot never carries that label.
-        <div className="relative lg:col-span-6" aria-label="Product preview" role="group">
-          <RealShot shot={real.crm} priority className="relative z-0" />
-          <div className="relative z-10 -mt-6 ml-auto w-[88%] sm:-mt-10 sm:w-[70%]">
+        // Full app screens are nearly square, so the two smaller ones overlap the lower part of the CRM screen rather
+        // than stack below it (stacked, the hero grew about three screens tall and pushed the headline down).
+        <div className="relative pb-[22%] lg:col-span-6" aria-label="Product preview" role="group">
+          <RealShot shot={real.crm} priority className="relative z-0 ml-auto w-[92%]" />
+          <div className="absolute bottom-0 left-0 z-10 w-[56%]">
             <RealShot shot={real.invoices} />
           </div>
-          <div className="relative z-20 -mt-10 hidden w-[62%] sm:block">
+          <div className="absolute -bottom-[4%] right-0 z-20 hidden w-[44%] sm:block">
             {real.projects ? <RealShot shot={real.projects} /> : <ProjectCardPreview />}
           </div>
         </div>

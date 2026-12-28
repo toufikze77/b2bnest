@@ -66,7 +66,7 @@ export const FeatureShowcase = ({ shots = PRODUCT_SHOTS }: { shots?: ProductShot
                 <div className="lg:col-span-7"><FeaturePreview kind={t.id} /></div>
               ) : (
                 <div className={cn('grid gap-6', pair ? 'xl:grid-cols-2' : 'lg:col-span-7')}>
-                  {real.map((s) => <RealShot key={s.id} shot={s} minWidth={560} showCaption={pair} />)}
+                  {real.map((s) => <RealShot key={s.id} shot={s} scroll showCaption={pair} />)}
                 </div>
               )}
             </div>

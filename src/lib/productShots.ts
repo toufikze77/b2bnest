@@ -23,6 +23,11 @@ export interface ProductShot {
   /** The image's real size in pixels (from the conversion script). */
   width: number;
   height: number;
+  /**
+   * Narrowest width (CSS px) the shot may be shown at before its text gets too small to read. Below that, on phones
+   * and tablets, the frame scrolls sideways instead of shrinking the shot further. Desktop captures at 2x need ~800.
+   */
+  readableWidth: number;
 }
 
 /** Expected source files, in the order the gallery shows them. */
@@ -34,7 +39,31 @@ export const SHOT_FILES: Record<ShotId, string> = {
   team: 'team.png',
 };
 
-export const PRODUCT_SHOTS: ProductShot[] = [];
+// Supplied by the owner on 28 Dec 2026 as WebP (2000 x 1667, no metadata), used byte for byte, not re-encoded.
+// Privacy gate passed: demo company "B2BNEST Demo Ltd", made-up clients; no real people, emails, secrets, card or bank
+// numbers, address bar, bookmarks or account banners. Retake a shot whenever its screen changes.
+export const PRODUCT_SHOTS: ProductShot[] = [
+  {
+    id: 'crm', file: 'crm.webp', width: 2000, height: 1667, readableWidth: 800,
+    alt: 'B2BNEST CRM, Sales Pipeline tab: open pipeline and weighted forecast totals above a table of deals with stage, value, probability and close date',
+    caption: 'CRM sales pipeline, in the demo company',
+  },
+  {
+    id: 'projects', file: 'projects.webp', width: 2000, height: 1667, readableWidth: 800,
+    alt: 'B2BNEST Projects and tasks board: task cards in Backlog, To Do, In Progress, Review and Done columns, each with a priority badge',
+    caption: 'Projects and tasks board, in the demo company',
+  },
+  {
+    id: 'quotes', file: 'quotes.webp', width: 2000, height: 1667, readableWidth: 800,
+    alt: 'B2BNEST Quotes list: quotes with client, status (draft, sent, accepted or declined), amount, date and valid-until date',
+    caption: 'Quotes, in the demo company',
+  },
+  {
+    id: 'invoices', file: 'invoices.webp', width: 2000, height: 1667, readableWidth: 800,
+    alt: 'B2BNEST Invoices list: invoices with client, status (draft, sent, overdue or paid), amount, date and due date',
+    caption: 'Invoices, in the demo company',
+  },
+];
 
 /** Which shots each feature tab (FEATURE_TABS ids in src/lib/homepage.ts) uses, in display order. */
 export const TAB_SHOTS: Partial<Record<string, ShotId[]>> = {

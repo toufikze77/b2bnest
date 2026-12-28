@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import type { CSSProperties } from 'react';
 import { shotSrc, type ProductShot } from '@/lib/productShots';
 
 /**
@@ -7,12 +8,13 @@ import { shotSrc, type ProductShot } from '@/lib/productShots';
  *
  * - width and height are always set, so the space is reserved and nothing shifts while it loads;
  * - `priority` (the first hero image) loads eagerly with fetchpriority="high"; everything else is lazy;
- * - `minWidth` keeps text in the shot readable on a 375px phone: the frame scrolls sideways instead of shrinking it.
+ * - `scroll` keeps text in the shot readable on phones and tablets: below the lg breakpoint the image never gets
+ *   narrower than the shot's readableWidth and the frame scrolls sideways instead; from lg up it fits its column.
  */
 const FETCH_HIGH = { fetchpriority: 'high' } as Record<string, string>; // React 18 has no fetchPriority prop
 
-export const RealShot = ({ shot, priority = false, minWidth, className, showCaption = false }: {
-  shot: ProductShot; priority?: boolean; minWidth?: number; className?: string; showCaption?: boolean;
+export const RealShot = ({ shot, priority = false, scroll = false, className, showCaption = false }: {
+  shot: ProductShot; priority?: boolean; scroll?: boolean; className?: string; showCaption?: boolean;
 }) => (
   <figure className={cn('min-w-0', className)} data-testid={`real-shot-${shot.id}`}>
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-lg shadow-primary/5">
@@ -21,8 +23,8 @@ export const RealShot = ({ shot, priority = false, minWidth, className, showCapt
         <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
         <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
       </div>
-      <div className={cn(minWidth ? 'overflow-x-auto' : 'overflow-hidden')} tabIndex={minWidth ? 0 : undefined}
-        aria-label={minWidth ? `${shot.alt} (scroll sideways to see all of it)` : undefined} role={minWidth ? 'region' : undefined}>
+      <div className={cn(scroll ? 'overflow-x-auto lg:overflow-hidden' : 'overflow-hidden')} tabIndex={scroll ? 0 : undefined}
+        aria-label={scroll ? `${shot.caption ?? 'Product screen'} (scroll sideways to see all of it)` : undefined} role={scroll ? 'region' : undefined}>
         <img
           src={shotSrc(shot)}
           alt={shot.alt}
@@ -31,8 +33,8 @@ export const RealShot = ({ shot, priority = false, minWidth, className, showCapt
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           {...(priority ? FETCH_HIGH : {})}
-          className="block h-auto w-full max-w-none object-cover object-top"
-          style={minWidth ? { minWidth } : undefined}
+          className={cn('block h-auto w-full max-w-none', scroll && 'min-w-[var(--readable)] lg:min-w-0')}
+          style={scroll ? ({ '--readable': `${shot.readableWidth}px` } as CSSProperties) : undefined}
         />
       </div>
     </div>

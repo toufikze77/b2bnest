@@ -21,12 +21,22 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing');
   });
 
-  it('shows the two chips (no UK-only wording) and a preview labelled as sample data', () => {
+  it('shows the two chips (no UK-only wording) and the real CRM, invoice and project screens, never labelled sample data', () => {
     show();
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
+    // crm, invoices and projects are all in PRODUCT_SHOTS (src/lib/productShots.ts).
+    const preview = screen.getByRole('group', { name: 'Product preview' });
+    expect(within(preview).getAllByRole('img').map((i) => i.getAttribute('src')))
+      .toEqual(['/screenshots/crm.webp', '/screenshots/invoices.webp', '/screenshots/projects.webp']);
+    expect(within(preview).queryByText('Sample data')).toBeNull();
+  });
+
+  it('without the real shots, the layered preview is drawn and every card says sample data', () => {
+    render(<MemoryRouter><HeroSection shots={[]} /></MemoryRouter>);
     const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
     expect(within(preview).getAllByText('Sample data').length).toBe(3);
+    expect(within(preview).queryByRole('img')).toBeNull();
   });
 
   it('has no social, legal or search controls, and no emoji', () => {

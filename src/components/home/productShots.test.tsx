@@ -12,7 +12,7 @@ import { galleryShots, heroShots, PRODUCT_SHOTS, SHOT_FILES, tabShots, type Prod
 
 const root = join(__dirname, '..', '..', '..');
 const shot = (id: ProductShot['id'], w = 1440, h = 900): ProductShot =>
-  ({ id, file: `${id}.webp`, alt: `Fictional ${id} screen used only in this test`, caption: `${id} caption`, width: w, height: h });
+  ({ id, file: `${id}.webp`, alt: `Fictional ${id} screen used only in this test`, caption: `${id} caption`, width: w, height: h, readableWidth: 800 });
 const CRM = shot('crm'), PROJECTS = shot('projects'), QUOTES = shot('quotes', 1280, 800), INVOICES = shot('invoices'), TEAM = shot('team');
 
 const show = (el: React.ReactElement) => render(<MemoryRouter>{el}</MemoryRouter>);

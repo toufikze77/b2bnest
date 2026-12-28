@@ -11,7 +11,7 @@ const ProductShots = ({ shots = PRODUCT_SHOTS }: { shots?: ProductShot[] }) => {
         <h2 id="home-shots" className="text-3xl font-bold text-foreground">See it</h2>
         <ul className="mt-8 grid gap-6 md:grid-cols-2">
           {rest.map((s) => (
-            <li key={s.id}><RealShot shot={s} minWidth={560} showCaption /></li>
+            <li key={s.id}><RealShot shot={s} scroll showCaption /></li>
           ))}
         </ul>
       </div>
