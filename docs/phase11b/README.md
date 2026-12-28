@@ -63,16 +63,16 @@ please confirm both exist and are active, because the code no longer creates a m
 Do **not** archive or edit the earlier prices (`b2bnest_professional_*`, `b2bnest_enterprise_*`): existing
 subscriptions renew on them.
 
-## US dollar prices (owner decisions, 28 Dec 2026): DORMANT
+## US dollar prices (owner decisions, 28 Dec 2026): LIVE since 28 Dec 2026
 
-**Nothing about US dollars is visible or accepted until BOTH switches are turned on.** Until then the site looks and behaves
-exactly as before: pounds only, no £/$ switch, and the server refuses a checkout that asks for USD with
-`400 currency_not_available`. The two switches are:
+**US dollar prices are on.** Both switches were turned on on 28 Dec 2026:
 
 - `USD_PRICING_ENABLED` in `src/lib/plans.ts` (the Pricing page);
 - `USD_PRICING_ENABLED` in `supabase/functions/_shared/plans.ts` (the server; the browser switch is not enough on its own).
 
-`src/test/planCatalogue.test.ts` fails if the two differ, or if either is on while the database has no currency column.
+`src/test/planCatalogue.test.ts` fails if the two differ, or if the database types have no currency column. To turn USD
+off again, set both back to `false` in one PR and redeploy the functions listed below: the server then refuses a USD
+checkout with `400 currency_not_available` again (still tested). Existing USD subscribers would keep their price.
 
 **The decisions:**
 
@@ -89,14 +89,45 @@ exactly as before: pounds only, no £/$ switch, and the server refuses a checkou
   currency and ignores the request, and the reply says which (`currency`, `currencyLocked`). The page then says "Your
   account is billed in pounds." A plan change always stays in the subscription's own currency.
 
-### Owner checklist (in this order)
+### Done
 
-1. **Create the six USD prices in the Stripe dashboard** (this code never creates, changes or deletes anything in
-   Stripe).
+- **Admin revenue SQL: applied on 28 Dec 2026** (reviewed and applied by the owner, separately). Checked read-only on
+  production the same day:
+  - `subscribers.currency`: nullable, where NULL means GBP, and a check allows only `gbp`, `usd` or NULL;
+  - `plan_prices.currency`: not null, default `gbp`; it holds the six USD rows;
+  - `_subscriber_monthly_value` takes a 7th `_currency` argument and returns `currency`;
+  - `admin_list_subscriptions` returns `currency` per row;
+  - `admin_overview_stats` returns `mrr_by_currency`, `arr_by_currency` and `total_revenue_by_currency`.
+
+  The admin pages (`src/lib/adminMetrics.ts`, the Admin dashboard and Subscriptions pages) show each currency
+  separately ("£148 and $74"), never added together.
+- **Types and currency writes:** `src/integrations/supabase/types.ts` has the new columns and argument (edited by hand
+  to match production; regenerating it should give the same result). `check-subscription` and `stripe-webhook` send
+  `subscribers.currency` from the subscription price's currency, lower-case `gbp` or `usd`; any other currency is not
+  sent, so the database check is never violated.
+- **Edge Functions deployed** on 28 Dec 2026 with the switch off (checked read-only: all five updated that day),
+  keeping `verify_jwt` as in `supabase/config.toml`:
+  - `create-subscription-checkout` (`verify_jwt = true`);
+  - `change-subscription-plan` (`verify_jwt = true`);
+  - `check-subscription` (`verify_jwt = true`);
+  - `stripe-webhook` (`verify_jwt = false`: Stripe signs the request instead);
+  - `create-subscription-invoice` (`verify_jwt = true`).
+- **Both switches turned on** (28 Dec 2026). After this change merges, redeploy `create-subscription-checkout`, the
+  only function that reads the server switch (see "Still to do").
+- **Stripe Tax left OFF:** `STRIPE_AUTOMATIC_TAX` stays unset (see below).
+
+### Still to do
+
+1. **Redeploy `create-subscription-checkout` after the switch PR merges** (keep `verify_jwt = true`). It is the only
+   function that reads the server switch (`USD_PRICING_ENABLED` and `currencyAvailable` in `_shared/plans.ts`); until
+   it is redeployed the live server still refuses USD. The other billing functions bundle the same file but never read
+   the switch (a plan change always stays in the subscription's own currency), so they need no redeploy.
+2. **The six USD prices must exist in the Stripe dashboard** (this code never creates, changes or deletes anything in
+   Stripe). If one is missing, a USD checkout for it gets `503 plan_not_available` and nothing is charged.
    - Each is a recurring price on the EXISTING plan product, currency **USD**, tax behaviour **exclusive**.
    - Use the same metadata as the GBP prices (`plan_key`, and `b2bnest_plan` with the same value).
    - Use exactly these lookup keys. The code refuses any price whose amount, interval or currency differs from the
-     catalogue; a missing price gives the same `503 plan_not_available` as a missing GBP price, and nothing is charged.
+     catalogue.
 
    | Product | Price | Interval | Lookup key | metadata `plan_key` |
    |---|---|---|---|---|
@@ -107,54 +138,27 @@ exactly as before: pounds only, no £/$ switch, and the server refuses a checkou
    | B2BNEST Scale | $114.00 | month | `b2bnest_scale_monthly_usd` | `enterprise` |
    | B2BNEST Scale | $1,140.00 | year | `b2bnest_scale_annual_usd` | `enterprise` |
 
-2. **Leave Stripe Tax OFF** until you have checked VAT registration with an accountant.
-   - It has not been confirmed that B2BNEST LTD is VAT registered, and charging VAT without a VAT registration number
-     would be wrong.
-   - The code is ready but off. Only when the function secret `STRIPE_AUTOMATIC_TAX` is exactly `true` does checkout add
-     `automatic_tax: { enabled: true }`, `billing_address_collection: "required"`, `tax_id_collection: { enabled: true }`
-     and `customer_update: { address: "auto", name: "auto" }`. Unset, the Checkout Session is identical to today's
-     (tested).
-   - When ready: set the head office address and the tax registrations in Stripe (Settings, Tax), then set the
-     function secret `STRIPE_AUTOMATIC_TAX=true` and redeploy `create-subscription-checkout`.
+3. **Needs SQL (not done yet):**
+   - `stripe-webhook` saves through the database function `apply_stripe_subscriber_state`, which copies a fixed
+     list of fields from the row and does not read `currency` yet. Until that function also copies
+     `p_row->>'currency'`, only `check-subscription` (run when a customer opens the app or Billing) fills the
+     column; the webhook's value is ignored.
+   - The daily payments chart (`admin_analytics_series`) is not split by currency yet. The totals are.
 
-3. **Deploy, apply the admin revenue SQL, then turn the switches on.**
-   1. Deploy these Edge Functions (keep `verify_jwt` as it is in `supabase/config.toml`):
-      - `create-subscription-checkout` (`verify_jwt = true`);
-      - `change-subscription-plan` (`verify_jwt = true`);
-      - `check-subscription` (`verify_jwt = true`);
-      - `stripe-webhook` (`verify_jwt = false`: Stripe signs the request instead);
-      - `create-subscription-invoice` (`verify_jwt = true`). The brief named four functions; this fifth one also
-        changed, so a USD price without a lookup key never resolves to a GBP plan name.
+### Stripe Tax: leave OFF
 
-      With the server switch still off these deploys change nothing for customers: GBP checkouts send Stripe the same
-      session as before.
-   2. **The admin revenue SQL: APPLIED on 28 Dec 2026** (reviewed and applied by the owner, separately). It was required
-      before either switch could be turned on. Without it, a $74 Business subscription would have been counted as £59
-      and added to the pound totals. Checked read-only on production the same day:
-      - `subscribers.currency`: nullable, where NULL means GBP, and a check allows only `gbp`, `usd` or NULL;
-      - `plan_prices.currency`: not null, default `gbp`; it holds the six USD rows, with no Stripe price ids yet;
-      - `_subscriber_monthly_value` takes a 7th `_currency` argument and returns `currency`;
-      - `admin_list_subscriptions` returns `currency` per row;
-      - `admin_overview_stats` returns `mrr_by_currency`, `arr_by_currency` and `total_revenue_by_currency`.
+**Leave Stripe Tax OFF** until you have checked VAT registration with an accountant.
 
-      The admin pages (`src/lib/adminMetrics.ts`, the Admin dashboard and Subscriptions pages) read these and show each
-      currency separately ("£148 and $74"), never added together.
+- It has not been confirmed that B2BNEST LTD is VAT registered, and charging VAT without a VAT registration number
+  would be wrong.
+- The code is ready but off. Only when the function secret `STRIPE_AUTOMATIC_TAX` is exactly `true` does checkout add
+  `automatic_tax: { enabled: true }`, `billing_address_collection: "required"`, `tax_id_collection: { enabled: true }`
+  and `customer_update: { address: "auto", name: "auto" }`. Unset, the Checkout Session is identical to today's
+  (tested).
+- When ready: set the head office address and the tax registrations in Stripe (Settings, Tax), then set the
+  function secret `STRIPE_AUTOMATIC_TAX=true` and redeploy `create-subscription-checkout`.
 
-      Follow-up code (feat/usd-pricing, second PR):
-      - `src/integrations/supabase/types.ts` now has the new columns and argument. It was edited by hand to match
-        production, because the type generator was not available; regenerating it later should give the same result.
-      - `check-subscription` and `stripe-webhook` now send `subscribers.currency` from the subscription price's
-        currency, lower-case `gbp` or `usd`. Any other currency is not sent, so the check above is never violated.
-
-      **Still open, and needs SQL:**
-      - `stripe-webhook` saves through the database function `apply_stripe_subscriber_state`, which copies a fixed
-        list of fields from the row and does not read `currency` yet. Until that function also copies
-        `p_row->>'currency'`, only `check-subscription` (run when a customer opens the app or Billing) fills the
-        column; the webhook's value is ignored.
-      - The daily payments chart (`admin_analytics_series`) is not split by currency yet. The totals are.
-   3. Turn on `USD_PRICING_ENABLED` in BOTH places in one small PR.
-
-### What changes once the switches are on
+### What changed when the switches went on
 
 - **Pricing page:** a small £ / $ switch.
   - The default comes from the browser only: a `US` language region or an `America/` time zone gives USD, anything else
@@ -164,8 +168,7 @@ exactly as before: pounds only, no £/$ switch, and the server refuses a checkou
   - A subscriber sees their own currency, not the switch.
 - **Settings, Billing and the plan-change preview:** show the subscription's real currency. They do so already: every
   subscription today is GBP.
-- **Unchanged while the switch is off:** the homepage, meta tags, JSON-LD and `public/llms.txt` stay on GBP
-  ("from £19").
+- **Unchanged:** the homepage, meta tags, JSON-LD and `public/llms.txt` stay on GBP ("from £19").
 - **AI top-ups:** unchanged. They stay GBP only (`currency_mismatch`).
 - **Expenses:** `create-subscription-invoice` records the payment in the customer's own expenses. The `expenses` table
   has no currency column, so the currency is named in the description ("(USD)"), as it always has been.

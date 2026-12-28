@@ -133,8 +133,8 @@ describe('US dollar prices', () => {
     }
   });
 
-  it('both switches are off, and they always match', () => {
-    expect(USD_PRICING_ENABLED).toBe(false);
+  it('both switches are on (US dollar prices live since 28 Dec 2026), and they always match', () => {
+    expect(USD_PRICING_ENABLED).toBe(true);
     expect(SERVER_USD_PRICING_ENABLED).toBe(USD_PRICING_ENABLED);
   });
 
