@@ -119,11 +119,20 @@ describe('homepage content', () => {
     expect(text).not.toMatch(/Free resources for UK small businesses/);
   });
 
-  it('labels every product preview as sample data', async () => {
+  it('real screens are never labelled sample data; every drawn preview is', async () => {
     await show();
-    const hero = screen.getByRole('group', { name: 'Product preview with sample data' });
-    expect(within(hero).getAllByText('Sample data')).toHaveLength(3);
+    const hero = screen.getByRole('group', { name: 'Product preview' });
+    expect(within(hero).getAllByRole('img')).toHaveLength(3);
+    expect(within(hero).queryByText('Sample data')).toBeNull();
+    // CRM tab (open first): the real pipeline screen, no label.
+    expect(within(screen.getByRole('tabpanel')).getByRole('img', { name: /CRM, Sales Pipeline/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).queryByText('Sample data')).toBeNull();
+    // A tab with no real screen keeps the drawn preview and its label.
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Finance and cash flow' }), { button: 0, ctrlKey: false });
     expect(within(screen.getByRole('tabpanel')).getByText('Sample data')).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel')).queryByRole('img')).toBeNull();
+    // Every shot is used in a tab, so the "See it" gallery is not shown.
+    expect(screen.queryByRole('heading', { name: 'See it' })).toBeNull();
   });
 
   it('quick tools only link to tools that open without an account', async () => {

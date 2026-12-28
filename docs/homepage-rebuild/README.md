@@ -141,7 +141,18 @@ slider value adds nothing.
 
 ## Product screenshots
 
-**Used now: none.** When this was built (27 Dec 2026), `public/screenshots/` did not exist and no PNG was on any branch, so every expected file was missing: `crm.png`, `projects.png`, `quotes.png`, `invoices.png` and `team.png`. The homepage keeps its sample-data previews, each labelled "Sample data", until real shots are added.
+**Used now (28 Dec 2026): `crm.webp`, `projects.webp`, `quotes.webp` and `invoices.webp`.** `team` is not supplied, so the "See it" gallery doesn't show.
+
+| File | Screen | Where it shows |
+|---|---|---|
+| `crm.webp` | CRM, Sales Pipeline tab | CRM tab; hero back card (high priority) |
+| `projects.webp` | Projects and tasks board | Projects and tasks tab; hero front card |
+| `quotes.webp` | Invoices & quotes, Quotes list | Quotes and invoices tab, first |
+| `invoices.webp` | Invoices & quotes, Invoices list | Quotes and invoices tab, second; hero middle card |
+
+- The owner supplied the files as WebP (2000 x 1667, no metadata). They are used byte for byte, not re-encoded, so the conversion script was not needed.
+- **Privacy gate:** passed. All four show the demo company "B2BNEST Demo Ltd" with made-up clients. There are no real people, emails, secrets, card or bank numbers, address bar, bookmarks or account banners.
+- **Not used:** four more screens that came with them: CRM Contacts, CRM Analytics, Invoices Overview and Invoices Analytics. The Contacts screen shows the demo company's 25 seed contacts. Their emails are all `@example.com` and their phone numbers are all in the 020 7946 0xxx range reserved for drama; this was checked read-only on production. Any file in `public/` ships to production, so none of the four is added until it has a place on the page.
 
 **Where each shot goes** (the rules are in `src/lib/productShots.ts` and tested in `src/components/home/productShots.test.tsx`):
 
@@ -171,12 +182,13 @@ slider value adds nothing.
    - It writes a WebP at quality 85 and drops metadata.
    - It removes each PNG whose WebP is smaller, so the PNG isn't shipped.
    - It prints the real width and height, and lists the missing files.
-4. Paste the printed entry into `PRODUCT_SHOTS`, then write the alt text (what the screen shows, never "screenshot") and a short caption. A test checks that each registered file exists, is a WebP, has its size, and has a specific alt text.
+4. Paste the printed entry into `PRODUCT_SHOTS`, add `readableWidth` (800 for a desktop capture at 2x), then write the alt text (what the screen shows, never "screenshot") and a short caption. A test checks that each registered file exists, is a WebP, has its size, and has a specific alt text.
 
 **Display:**
 - Shots sit in a plain browser-style frame (`RealShot.tsx`): a border, a soft shadow and three window dots, with no fake address.
 - Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
-- In the tabs and the gallery, a shot never shrinks below 560px wide: on a 375px phone the frame scrolls sideways instead, so the text stays readable.
+- In the tabs and the gallery, on phones and tablets a shot never shrinks below its `readableWidth` (800px for these full-screen desktop captures). The frame scrolls sideways instead, so the text stays readable. From the `lg` breakpoint up, it fits its column.
+- In the hero, the invoice and project screens overlap the lower part of the CRM screen rather than sitting below it, so the hero stays about one screen tall.
 
 **Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
 
@@ -191,7 +203,7 @@ slider value adds nothing.
 
 ## Follow-ups
 
-1. Real screenshots: add the PNGs and follow "Product screenshots" above. The code is ready, and the sample previews stay until then.
+1. Real screenshots: CRM, projects, quotes and invoices are in. A `team` shot (for the "See it" gallery) is still to come; the Finance and other tabs keep their sample previews until they have a shot.
 2. A 90-second demo video.
 3. Campaign landing pages: `/for/teams` (10 to 50), `/for/freelancers` and `/for/growing-firms`. Then set `AUDIENCE_ROUTES_LIVE = true`.
 4. USD prices with Stripe Tax, and a visitor-currency toggle.
