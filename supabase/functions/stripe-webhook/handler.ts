@@ -11,7 +11,7 @@
 // - Subscriber state carries the Stripe event time; an older event can never overwrite newer state.
 //   Equal timestamps (Stripe's `created` is whole seconds) are APPLIED, not skipped: each sync re-reads
 //   the subscription from Stripe at processing time, so the later-processed write holds the fresher state.
-import { planFromAmount, planFromLookupKey } from "../_shared/plans.ts";
+import { planFromAmount, planFromLookupKey, subscriberCurrency } from "../_shared/plans.ts";
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -197,6 +197,11 @@ export function makeHandler(deps: Deps) {
       subscription_end: periodEnd,
     };
     row.user_id = userId;
+    // subscribers.currency (admin revenue SQL, 28 Dec 2026): "gbp" or "usd" from the price; anything else is left alone.
+    // NOTE: apply_stripe_subscriber_state copies a fixed list of fields and does not read `currency` yet, so until that
+    // database function is updated the value is ignored there (check-subscription writes it directly meanwhile).
+    const currency = subscriberCurrency(price, subscription);
+    if (currency) row.currency = currency;
     // Sets the plan's credit LIMIT (absolute value); never adds credits, so a retry cannot double-allocate.
     if (entitled && resolved) row.ai_credits_limit = resolved.plan.aiCreditLimit;
 

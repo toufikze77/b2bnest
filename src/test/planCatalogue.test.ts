@@ -151,6 +151,8 @@ describe('US dollar prices', () => {
     expect(rowOf('subscribers')).toMatch(/\bstripe_price_id:/); // the parser really reads the Row block
     expect(rowOf('plan_prices')).toMatch(/\bamount_pence:/);
     const dbHasCurrency = /\bcurrency:/.test(rowOf('subscribers')) && /\bcurrency:/.test(rowOf('plan_prices'));
+    // The admin revenue SQL was applied on 28 Dec 2026 (docs/phase11b/README.md): both columns now exist.
+    expect(dbHasCurrency).toBe(true);
     if (USD_PRICING_ENABLED || SERVER_USD_PRICING_ENABLED) {
       expect(dbHasCurrency, 'Apply the admin revenue SQL (docs/phase11b/README.md) and regenerate types.ts before enabling USD').toBe(true);
     }

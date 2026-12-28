@@ -1,5 +1,5 @@
 // Syncs the caller's subscription from Stripe into public.subscribers. Dependencies are injected for tests.
-import { planFromAmount, planFromLookupKey } from "../_shared/plans.ts";
+import { planFromAmount, planFromLookupKey, subscriberCurrency } from "../_shared/plans.ts";
 import { billingLinkError, isUnverified, resolveVerifiedCustomer, type StripeLike } from "../_shared/verified-customer.ts";
 
 export interface CheckDeps {
@@ -59,6 +59,9 @@ export async function checkSubscription(user: { id: string; email: string }, dep
     current_period_end: periodEnd, subscribed: true, subscription_tier: tier, subscription_end: periodEnd, updated_at: new Date().toISOString(),
   };
   if (planMatch) row.ai_credits_limit = planMatch.plan.aiCreditLimit;
+  // subscribers.currency (admin revenue SQL, 28 Dec 2026): "gbp" or "usd" from the price; anything else is left alone.
+  const currency = subscriberCurrency(price, subscription);
+  if (currency) row.currency = currency;
   await deps.upsertSubscriber(row);
   log("Synced", { tier, interval, status: subscription.status });
   return {
@@ -67,9 +70,8 @@ export async function checkSubscription(user: { id: string; email: string }, dep
       subscribed: true, subscription_tier: tier, plan_key: planMatch?.plan.key ?? null, billing_interval: interval,
       subscription_status: subscription.status, cancel_at_period_end: subscription.cancel_at_period_end ?? false,
       subscription_end: periodEnd, is_yearly: interval === "year",
-      // The currency this subscription is billed in (Settings → Billing shows it). Not stored: the database has no
-      // currency column yet (see docs/phase11b/README.md, "US dollar prices"). Subscriptions before USD are all GBP.
-      currency: String(subscription.currency || price?.currency || "gbp").toLowerCase(),
+      // The currency this subscription is billed in (Settings → Billing shows it). Subscriptions before USD are all GBP.
+      currency: currency ?? String(subscription.currency || price?.currency || "gbp").toLowerCase(),
     },
   };
 }

@@ -199,3 +199,15 @@ Deno.test("default currency is GBP: callers that pass none get exactly today's l
   for (const k of ["starter", "professional", "enterprise"] as const) for (const i of ["month", "year"] as const) await priceForNewSubscription(stripe, k, i);
   assert(calls.every((c) => c.endsWith("_gbp")));
 });
+
+// subscribers.currency (admin revenue SQL applied 28 Dec 2026): the database accepts only gbp, usd or NULL.
+import { subscriberCurrency } from "./plans.ts";
+Deno.test("subscriberCurrency: the price's currency, lower-case, only gbp or usd; else undefined (column left alone)", () => {
+  assertEquals(subscriberCurrency({ currency: "gbp" }), "gbp");
+  assertEquals(subscriberCurrency({ currency: "USD" }), "usd");
+  assertEquals(subscriberCurrency({ currency: "usd" }, { currency: "gbp" }), "usd"); // the price wins
+  assertEquals(subscriberCurrency({}, { currency: "gbp" }), "gbp"); // else the subscription's
+  assertEquals(subscriberCurrency(null, null), undefined);
+  assertEquals(subscriberCurrency({ currency: "eur" }), undefined);
+  assertEquals(subscriberCurrency({ currency: "" }, { currency: "" }), undefined);
+});

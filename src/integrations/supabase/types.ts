@@ -4317,6 +4317,7 @@ export type Database = {
         Row: {
           amount_pence: number
           billing_interval: string
+          currency: string
           legacy: boolean
           lookup_key: string
           plan_key: string
@@ -4326,6 +4327,7 @@ export type Database = {
         Insert: {
           amount_pence: number
           billing_interval: string
+          currency?: string
           legacy: boolean
           lookup_key: string
           plan_key: string
@@ -4334,6 +4336,7 @@ export type Database = {
         Update: {
           amount_pence?: number
           billing_interval?: string
+          currency?: string
           legacy?: boolean
           lookup_key?: string
           plan_key?: string
@@ -5698,6 +5701,7 @@ export type Database = {
           cancel_at_period_end: boolean
           canceled_at: string | null
           created_at: string
+          currency: string | null
           current_period_end: string | null
           current_period_start: string | null
           email: string
@@ -5724,6 +5728,7 @@ export type Database = {
           cancel_at_period_end?: boolean
           canceled_at?: string | null
           created_at?: string
+          currency?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
           email: string
@@ -5749,6 +5754,7 @@ export type Database = {
           cancel_at_period_end?: boolean
           canceled_at?: string | null
           created_at?: string
+          currency?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
           email?: string
@@ -7645,6 +7651,7 @@ export type Database = {
       _seat_pool_orgs: { Args: { _org: string }; Returns: string[] }
       _subscriber_monthly_value: {
         Args: {
+          _currency?: string
           _interval: string
           _plan_key: string
           _price_id: string
@@ -7654,6 +7661,7 @@ export type Database = {
         }
         Returns: {
           basis: string
+          currency: string
           monthly: number
         }[]
       }

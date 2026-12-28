@@ -233,3 +233,35 @@ Deno.test("every USD lookup key in the catalogue resolves in the webhook (no USD
     assertEquals([store.subs.get("owner@example.com")!.plan_key, store.subs.get("owner@example.com")!.subscription_tier], [p.key, p.tier]);
   }
 });
+
+// subscribers.currency (admin revenue SQL applied 28 Dec 2026): the webhook row carries the price's currency.
+function currencySetup(currency: string | undefined, lookupKey = "b2bnest_business_monthly_gbp") {
+  const store = memStore();
+  const stripe = {
+    subscriptions: {
+      retrieve: async (id: string) => ({ id, status: "active", customer: "cus_1", metadata: {},
+        items: { data: [{ price: { id: `price_${lookupKey}`, lookup_key: lookupKey, unit_amount: 0, recurring: { interval: "month" }, ...(currency === undefined ? {} : { currency }) } }] } }),
+      list: async () => ({ data: [] }),
+    },
+    customers: { retrieve: async () => ({ email: "owner@example.com", metadata: {} }) },
+  };
+  const h = makeHandler({ store: store as unknown as Store, stripe, verify: async (b) => JSON.parse(b) });
+  return { store, h };
+}
+
+Deno.test("subscribers.currency: gbp for a GBP price, usd for a USD price, lower-cased", async () => {
+  for (const [currency, key, expected] of [["gbp", "b2bnest_business_monthly_gbp", "gbp"], ["usd", "b2bnest_business_monthly_usd", "usd"], ["USD", "b2bnest_scale_annual_usd", "usd"]] as const) {
+    const { store, h } = currencySetup(currency, key);
+    await post(h, ev(`evt_cur_${currency}_${key}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    assertEquals(store.subs.get("owner@example.com")!.currency, expected, `${currency} ${key}`);
+  }
+});
+
+Deno.test("subscribers.currency: an unsupported or missing currency is not sent (never violates the gbp/usd check)", async () => {
+  for (const currency of ["eur", undefined]) {
+    const { store, h } = currencySetup(currency);
+    await post(h, ev(`evt_cur_${currency}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    const row = store.subs.get("owner@example.com")!;
+    assertEquals(["currency" in row, row.plan_key], [false, "professional"], String(currency));
+  }
+});
