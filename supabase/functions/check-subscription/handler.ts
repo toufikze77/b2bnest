@@ -46,7 +46,7 @@ export async function checkSubscription(user: { id: string; email: string }, dep
   }
 
   const price = subscription.items.data[0]?.price;
-  const planMatch = planFromLookupKey(price?.lookup_key) ?? planFromAmount(price?.unit_amount, price?.recurring?.interval);
+  const planMatch = planFromLookupKey(price?.lookup_key) ?? planFromAmount(price?.unit_amount, price?.recurring?.interval, price?.currency);
   const interval = planMatch?.interval ?? price?.recurring?.interval ?? null;
   const tier = planMatch?.plan.tier ?? "Starter";
   const periodEnd = subscription.current_period_end ? new Date(subscription.current_period_end * 1000).toISOString() : null;
@@ -67,6 +67,9 @@ export async function checkSubscription(user: { id: string; email: string }, dep
       subscribed: true, subscription_tier: tier, plan_key: planMatch?.plan.key ?? null, billing_interval: interval,
       subscription_status: subscription.status, cancel_at_period_end: subscription.cancel_at_period_end ?? false,
       subscription_end: periodEnd, is_yearly: interval === "year",
+      // The currency this subscription is billed in (Settings → Billing shows it). Not stored: the database has no
+      // currency column yet (see docs/phase11b/README.md, "US dollar prices"). Subscriptions before USD are all GBP.
+      currency: String(subscription.currency || price?.currency || "gbp").toLowerCase(),
     },
   };
 }

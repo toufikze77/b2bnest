@@ -91,6 +91,63 @@ export const fmtGbp = (v: unknown, digits = 0) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(num(v));
 export const fmtUsd = (v: unknown, digits = 2) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(num(v));
+
+// Money in more than one currency (US dollar prices, docs/phase11b). Amounts in different currencies are NEVER added
+// together: every total is kept per currency and shown side by side ("£1,234 and $567").
+/** Amounts per lower-case ISO currency code, e.g. { gbp: 148, usd: 74 }. */
+export type MoneyByCurrency = Record<string, number>;
+/**
+ * A row's currency: the database's `currency` once it records one. Until the admin revenue SQL adds that column, every
+ * subscription is GBP (no other currency could be sold), so a missing value means GBP.
+ */
+export const rowCurrency = (row: unknown): string => {
+  const c = String((row as { currency?: unknown } | null)?.currency ?? '').trim().toLowerCase();
+  return c || 'gbp';
+};
+/** Adds `key` per currency. Never adds two currencies together. */
+export const sumByCurrency = (rows: readonly unknown[], key: string): MoneyByCurrency => {
+  const out: MoneyByCurrency = {};
+  for (const r of rows) {
+    const c = rowCurrency(r);
+    out[c] = (out[c] ?? 0) + num((r as Record<string, unknown>)?.[key]);
+  }
+  return out;
+};
+/**
+ * A stats figure per currency: `<key>_by_currency` ({ gbp: 148, usd: 74 }) once the database provides it; until then the
+ * single figure, which is GBP.
+ */
+export const statByCurrency = (stats: Record<string, unknown> | null | undefined, key: string): MoneyByCurrency => {
+  const split = stats?.[`${key}_by_currency`];
+  if (split && typeof split === 'object' && !Array.isArray(split)) {
+    const out: MoneyByCurrency = {};
+    for (const [c, v] of Object.entries(split as Record<string, unknown>)) out[c.toLowerCase()] = num(v);
+    return out;
+  }
+  return { gbp: num(stats?.[key]) };
+};
+/** Currencies in display order: GBP first, then the rest alphabetically. */
+export const currencyOrder = (codes: Iterable<string>): string[] =>
+  [...new Set(codes)].sort((a, b) => (a === 'gbp' ? -1 : b === 'gbp' ? 1 : a.localeCompare(b)));
+/** One amount in its own currency: £ in en-GB style, $ in en-US style, anything else with its code. */
+export const fmtMoney = (v: unknown, currency = 'gbp', digits = 0): string => {
+  const c = (currency || 'gbp').toLowerCase();
+  if (c === 'gbp') return fmtGbp(v, digits);
+  try {
+    return new Intl.NumberFormat(c === 'usd' ? 'en-US' : 'en-GB', { style: 'currency', currency: c.toUpperCase(), minimumFractionDigits: digits, maximumFractionDigits: digits }).format(num(v));
+  } catch {
+    return `${num(v).toFixed(digits)} ${c.toUpperCase()}`;
+  }
+};
+/** "£1,234", or "£1,234 and $567" when there is more than one currency. Never one combined figure. */
+export const fmtMoneyByCurrency = (m: MoneyByCurrency, digits = 0): string => {
+  const codes = currencyOrder(Object.keys(m)).filter((c) => c === 'gbp' || num(m[c]) !== 0);
+  if (codes.length === 0) return fmtGbp(0, digits);
+  return codes.map((c) => fmtMoney(m[c], c, digits)).join(' and ');
+};
+/** The symbol used in chart and column labels: "£", "$", or the code. */
+export const currencySymbol = (currency: string): string => ({ gbp: '£', usd: '$' } as Record<string, string>)[currency.toLowerCase()] ?? currency.toUpperCase();
+
 /** "12.5%", or "–" when the denominator is 0. */
 export const fmtPct = (part: unknown, whole: unknown, digits = 1) =>
   num(whole) > 0 ? `${((num(part) / num(whole)) * 100).toFixed(digits)}%` : '–';

@@ -42,7 +42,7 @@ export async function recordSubscriptionPurchase(user: { id: string; email: stri
   const existing = await deps.findExpense(user.id, sessionTag);
   if (existing) return { status: 200, body: { success: true, expense: existing } };
 
-  const resolved = planFromLookupKey(price.lookup_key) ?? planFromAmount(price.unit_amount || 0, price.recurring?.interval);
+  const resolved = planFromLookupKey(price.lookup_key) ?? planFromAmount(price.unit_amount || 0, price.recurring?.interval, price.currency);
   const planName = resolved
     ? `${resolved.plan.name} (${resolved.interval === "year" ? "Annual" : "Monthly"}${resolved.legacy ? ", earlier price" : ""})`
     : "Subscription Plan";

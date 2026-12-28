@@ -13,15 +13,17 @@
 //   moves the subscription to TODAY's price for the target plan, and the reply says so (legacyPriceEnds). The legacy
 //   price is never offered again: it is not in the catalogue's prices for new subscriptions. Staying on the same plan
 //   and interval is "already on plan" and keeps the legacy price.
-import { BillingInterval, isPlanKey, PLAN_CATALOG, PLAN_NOT_AVAILABLE_MESSAGE, PlanKey, planFromLookupKey } from "../_shared/plans.ts";
+// - Currency: a plan change never switches currency. The new price is resolved in the SUBSCRIPTION's own currency
+//   (a Stripe customer billed in GBP stays in GBP, one billed in USD stays in USD), and every reply carries it.
+import { BillingInterval, type Currency, isCurrency, isPlanKey, PLAN_CATALOG, PLAN_NOT_AVAILABLE_MESSAGE, PlanKey, planFromLookupKey, pricesFor } from "../_shared/plans.ts";
 
 export interface Deps {
   // deno-lint-ignore no-explicit-any
   stripe: any;
   getUser: (token: string) => Promise<{ id: string; email: string } | null>;
   getStoredCustomerId: (userId: string) => Promise<string | null>;
-  /** Today's Stripe price for the plan, or null if the owner hasn't created it in Stripe yet. */
-  resolvePrice: (planKey: PlanKey, interval: BillingInterval) => Promise<string | null>;
+  /** Today's Stripe price for the plan in this currency, or null if the owner hasn't created it in Stripe yet. */
+  resolvePrice: (planKey: PlanKey, interval: BillingInterval, currency: Currency) => Promise<string | null>;
 }
 
 export interface Result { status: number; body: Record<string, unknown> }
@@ -38,6 +40,12 @@ export function isDowngrade(from: { plan: PlanKey; interval: BillingInterval }, 
 }
 
 const iso = (t?: number | null) => (t ? new Date(t * 1000).toISOString() : null);
+
+/** The currency a subscription is billed in: the subscription's own, else its price's. Every subscription before USD was GBP. */
+export const subscriptionCurrency = (
+  sub: { currency?: string | null; items?: { data?: { price?: { currency?: string | null } | null }[] } } | null | undefined,
+): string =>
+  String(sub?.currency || sub?.items?.data?.[0]?.price?.currency || "gbp").toLowerCase();
 
 export async function changePlan(token: string, payload: Record<string, unknown>, deps: Deps): Promise<Result> {
   if (!token) return { status: 401, body: { error: "unauthorized" } };
@@ -67,6 +75,11 @@ export async function changePlan(token: string, payload: Record<string, unknown>
   const sub = live[0];
   if (sub.items.data.length !== 1) return { status: 409, body: { error: "unsupported_subscription", message: "Use Manage billing to change this subscription." } };
   const item = sub.items.data[0];
+  const currencyRaw = subscriptionCurrency(sub);
+  if (!isCurrency(currencyRaw)) {
+    return { status: 409, body: { error: "unsupported_currency", message: "This subscription is billed in a currency we can't change here. Please contact support." } };
+  }
+  const currency: Currency = currencyRaw;
   const current = planFromLookupKey(item.price?.lookup_key);
   const scheduleId: string | null = typeof sub.schedule === "string" ? sub.schedule : sub.schedule?.id ?? null;
   const schedule = scheduleId ? await stripe.subscriptionSchedules.retrieve(scheduleId) : null;
@@ -75,7 +88,7 @@ export async function changePlan(token: string, payload: Record<string, unknown>
     ? (() => {
       const plan = schedule.metadata.b2bnest_plan as PlanKey;
       const interval = (schedule.metadata.b2bnest_interval === "year" ? "year" : "month") as BillingInterval;
-      return { plan: PLAN_CATALOG[plan].name, planKey: plan, interval, price: PLAN_CATALOG[plan].prices[interval].amount, effectiveDate: iso(sub.current_period_end) };
+      return { plan: PLAN_CATALOG[plan].name, planKey: plan, interval, price: pricesFor(PLAN_CATALOG[plan], currency)[interval].amount, currency, effectiveDate: iso(sub.current_period_end) };
     })()
     : null;
 
@@ -87,8 +100,9 @@ export async function changePlan(token: string, payload: Record<string, unknown>
         currentPlan: current?.plan.name ?? null,
         currentPlanKey: current?.plan.key ?? null,
         currentInterval: current?.interval ?? item.price?.recurring?.interval ?? null,
-        // What the customer actually pays (pence), straight from Stripe, and whether it is an older price.
+        // What the customer actually pays (smallest unit of `currency`), straight from Stripe, and whether it is an older price.
         currentPrice: item.price?.unit_amount ?? null,
+        currency,
         currentLegacy: current?.legacy ?? false,
         currentLimits: current?.limits ?? null,
         currentPeriodEnd: iso(sub.current_period_end),
@@ -107,12 +121,12 @@ export async function changePlan(token: string, payload: Record<string, unknown>
   const planId = payload.planId as PlanKey;
   const interval: BillingInterval = payload?.isAnnual === true ? "year" : "month";
   const target = PLAN_CATALOG[planId];
-  const price = target.prices[interval];
+  const price = pricesFor(target, currency)[interval];
   if (current && current.plan.key === planId && current.interval === interval) {
     const keep = current.legacy ? " You keep your current price." : "";
     return { status: 409, body: { error: "already_on_plan", message: (pending ? "This is already your current plan. To keep it, cancel the pending change." : "This is already your current plan.") + keep } };
   }
-  const priceId = await deps.resolvePrice(planId, interval);
+  const priceId = await deps.resolvePrice(planId, interval, currency);
   if (!priceId) return { status: 503, body: { error: "plan_not_available", message: PLAN_NOT_AVAILABLE_MESSAGE } };
   if (item.price?.id === priceId) return { status: 409, body: { error: "already_on_plan", message: "This is already your current plan." } };
   if (!current) return { status: 409, body: { error: "unsupported_subscription", message: "Your current plan couldn't be identified. Please contact support." } };
@@ -125,7 +139,7 @@ export async function changePlan(token: string, payload: Record<string, unknown>
     const effectiveDate = iso(sub.current_period_end);
     if (sub.cancel_at_period_end) return { status: 409, body: { error: "subscription_ending", message: "Your subscription is set to end. Resume it before changing plan." } };
     if (schedule && !ours) return { status: 409, body: { error: "unsupported_schedule", message: "This subscription has a schedule that wasn't set up here. Please contact support." } };
-    const body = { newPlan: target.name, newInterval: interval, newPrice: price.amount, currency: "gbp", amountDueNow: 0, effectiveDate, scheduled: true, intervalChanges, ...legacy };
+    const body = { newPlan: target.name, newInterval: interval, newPrice: price.amount, currency, amountDueNow: 0, effectiveDate, scheduled: true, intervalChanges, ...legacy };
     if (mode === "preview") return { status: 200, body: { ok: true, currentPlan: current.plan.name, currentInterval: current.interval, ...body } };
     if (pending && pending.planKey === planId && pending.interval === interval) {
       return { status: 200, body: { ok: true, alreadyScheduled: true, ...body } };
@@ -181,7 +195,7 @@ export async function changePlan(token: string, payload: Record<string, unknown>
         newPlan: target.name,
         newInterval: interval,
         newPrice: price.amount,
-        currency: upcoming.currency ?? "gbp",
+        currency: upcoming.currency ?? currency,
         amountDueNow: upcoming.amount_due ?? 0,
         intervalChanges,
         scheduled: false,
@@ -212,5 +226,5 @@ export async function changePlan(token: string, payload: Record<string, unknown>
   if (!applied) {
     return { status: 402, body: { error: "payment_failed", message: "The payment for the change didn't go through, so your plan hasn't changed." } };
   }
-  return { status: 200, body: { ok: true, plan: target.name, interval, subscriptionId: updated.id, scheduled: false } };
+  return { status: 200, body: { ok: true, plan: target.name, interval, currency, subscriptionId: updated.id, scheduled: false } };
 }

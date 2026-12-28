@@ -1,5 +1,8 @@
 import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { PLAN_CATALOG, planFromAmount, planFromLookupKey, priceForNewSubscription, PlanPriceNotConfigured, resolveStripePrice } from "./plans.ts";
+import {
+  CURRENCIES, currencyAvailable, isCurrency, PLAN_CATALOG, planFromAmount, planFromLookupKey, priceForNewSubscription, PlanPriceNotConfigured,
+  pricesFor, resolveStripePrice, USD_PRICING_ENABLED,
+} from "./plans.ts";
 
 Deno.test("new prices: Solo £19/£190, Business £59/£590, Scale £89/£890 (annual = 10 x monthly)", () => {
   const p = (k: keyof typeof PLAN_CATALOG) => [PLAN_CATALOG[k].name, PLAN_CATALOG[k].prices.month.amount, PLAN_CATALOG[k].prices.year.amount];
@@ -91,4 +94,108 @@ Deno.test("a Stripe price whose amount, interval or currency differs from the ca
     try { await priceForNewSubscription(stripe, "professional", "month"); } catch { thrown = true; }
     assert(thrown, JSON.stringify(bad));
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// US dollar prices (owner decision 28 Dec 2026). Dormant: the server switch stays off until the owner turns it on.
+
+Deno.test("USD prices: Solo $24/$240, Business $74/$740, Scale $114/$1,140 in cents, with the agreed lookup keys", () => {
+  const u = (k: keyof typeof PLAN_CATALOG) => { const p = PLAN_CATALOG[k].usdPrices; return [p.month.amount, p.year.amount, p.month.lookupKey, p.year.lookupKey, p.month.currency, p.year.currency]; };
+  assertEquals(u("starter"), [2400, 24000, "b2bnest_starter_monthly_usd", "b2bnest_starter_annual_usd", "usd", "usd"]);
+  assertEquals(u("professional"), [7400, 74000, "b2bnest_business_monthly_usd", "b2bnest_business_annual_usd", "usd", "usd"]);
+  assertEquals(u("enterprise"), [11400, 114000, "b2bnest_scale_monthly_usd", "b2bnest_scale_annual_usd", "usd", "usd"]);
+  for (const plan of Object.values(PLAN_CATALOG)) assertEquals(plan.usdPrices.year.amount, plan.usdPrices.month.amount * 10);
+});
+
+Deno.test("GBP and legacy prices are exactly as before (amounts, lookup keys, currency gbp)", () => {
+  const all = Object.values(PLAN_CATALOG).flatMap((p) => [...Object.values(p.prices), ...Object.values(p.legacy?.prices ?? {})])
+    .map((x) => [x.lookupKey, x.amount, x.currency]);
+  assertEquals(all, [
+    ["b2bnest_starter_monthly_gbp", 1900, "gbp"], ["b2bnest_starter_annual_gbp", 19000, "gbp"],
+    ["b2bnest_business_monthly_gbp", 5900, "gbp"], ["b2bnest_business_annual_gbp", 59000, "gbp"],
+    ["b2bnest_professional_monthly_gbp", 3500, "gbp"], ["b2bnest_professional_annual_gbp", 35000, "gbp"],
+    ["b2bnest_scale_monthly_gbp", 8900, "gbp"], ["b2bnest_scale_annual_gbp", 89000, "gbp"],
+    ["b2bnest_enterprise_monthly_gbp", 8500, "gbp"], ["b2bnest_enterprise_annual_gbp", 85000, "gbp"],
+  ]);
+  for (const plan of Object.values(PLAN_CATALOG)) assertEquals(pricesFor(plan, "gbp"), plan.prices);
+});
+
+Deno.test("currency helpers and the server switch (off: only GBP is on sale)", () => {
+  assertEquals(USD_PRICING_ENABLED, false);
+  assertEquals([...CURRENCIES], ["gbp", "usd"]);
+  assertEquals(["gbp", "usd", "GBP", "eur", "", null, 1].map(isCurrency), [true, true, false, false, false, false, false]);
+  assertEquals([currencyAvailable("gbp"), currencyAvailable("usd")], [true, false]);
+  assertEquals([currencyAvailable("gbp", true), currencyAvailable("usd", true)], [true, true]);
+});
+
+Deno.test("USD lookup keys resolve to the right plan, tier and limits, currency usd, not legacy", () => {
+  const r = (k: string) => { const x = planFromLookupKey(k)!; return [x.plan.key, x.plan.tier, x.interval, x.currency, x.legacy, x.limits.members]; };
+  assertEquals(r("b2bnest_starter_monthly_usd"), ["starter", "Starter", "month", "usd", false, 1]);
+  assertEquals(r("b2bnest_business_annual_usd"), ["professional", "Professional", "year", "usd", false, 50]);
+  assertEquals(r("b2bnest_scale_monthly_usd"), ["enterprise", "Enterprise", "month", "usd", false, 100]);
+  assertEquals(planFromLookupKey("b2bnest_business_monthly_gbp")!.currency, "gbp");
+});
+
+Deno.test("amount fallback is currency-aware: no cross-currency match, either way", () => {
+  const r = (a: number, i: string, c?: string | null) => { const x = planFromAmount(a, i, c); return x ? [x.plan.key, x.currency, x.legacy] : null; };
+  // USD amounts only in USD
+  assertEquals(r(7400, "month", "usd"), ["professional", "usd", false]);
+  assertEquals(r(114000, "year", "usd"), ["enterprise", "usd", false]);
+  assertEquals(r(2400, "month", "USD"), ["starter", "usd", false]);
+  assertEquals(r(7400, "month", "gbp"), null);
+  assertEquals(r(7400, "month"), null); // no currency means GBP
+  // GBP and legacy amounts never resolve in USD
+  for (const a of [1900, 5900, 8900, 3500, 8500]) assertEquals(r(a, "month", "usd"), null, String(a));
+  for (const a of [19000, 59000, 89000, 35000, 85000]) assertEquals(r(a, "year", "usd"), null, String(a));
+  // an unknown currency matches nothing
+  assertEquals(r(5900, "month", "eur"), null);
+});
+
+Deno.test("legacy amount fallback unchanged without a currency, and with gbp or an empty currency", () => {
+  for (const c of [undefined, null, "", "gbp", "GBP"]) {
+    const r = (a: number, i: string) => { const x = planFromAmount(a, i, c); return x ? [x.plan.key, x.legacy] : null; };
+    assertEquals([r(3500, "month"), r(35000, "year"), r(8500, "month"), r(85000, "year")],
+      [["professional", true], ["professional", true], ["enterprise", true], ["enterprise", true]], String(c));
+    assertEquals([r(1900, "month"), r(5900, "month"), r(89000, "year"), r(3500, "year")], [["starter", false], ["professional", false], ["enterprise", false], null]);
+  }
+});
+
+const usdPrice = (lookup_key: string, unit_amount: number, interval = "month", currency = "usd") =>
+  ({ id: `price_${lookup_key}`, lookup_key, unit_amount, currency, recurring: { interval } });
+
+Deno.test("resolveStripePrice: a USD price that matches the catalogue is used", async () => {
+  const { stripe, calls } = fakeStripe([usdPrice("b2bnest_business_monthly_usd", 7400), usdPrice("b2bnest_scale_annual_usd", 114000, "year")]);
+  assertEquals((await resolveStripePrice(stripe, "professional", "month", "usd")).priceId, "price_b2bnest_business_monthly_usd");
+  assertEquals(await priceForNewSubscription(stripe, "enterprise", "year", "usd"), { ok: true, priceId: "price_b2bnest_scale_annual_usd" });
+  assertEquals(calls, ["list:b2bnest_business_monthly_usd", "list:b2bnest_scale_annual_usd"]);
+});
+
+Deno.test("resolveStripePrice: a USD price with the wrong amount, interval or currency is refused", async () => {
+  for (const bad of [usdPrice("b2bnest_business_monthly_usd", 5900), usdPrice("b2bnest_business_monthly_usd", 7400, "year"),
+    usdPrice("b2bnest_business_monthly_usd", 7400, "month", "gbp")]) {
+    const { stripe } = fakeStripe([bad]);
+    let thrown = false;
+    try { await priceForNewSubscription(stripe, "professional", "month", "usd"); } catch { thrown = true; }
+    assert(thrown, JSON.stringify(bad));
+  }
+  // and a GBP request never accepts a price whose currency is usd (the existing rule, unchanged)
+  const { stripe } = fakeStripe([usdPrice("b2bnest_business_monthly_gbp", 5900, "month", "usd")]);
+  let thrown = false;
+  try { await priceForNewSubscription(stripe, "professional", "month"); } catch { thrown = true; }
+  assert(thrown);
+});
+
+Deno.test("resolveStripePrice: a USD price not created yet gives the same 503 plan_not_available as GBP", async () => {
+  const { stripe, calls } = fakeStripe([]);
+  const usd = await priceForNewSubscription(stripe, "starter", "month", "usd");
+  const gbp = await priceForNewSubscription(stripe, "starter", "month");
+  assertEquals(usd, gbp);
+  assertEquals(usd.ok ? null : [usd.status, usd.body.error], [503, "plan_not_available"]);
+  assertEquals(calls, ["list:b2bnest_starter_monthly_usd", "list:b2bnest_starter_monthly_gbp"]);
+});
+
+Deno.test("default currency is GBP: callers that pass none get exactly today's lookups", async () => {
+  const { stripe, calls } = fakeStripe([]);
+  for (const k of ["starter", "professional", "enterprise"] as const) for (const i of ["month", "year"] as const) await priceForNewSubscription(stripe, k, i);
+  assert(calls.every((c) => c.endsWith("_gbp")));
 });

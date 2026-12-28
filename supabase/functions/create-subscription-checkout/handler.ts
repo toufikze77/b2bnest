@@ -1,5 +1,5 @@
 // Subscription checkout. Dependencies are injected so tests never touch Stripe or the database.
-import { type BillingInterval, isPlanKey, PLAN_CATALOG, priceForNewSubscription } from "../_shared/plans.ts";
+import { type BillingInterval, type Currency, currencyAvailable, isCurrency, isPlanKey, PLAN_CATALOG, priceForNewSubscription, USD_PRICING_ENABLED } from "../_shared/plans.ts";
 import { resolveOrCreateVerifiedCustomer, type StripeLike } from "../_shared/verified-customer.ts";
 
 export interface CheckoutDeps {
@@ -9,8 +9,41 @@ export interface CheckoutDeps {
   /** subscribers.stripe_customer_id for this user, if any. */
   storedCustomerId: (userId: string) => Promise<string | null>;
   log?: (step: string, details?: unknown) => void;
+  /** Server switch for US dollar prices. Defaults to USD_PRICING_ENABLED in _shared/plans.ts (off). Tests override it. */
+  usdEnabled?: boolean;
+  /**
+   * Stripe Tax, OFF by default. index.ts sets it only when the function secret STRIPE_AUTOMATIC_TAX is exactly "true"
+   * (automaticTaxFromEnv). Do NOT turn it on yet: the owner has not confirmed that B2BNEST LTD is VAT registered, and
+   * charging VAT without a VAT registration number would be wrong. See docs/phase11b/README.md, "US dollar prices".
+   */
+  automaticTax?: boolean;
 }
 export type Result = { status: number; body: Record<string, unknown> };
+
+/** Stripe Tax is on only when the secret is exactly "true" (not "TRUE", "1" or "yes"). */
+export const automaticTaxFromEnv = (value: string | undefined | null): boolean => value === "true";
+
+export const CURRENCY_NOT_AVAILABLE_MESSAGE = "Prices in US dollars aren't available yet. Nothing has been charged.";
+
+/**
+ * The currency this Stripe customer is already billed in, if any. Stripe bills a customer in one currency only, so once
+ * they have a subscription or an invoice their currency is fixed: the Customer's `currency`, else any earlier
+ * subscription's, else any invoice's. null = no history, any currency can be used.
+ */
+export async function customerCurrency(
+  stripe: StripeLike,
+  customerId: string,
+  subscriptions: { currency?: string | null }[],
+): Promise<string | null> {
+  const customer = await stripe.customers.retrieve(customerId);
+  const fromCustomer = typeof customer?.currency === "string" && customer.currency ? customer.currency : null;
+  if (fromCustomer) return fromCustomer.toLowerCase();
+  const fromSub = subscriptions.find((s) => typeof s.currency === "string" && s.currency)?.currency;
+  if (fromSub) return fromSub.toLowerCase();
+  const invoices = await stripe.invoices.list({ customer: customerId, limit: 1 });
+  const fromInvoice = invoices?.data?.[0]?.currency;
+  return typeof fromInvoice === "string" && fromInvoice ? fromInvoice.toLowerCase() : null;
+}
 
 export async function startCheckout(user: { id: string; email: string }, payload: Record<string, unknown> | null, origin: string, deps: CheckoutDeps): Promise<Result> {
   const log = deps.log ?? (() => {});
@@ -22,6 +55,14 @@ export async function startCheckout(user: { id: string; email: string }, payload
   if (!isPlanKey(planId)) return { status: 400, body: { error: "Invalid plan selected" } };
   const interval: BillingInterval = isAnnual ? "year" : "month";
   const plan = PLAN_CATALOG[planId];
+
+  // Currency: GBP unless the page asks for USD, and USD only while the server switch is on (never only a browser hide).
+  const usdEnabled = deps.usdEnabled ?? USD_PRICING_ENABLED;
+  const requestedCurrency = payload?.currency ?? "gbp";
+  if (!isCurrency(requestedCurrency)) return { status: 400, body: { error: "invalid_currency" } };
+  if (!currencyAvailable(requestedCurrency, usdEnabled)) {
+    return { status: 400, body: { error: "currency_not_available", message: CURRENCY_NOT_AVAILABLE_MESSAGE } };
+  }
 
   // If an organization was supplied, the caller must be an active member of it.
   if (organizationId && !(await deps.isActiveMember(organizationId, user.id))) return { status: 403, body: { error: "Forbidden" } };
@@ -44,15 +85,28 @@ export async function startCheckout(user: { id: string; email: string }, payload
     return { status: 409, body: { error: "already_subscribed", message: "This account already has an active subscription. Use Manage billing to change or cancel your plan." } };
   }
 
-  // New sign-ups always get today's price for the plan (never a legacy price). If the owner hasn't created that
-  // price in Stripe yet, stop here: no session is created and nothing is charged.
-  const resolvedPrice = await priceForNewSubscription(stripe, planId, interval);
+  // A customer already billed in a currency stays in it: use THAT currency and ignore the request. A brand-new
+  // customer (created just now) has no history, so there is nothing to look up.
+  const billedIn = resolvedCustomer.source === "created" ? null : await customerCurrency(stripe, customer.id, subscriptions.data);
+  const locked: Currency | null = billedIn && isCurrency(billedIn) ? billedIn : null;
+  if (billedIn && !locked) {
+    log("Customer billed in an unsupported currency", { currency: billedIn });
+    return { status: 409, body: { error: "currency_not_supported", message: "Your account is billed in a currency we don't offer. Please contact support." } };
+  }
+  const currency: Currency = locked ?? requestedCurrency;
+  if (!currencyAvailable(currency, usdEnabled)) {
+    return { status: 400, body: { error: "currency_not_available", message: CURRENCY_NOT_AVAILABLE_MESSAGE, currency, currencyLocked: true } };
+  }
+
+  // New sign-ups always get today's price for the plan in that currency (never a legacy price). If the owner hasn't
+  // created that price in Stripe yet, stop here: no session is created and nothing is charged.
+  const resolvedPrice = await priceForNewSubscription(stripe, planId, interval, currency);
   if (!resolvedPrice.ok) {
-    log("Price not configured", { planId, interval });
-    return { status: resolvedPrice.status, body: resolvedPrice.body };
+    log("Price not configured", { planId, interval, currency });
+    return { status: resolvedPrice.status, body: { ...resolvedPrice.body, currency, currencyLocked: !!locked } };
   }
   const { priceId } = resolvedPrice;
-  log("Resolved stable price", { planId, interval, priceId });
+  log("Resolved stable price", { planId, interval, currency, priceId });
 
   const metadata = { supabase_user_id: user.id, b2bnest_plan: plan.key, b2bnest_interval: interval, organization_id: organizationId ?? "" };
   const session = await stripe.checkout.sessions.create({
@@ -65,7 +119,17 @@ export async function startCheckout(user: { id: string; email: string }, payload
     client_reference_id: user.id,
     subscription_data: { metadata },
     metadata,
+    // Stripe Tax: only when STRIPE_AUTOMATIC_TAX is exactly "true". Off by default and NOT to be turned on until the
+    // owner has confirmed VAT registration with an accountant (charging VAT without a VAT number would be wrong).
+    ...(deps.automaticTax
+      ? {
+        automatic_tax: { enabled: true },
+        billing_address_collection: "required",
+        tax_id_collection: { enabled: true },
+        customer_update: { address: "auto", name: "auto" },
+      }
+      : {}),
   });
-  log("Checkout session created", { sessionId: session.id });
-  return { status: 200, body: { url: session.url, sessionId: session.id } };
+  log("Checkout session created", { sessionId: session.id, currency });
+  return { status: 200, body: { url: session.url, sessionId: session.id, currency, currencyLocked: !!locked } };
 }

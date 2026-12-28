@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import AdminStatCard from '@/components/admin/AdminStatCard';
-import { adminRpc, downloadCsv, formatMoney, logAdminAction } from '@/lib/adminApi';
+import { adminRpc, downloadCsv, logAdminAction } from '@/lib/adminApi';
+import { fmtMoney, fmtMoneyByCurrency, rowCurrency, statByCurrency } from '@/lib/adminMetricsCore';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -53,7 +54,9 @@ export default function AdminSubscriptions() {
     await logAdminAction('export.subscriptions', 'subscribers', null, { count: (data.rows ?? []).length });
   };
 
-  const mrr = Number(stats?.mrr ?? 0);
+  // Per currency, never added together (US dollar prices, docs/phase11b). Today every subscription is GBP.
+  const mrrBy = statByCurrency(stats, 'mrr');
+  const arrBy = Object.fromEntries(Object.entries(mrrBy).map(([c, v]) => [c, v * 12]));
   // Phase 22: subscriptions valued at today's price because their Stripe price isn't mapped yet (docs/phase22).
   const estimated = Number(stats?.mrr_estimated ?? 0);
   const valueHint = estimated > 0 ? `Includes ${estimated} valued at today's price (Stripe price not mapped yet)` : 'What active subscribers pay a month (annual ÷ 12)';
@@ -71,8 +74,8 @@ export default function AdminSubscriptions() {
         <AdminStatCard label="Active" value={Number(stats?.active_subscriptions ?? 0).toLocaleString()} />
         <AdminStatCard label="Trials" value={Number(stats?.trials ?? 0).toLocaleString()} />
         <AdminStatCard label="No plan" value={Number(stats?.no_plan_users ?? stats?.free_users ?? 0).toLocaleString()} hint="Accounts without an active subscription" />
-        <AdminStatCard label="MRR" value={formatMoney(mrr)} hint={valueHint} />
-        <AdminStatCard label="ARR" value={formatMoney(mrr * 12)} hint="MRR × 12" />
+        <AdminStatCard label="MRR" value={fmtMoneyByCurrency(mrrBy)} hint={valueHint} />
+        <AdminStatCard label="ARR" value={fmtMoneyByCurrency(arrBy)} hint="MRR × 12" />
       </div>
 
       <div className="mb-4 flex flex-wrap gap-3">
@@ -121,7 +124,7 @@ export default function AdminSubscriptions() {
                 <TableCell className="text-sm text-muted-foreground">{s.subscription_end ? new Date(s.subscription_end).toLocaleDateString() : 'No data'}</TableCell>
                 <TableCell className="text-sm">{s.ai_credits_remaining ?? 0}/{s.ai_credits_limit ?? 0}</TableCell>
                 <TableCell className="text-right">
-                  {formatMoney(Number(s.value ?? 0))}
+                  {fmtMoney(Number(s.value ?? 0), rowCurrency(s))}
                   {s.value_basis === 'estimate' && <span className="block text-xs text-muted-foreground">at today's price</span>}
                 </TableCell>
               </TableRow>

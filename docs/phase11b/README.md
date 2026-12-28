@@ -63,6 +63,109 @@ please confirm both exist and are active, because the code no longer creates a m
 Do **not** archive or edit the earlier prices (`b2bnest_professional_*`, `b2bnest_enterprise_*`): existing
 subscriptions renew on them.
 
+## US dollar prices (owner decisions, 28 Dec 2026): DORMANT
+
+**Nothing about US dollars is visible or accepted until BOTH switches are turned on.** Until then the site looks and behaves
+exactly as before: pounds only, no £/$ switch, and the server refuses a checkout that asks for USD with
+`400 currency_not_available`. The two switches are:
+
+- `USD_PRICING_ENABLED` in `src/lib/plans.ts` (the Pricing page);
+- `USD_PRICING_ENABLED` in `supabase/functions/_shared/plans.ts` (the server; the browser switch is not enough on its own).
+
+`src/test/planCatalogue.test.ts` fails if the two differ, or if either is on while the database has no currency column.
+
+**The decisions:**
+
+- New USD prices for the same plans:
+  - Solo $24 / $240;
+  - Business $74 / $740;
+  - Scale $114 / $1,140.
+
+  Annual is 10 x monthly. In cents: 2400 / 24000, 7400 / 74000, 11400 / 114000.
+- UK customers stay on GBP (£19 / £59 / £89).
+- Existing subscribers are not touched: they keep their currency and price.
+- Stripe pays out in GBP; nothing to build for that.
+- Stripe bills a customer in one currency only. Once a customer has a subscription or an invoice, checkout uses that
+  currency and ignores the request, and the reply says which (`currency`, `currencyLocked`). The page then says "Your
+  account is billed in pounds." A plan change always stays in the subscription's own currency.
+
+### Owner checklist (in this order)
+
+1. **Create the six USD prices in the Stripe dashboard** (this code never creates, changes or deletes anything in
+   Stripe).
+   - Each is a recurring price on the EXISTING plan product, currency **USD**, tax behaviour **exclusive**.
+   - Use the same metadata as the GBP prices (`plan_key`, and `b2bnest_plan` with the same value).
+   - Use exactly these lookup keys. The code refuses any price whose amount, interval or currency differs from the
+     catalogue; a missing price gives the same `503 plan_not_available` as a missing GBP price, and nothing is charged.
+
+   | Product | Price | Interval | Lookup key | metadata `plan_key` |
+   |---|---|---|---|---|
+   | B2BNEST Solo | $24.00 | month | `b2bnest_starter_monthly_usd` | `starter` |
+   | B2BNEST Solo | $240.00 | year | `b2bnest_starter_annual_usd` | `starter` |
+   | B2BNEST Business | $74.00 | month | `b2bnest_business_monthly_usd` | `professional` |
+   | B2BNEST Business | $740.00 | year | `b2bnest_business_annual_usd` | `professional` |
+   | B2BNEST Scale | $114.00 | month | `b2bnest_scale_monthly_usd` | `enterprise` |
+   | B2BNEST Scale | $1,140.00 | year | `b2bnest_scale_annual_usd` | `enterprise` |
+
+2. **Leave Stripe Tax OFF** until you have checked VAT registration with an accountant.
+   - It has not been confirmed that B2BNEST LTD is VAT registered, and charging VAT without a VAT registration number
+     would be wrong.
+   - The code is ready but off. Only when the function secret `STRIPE_AUTOMATIC_TAX` is exactly `true` does checkout add
+     `automatic_tax: { enabled: true }`, `billing_address_collection: "required"`, `tax_id_collection: { enabled: true }`
+     and `customer_update: { address: "auto", name: "auto" }`. Unset, the Checkout Session is identical to today's
+     (tested).
+   - When ready: set the head office address and the tax registrations in Stripe (Settings, Tax), then set the
+     function secret `STRIPE_AUTOMATIC_TAX=true` and redeploy `create-subscription-checkout`.
+
+3. **Deploy, apply the admin revenue SQL, then turn the switches on.**
+   1. Deploy these Edge Functions (keep `verify_jwt` as it is in `supabase/config.toml`):
+      - `create-subscription-checkout` (`verify_jwt = true`);
+      - `change-subscription-plan` (`verify_jwt = true`);
+      - `check-subscription` (`verify_jwt = true`);
+      - `stripe-webhook` (`verify_jwt = false`: Stripe signs the request instead);
+      - `create-subscription-invoice` (`verify_jwt = true`). The brief named four functions; this fifth one also
+        changed, so a USD price without a lookup key never resolves to a GBP plan name.
+
+      With the server switch still off these deploys change nothing for customers: GBP checkouts send Stripe the same
+      session as before.
+   2. **Required before either switch is turned on: the admin revenue SQL** (reviewed separately; not in this change).
+      The admin revenue figures are worked out in the database:
+      - `_subscriber_monthly_value` reads `public.plan_prices`, which stores amounts in pence with no currency;
+      - `subscribers` has no currency column;
+      - a price not found in `plan_prices` falls back to the GBP list price.
+
+      So without the SQL, a $74 Business subscription would be counted as £59 and added to the pound totals. The SQL
+      needs to:
+      - record each subscription's currency (`subscribers.currency`, and `currency` plus the six USD rows in
+        `plan_prices`);
+      - make `admin_list_subscriptions` return `currency` per row;
+      - make `admin_overview_stats` return `mrr_by_currency`, `arr_by_currency` and `total_revenue_by_currency`
+        (for example `{ "gbp": 148, "usd": 74 }`);
+      - split payment revenue per currency.
+
+      The admin pages (`src/lib/adminMetrics.ts`, the Admin dashboard and Subscriptions pages) already keep currencies
+      apart as soon as those fields exist: they never add USD to GBP, and they show "£148 and $74". After applying it:
+      - regenerate `src/integrations/supabase/types.ts`, so the guard test sees the currency column;
+      - make a small code change so `stripe-webhook` and `check-subscription` write `subscribers.currency`. They can't
+        write it today: the column doesn't exist, and writing it would fail.
+   3. Turn on `USD_PRICING_ENABLED` in BOTH places in one small PR.
+
+### What changes once the switches are on
+
+- **Pricing page:** a small £ / $ switch.
+  - The default comes from the browser only: a `US` language region or an `America/` time zone gives USD, anything else
+    GBP. There is no IP lookup, no third-party call and no cookie.
+  - The visitor's choice is remembered in `localStorage` (failures are ignored).
+  - Prices use `Intl.NumberFormat` (`en-GB` for £, `en-US` for $), with "Prices exclude any tax that applies." under them.
+  - A subscriber sees their own currency, not the switch.
+- **Settings, Billing and the plan-change preview:** show the subscription's real currency. They do so already: every
+  subscription today is GBP.
+- **Unchanged while the switch is off:** the homepage, meta tags, JSON-LD and `public/llms.txt` stay on GBP
+  ("from £19").
+- **AI top-ups:** unchanged. They stay GBP only (`currency_mismatch`).
+- **Expenses:** `create-subscription-invoice` records the payment in the customer's own expenses. The `expenses` table
+  has no currency column, so the currency is named in the description ("(USD)"), as it always has been.
+
 ## How limits are counted (proposal.sql)
 
 - One allowance per paying owner, shared by every company that owner bills for; a person in several of those companies

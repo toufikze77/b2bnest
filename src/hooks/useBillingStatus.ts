@@ -6,12 +6,14 @@ export interface BillingStatus {
   currentPlan: string | null;
   currentPlanKey: string | null;
   currentInterval: 'month' | 'year' | null;
-  /** What the customer actually pays, in pence. */
+  /** What the customer actually pays, in the smallest unit of `currency` (pence / cents). */
   currentPrice: number | null;
+  /** The currency the subscription is billed in ("gbp" or "usd"). Missing from older function versions: GBP. */
+  currency?: string;
   /** An earlier price kept for an existing subscriber (Business £35/£350, Scale £85/£850). */
   currentLegacy: boolean;
   currentLimits: { members: number; admins: number } | null;
-  pendingDowngrade: { plan: string; interval: 'month' | 'year'; price: number; effectiveDate: string | null } | null;
+  pendingDowngrade: { plan: string; interval: 'month' | 'year'; price: number; currency?: string; effectiveDate: string | null } | null;
 }
 
 export function useBillingStatus(enabled: boolean) {

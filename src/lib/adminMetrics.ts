@@ -3,8 +3,8 @@
 // (docs/phase36/proposal.sql). No invented numbers: what isn't stored is said on the page, not drawn.
 import { planDisplayName, PLANS } from '@/lib/plans';
 import {
-  allZero, change, countBy, fmtBytes, fmtDate, fmtGbp, fmtInt, fmtPct, fmtUsd, label, num, perDay, splitPeriods, sumOf,
-  USD_TO_GBP,
+  allZero, change, countBy, currencyOrder, currencySymbol, fmtBytes, fmtDate, fmtGbp, fmtInt, fmtMoney, fmtMoneyByCurrency, fmtPct, fmtUsd,
+  label, num, perDay, rowCurrency, splitPeriods, statByCurrency, sumOf, USD_TO_GBP,
   type ChartSpec, type MetricConfig, type MetricResult, type MetricView, type Sources, type TableSpec, type ViewData,
 } from '@/lib/adminMetricsCore';
 
@@ -157,46 +157,62 @@ async function moneyMetric(src: Sources, days: number, focus: string): Promise<M
   ]);
   const { rows, total } = rowsOf(subs);
   const active = rows.filter((r) => r.status === 'active');
-  const mixRows = [...PLANS.map((p) => p.id as string), 'other'].map((key) => {
-    const mine = active.filter((r) => (key === 'other' ? !PLANS.some((p) => planDisplayName(String(r.plan_key ?? r.plan ?? '')) === p.name)
-      : planDisplayName(String(r.plan_key ?? r.plan ?? '')) === PLANS.find((p) => p.id === key)!.name));
-    const mrr = mine.reduce((t, r) => t + num(r.value), 0);
-    return {
-      plan: key === 'other' ? 'Other / not mapped' : PLANS.find((p) => p.id === key)!.name,
-      monthly: mine.filter((r) => r.billing_interval !== 'year').length,
-      annual: mine.filter((r) => r.billing_interval === 'year').length,
-      mrr, share: fmtPct(mrr, num(stats.mrr)),
-    };
-  }).filter((r) => r.plan !== 'Other / not mapped' || r.monthly + r.annual > 0);
+  // US dollar prices: money is kept per currency and never added across currencies. Until the database records a
+  // subscription's currency every row is GBP, and this section looks exactly as before.
+  const mrrBy = statByCurrency(stats, 'mrr'), arrBy = statByCurrency(stats, 'arr'), totalBy = statByCurrency(stats, 'total_revenue');
+  const currencies = currencyOrder(['gbp', ...active.map(rowCurrency)]);
+  const multi = currencies.length > 1;
+  const mixRows = currencies.flatMap((cur) => {
+    const inCur = active.filter((r) => rowCurrency(r) === cur);
+    return [...PLANS.map((p) => p.id as string), 'other'].map((key) => {
+      const mine = inCur.filter((r) => (key === 'other' ? !PLANS.some((p) => planDisplayName(String(r.plan_key ?? r.plan ?? '')) === p.name)
+        : planDisplayName(String(r.plan_key ?? r.plan ?? '')) === PLANS.find((p) => p.id === key)!.name));
+      const mrr = mine.reduce((t, r) => t + num(r.value), 0);
+      const name = key === 'other' ? 'Other / not mapped' : PLANS.find((p) => p.id === key)!.name;
+      return {
+        plan: multi ? `${name} (${cur.toUpperCase()})` : name,
+        name, currency: cur,
+        monthly: mine.filter((r) => r.billing_interval !== 'year').length,
+        annual: mine.filter((r) => r.billing_interval === 'year').length,
+        // Share of MRR in the SAME currency.
+        mrr, share: fmtPct(mrr, mrrBy[cur] ?? 0),
+      };
+    }).filter((r) => r.monthly + r.annual > 0 || (cur === 'gbp' && r.name !== 'Other / not mapped'));
+  });
   const { current, previous } = splitPeriods(arr(series), days);
   const revNow = sumOf(current, 'revenue'), revBefore = sumOf(previous, 'revenue');
   const cap = capNote(rows.length, total, 'subscription records');
   const priceList = PLANS.map((p) => `${p.name} ${fmtGbp(p.monthly)} a month or ${fmtGbp(p.annual)} a year`).join('; ');
+  // One series per currency (bars of different currencies are never stacked or summed).
+  const planNames = [...new Set(mixRows.map((r) => r.name))];
   const planChart: ChartSpec = {
-    title: 'Monthly recurring revenue by plan', kind: 'bar', xKey: 'plan', xLabel: 'Plan', series: [{ key: 'mrr', label: 'MRR (£)' }],
-    data: mixRows.some((r) => r.mrr > 0) ? mixRows.map((r) => ({ plan: r.plan, mrr: r.mrr })) : [],
-    emptyText: 'No paying subscribers yet.', summary: mixRows.map((r) => `${r.plan}: ${fmtGbp(r.mrr)} a month`).join('; ') + '.',
+    title: 'Monthly recurring revenue by plan', kind: 'bar', xKey: 'plan', xLabel: 'Plan',
+    series: multi ? currencies.map((c) => ({ key: `mrr_${c}`, label: `MRR (${currencySymbol(c)})` })) : [{ key: 'mrr', label: 'MRR (£)' }],
+    data: !mixRows.some((r) => r.mrr > 0) ? []
+      : multi ? planNames.map((n) => ({ plan: n, ...Object.fromEntries(currencies.map((c) => [`mrr_${c}`, mixRows.find((r) => r.name === n && r.currency === c)?.mrr ?? 0])) }))
+      : mixRows.map((r) => ({ plan: r.plan, mrr: r.mrr })),
+    emptyText: 'No paying subscribers yet.', summary: mixRows.map((r) => `${r.plan}: ${fmtMoney(r.mrr, r.currency)} a month`).join('; ') + '.',
   };
   const mixTable: TableSpec = {
     title: 'Plan mix (active subscriptions)', csvName: 'plan-mix', emptyText: 'No active subscriptions yet.', note: cap,
     columns: [{ key: 'plan', label: 'Plan' }, { key: 'monthly', label: 'Monthly', numeric: true }, { key: 'annual', label: 'Annual', numeric: true },
       { key: 'mrr_text', label: 'MRR' }, { key: 'share', label: 'Share of MRR' }],
-    rows: mixRows.map((r) => ({ plan: r.plan, monthly: r.monthly, annual: r.annual, mrr_text: fmtGbp(r.mrr, 2), share: r.share })),
+    rows: mixRows.map((r) => ({ plan: r.plan, monthly: r.monthly, annual: r.annual, mrr_text: fmtMoney(r.mrr, r.currency, 2), share: r.share })),
   };
   const head: Record<string, [string, string]> = {
     active_subscriptions: ['Active subscriptions', fmtInt(stats.active_subscriptions)],
     paid_subscribers: ['Paid subscribers', fmtInt(stats.active_subscriptions)],
     no_plan: ['No plan', fmtInt(stats.no_plan_users ?? stats.free_users)],
-    mrr: ['Monthly recurring revenue', fmtGbp(stats.mrr)],
-    arr: ['Annual recurring revenue', fmtGbp(stats.arr)],
-    total_revenue: ['Total revenue', fmtGbp(stats.total_revenue)],
+    mrr: ['Monthly recurring revenue', fmtMoneyByCurrency(mrrBy)],
+    arr: ['Annual recurring revenue', fmtMoneyByCurrency(arrBy)],
+    total_revenue: ['Total revenue', fmtMoneyByCurrency(totalBy)],
   };
   const [fl, fv] = head[focus];
   const management: ViewData = {
     headlines: [
       { label: fl, value: fv },
-      ...(['mrr', 'arr', 'total_revenue'].includes(focus) ? [] : [{ label: 'Monthly recurring revenue', value: fmtGbp(stats.mrr) }]),
-      ...(focus === 'arr' ? [] : [{ label: 'Annual recurring revenue', value: fmtGbp(stats.arr), hint: 'MRR × 12' }]),
+      ...(['mrr', 'arr', 'total_revenue'].includes(focus) ? [] : [{ label: 'Monthly recurring revenue', value: fmtMoneyByCurrency(mrrBy) }]),
+      ...(focus === 'arr' ? [] : [{ label: 'Annual recurring revenue', value: fmtMoneyByCurrency(arrBy), hint: 'MRR × 12' }]),
       ...(focus === 'mrr' || focus === 'arr' ? [{ label: 'Active subscriptions', value: fmtInt(stats.active_subscriptions) }] : []),
     ],
     charts: [planChart],
@@ -205,11 +221,12 @@ async function moneyMetric(src: Sources, days: number, focus: string): Promise<M
       `MRR uses each subscription's real Stripe price; annual plans count as a twelfth. Current list prices: ${priceList}.`,
       num(stats.mrr_estimated) > 0 ? `${fmtInt(stats.mrr_estimated)} subscription(s) have a Stripe price that isn't mapped yet; they are counted at today's list price.` : '',
       'Subscription history is not stored, so there is no MRR trend and no new-versus-cancelled chart: these are today\'s figures.',
+      multi ? 'Amounts in different currencies are shown separately and never added together.' : '',
     ].filter(Boolean),
   };
   const revenue: ViewData = {
     headlines: [
-      { label: 'Total revenue', value: fmtGbp(stats.total_revenue) },
+      { label: 'Total revenue', value: fmtMoneyByCurrency(totalBy) },
       { label: `Revenue in the last ${days} days`, value: fmtGbp(revNow), change: change(revNow, revBefore), hint: `${fmtGbp(revBefore)} in the ${days} days before` },
     ],
     charts: [daily('Payments received per day (£)', dayData(current, ['revenue']), [{ key: 'revenue', label: 'Revenue (£)' }], 'bar', `No payments in the last ${days} days.`)],
@@ -259,7 +276,8 @@ async function aiMetric(src: Sources, days: number): Promise<MetricResult> {
   const net = num(s.net_credits), netPrev = num(both.net_credits) - net;
   const cost = num(s.cost_usd), costPrev = num(both.cost_usd) - cost;
   const costGbp = cost * USD_TO_GBP;
-  const revenueInPeriod = num(stats.mrr) * days / 30;
+  // GBP subscription revenue only: never adds a USD amount to a GBP one (the cost here is converted to GBP).
+  const revenueInPeriod = (statByCurrency(stats, 'mrr').gbp ?? 0) * days / 30;
   const legal = arr(s.by_feature).find((f) => f.feature === 'legal_document');
   const docs = arr(s.documents_by_type).reduce((t, d) => t + num(d.documents), 0);
   const rateNote = `GBP at $1 = £${USD_TO_GBP} (assumed; OpenAI bills in US dollars).`;

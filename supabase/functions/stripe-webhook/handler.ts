@@ -160,7 +160,7 @@ export function makeHandler(deps: Deps) {
       if (live) subscription = live;
     }
     const price = subscription.items.data[0]?.price;
-    const resolved = planFromLookupKey(price?.lookup_key) ?? planFromAmount(price?.unit_amount, price?.recurring?.interval);
+    const resolved = planFromLookupKey(price?.lookup_key) ?? planFromAmount(price?.unit_amount, price?.recurring?.interval, price?.currency);
 
     const customer = await stripe.customers.retrieve(subscription.customer as string);
     const email = customer && !customer.deleted ? customer.email : null;

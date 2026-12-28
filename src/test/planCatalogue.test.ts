@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PLANS, SEAT_LIMITS_ENFORCED, SEAT_LIMITS_NOTE, limitText, planNameForTier } from '@/lib/plans';
-import { PLAN_CATALOG, planFromAmount, planFromLookupKey } from '../../supabase/functions/_shared/plans.ts';
+import { PLANS, SEAT_LIMITS_ENFORCED, SEAT_LIMITS_NOTE, USD_PRICING_ENABLED, limitText, planNameForTier } from '@/lib/plans';
+import { PLAN_CATALOG, USD_PRICING_ENABLED as SERVER_USD_PRICING_ENABLED, planFromAmount, planFromLookupKey } from '../../supabase/functions/_shared/plans.ts';
 
 // The Pricing page (browser) and billing (server) must describe exactly the same plans.
 describe('plan catalogue: browser and server agree', () => {
@@ -14,6 +14,8 @@ describe('plan catalogue: browser and server agree', () => {
     expect(plan.annual * 100).toBe(s.prices.year.amount);
     expect(plan.aiCredits).toBe(s.aiCreditLimit);
     expect({ members: plan.users, admins: plan.admins }).toEqual(s.limits);
+    expect(plan.usdMonthly * 100).toBe(s.usdPrices.month.amount);
+    expect(plan.usdAnnual * 100).toBe(s.usdPrices.year.amount);
     if (plan.legacy || s.legacy) {
       expect(plan.legacy!.monthly * 100).toBe(s.legacy!.prices.month.amount);
       expect(plan.legacy!.annual * 100).toBe(s.legacy!.prices.year.amount);
@@ -105,5 +107,52 @@ describe('Admin price table (docs/phase22) matches the catalogue', () => {
     const sort = (a: { lookupKey: string }, b: { lookupKey: string }) => a.lookupKey.localeCompare(b.lookupKey);
     expect(rows.sort(sort)).toEqual(expected.sort(sort));
     expect(rows).toHaveLength(10);
+  });
+});
+
+// US dollar prices (owner decision 28 Dec 2026): dormant until the owner turns BOTH switches on.
+describe('US dollar prices', () => {
+  it('the owner decisions: $24/$240, $74/$740, $114/$1,140, annual = 10 x monthly; GBP unchanged', () => {
+    expect(PLANS.map((p) => [p.name, p.usdMonthly, p.usdAnnual, p.monthly, p.annual])).toEqual([
+      ['Solo', 24, 240, 19, 190], ['Business', 74, 740, 59, 590], ['Scale', 114, 1140, 89, 890],
+    ]);
+    for (const p of PLANS) expect(p.usdAnnual).toBe(p.usdMonthly * 10);
+  });
+
+  it('the server uses the agreed USD lookup keys and the browser and server agree on every USD amount', () => {
+    expect(Object.values(PLAN_CATALOG).flatMap((p) => [p.usdPrices.month.lookupKey, p.usdPrices.year.lookupKey])).toEqual([
+      'b2bnest_starter_monthly_usd', 'b2bnest_starter_annual_usd', 'b2bnest_business_monthly_usd', 'b2bnest_business_annual_usd',
+      'b2bnest_scale_monthly_usd', 'b2bnest_scale_annual_usd',
+    ]);
+    for (const p of PLANS) {
+      const s = PLAN_CATALOG[p.id];
+      expect([s.usdPrices.month.amount, s.usdPrices.year.amount, s.usdPrices.month.currency]).toEqual([p.usdMonthly * 100, p.usdAnnual * 100, 'usd']);
+      expect(planFromLookupKey(s.usdPrices.month.lookupKey)).toMatchObject({ plan: { key: p.id }, currency: 'usd', legacy: false });
+      expect(planFromAmount(p.usdMonthly * 100, 'month', 'usd')).toMatchObject({ plan: { key: p.id }, currency: 'usd' });
+      expect(planFromAmount(p.usdMonthly * 100, 'month', 'gbp')).toBeNull();
+    }
+  });
+
+  it('both switches are off, and they always match', () => {
+    expect(USD_PRICING_ENABLED).toBe(false);
+    expect(SERVER_USD_PRICING_ENABLED).toBe(USD_PRICING_ENABLED);
+  });
+
+  // The admin revenue figures are worked out in the database (_subscriber_monthly_value, from public.plan_prices). Until
+  // the database records a subscription's currency, a USD subscription would be counted at the GBP list price. So
+  // neither switch may be turned on before the admin revenue SQL is applied and the generated types are refreshed.
+  it('USD cannot be switched on while the database still has no currency column', () => {
+    const types = fs.readFileSync(path.resolve(__dirname, '../integrations/supabase/types.ts'), 'utf8');
+    const rowOf = (table: string) => {
+      const start = types.indexOf(`      ${table}: {\n        Row: {`);
+      return start < 0 ? '' : types.slice(start, types.indexOf('        }', start + 1));
+    };
+    expect(rowOf('subscribers'), 'subscribers table not found in the generated types').not.toBe('');
+    expect(rowOf('subscribers')).toMatch(/\bstripe_price_id:/); // the parser really reads the Row block
+    expect(rowOf('plan_prices')).toMatch(/\bamount_pence:/);
+    const dbHasCurrency = /\bcurrency:/.test(rowOf('subscribers')) && /\bcurrency:/.test(rowOf('plan_prices'));
+    if (USD_PRICING_ENABLED || SERVER_USD_PRICING_ENABLED) {
+      expect(dbHasCurrency, 'Apply the admin revenue SQL (docs/phase11b/README.md) and regenerate types.ts before enabling USD').toBe(true);
+    }
   });
 });
