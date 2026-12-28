@@ -123,6 +123,19 @@ export const isPlanKey = (value: unknown): value is PlanKey =>
 export const pricesFor = (plan: PlanDefinition, currency: Currency): Record<BillingInterval, PlanPriceDefinition> =>
   currency === "usd" ? plan.usdPrices : plan.prices;
 
+/**
+ * The value to store in subscribers.currency: the subscription price's currency (else the subscription's), lower-case,
+ * when it is "gbp" or "usd". Anything else gives undefined: leave the column as it is, because the database accepts only
+ * gbp, usd or NULL (NULL means gbp, for rows written before the column existed).
+ */
+export const subscriberCurrency = (
+  price?: { currency?: string | null } | null,
+  subscription?: { currency?: string | null } | null,
+): Currency | undefined => {
+  const c = String(price?.currency || subscription?.currency || "").trim().toLowerCase();
+  return isCurrency(c) ? c : undefined;
+};
+
 /** Is this currency on sale right now? GBP always; USD only while the server switch is on. */
 export const currencyAvailable = (currency: Currency, usdEnabled: boolean = USD_PRICING_ENABLED): boolean =>
   currency === "gbp" || usdEnabled;

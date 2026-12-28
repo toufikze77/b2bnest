@@ -128,26 +128,30 @@ exactly as before: pounds only, no £/$ switch, and the server refuses a checkou
 
       With the server switch still off these deploys change nothing for customers: GBP checkouts send Stripe the same
       session as before.
-   2. **Required before either switch is turned on: the admin revenue SQL** (reviewed separately; not in this change).
-      The admin revenue figures are worked out in the database:
-      - `_subscriber_monthly_value` reads `public.plan_prices`, which stores amounts in pence with no currency;
-      - `subscribers` has no currency column;
-      - a price not found in `plan_prices` falls back to the GBP list price.
+   2. **The admin revenue SQL: APPLIED on 28 Dec 2026** (reviewed and applied by the owner, separately). It was required
+      before either switch could be turned on. Without it, a $74 Business subscription would have been counted as £59
+      and added to the pound totals. Checked read-only on production the same day:
+      - `subscribers.currency`: nullable, where NULL means GBP, and a check allows only `gbp`, `usd` or NULL;
+      - `plan_prices.currency`: not null, default `gbp`; it holds the six USD rows, with no Stripe price ids yet;
+      - `_subscriber_monthly_value` takes a 7th `_currency` argument and returns `currency`;
+      - `admin_list_subscriptions` returns `currency` per row;
+      - `admin_overview_stats` returns `mrr_by_currency`, `arr_by_currency` and `total_revenue_by_currency`.
 
-      So without the SQL, a $74 Business subscription would be counted as £59 and added to the pound totals. The SQL
-      needs to:
-      - record each subscription's currency (`subscribers.currency`, and `currency` plus the six USD rows in
-        `plan_prices`);
-      - make `admin_list_subscriptions` return `currency` per row;
-      - make `admin_overview_stats` return `mrr_by_currency`, `arr_by_currency` and `total_revenue_by_currency`
-        (for example `{ "gbp": 148, "usd": 74 }`);
-      - split payment revenue per currency.
+      The admin pages (`src/lib/adminMetrics.ts`, the Admin dashboard and Subscriptions pages) read these and show each
+      currency separately ("£148 and $74"), never added together.
 
-      The admin pages (`src/lib/adminMetrics.ts`, the Admin dashboard and Subscriptions pages) already keep currencies
-      apart as soon as those fields exist: they never add USD to GBP, and they show "£148 and $74". After applying it:
-      - regenerate `src/integrations/supabase/types.ts`, so the guard test sees the currency column;
-      - make a small code change so `stripe-webhook` and `check-subscription` write `subscribers.currency`. They can't
-        write it today: the column doesn't exist, and writing it would fail.
+      Follow-up code (feat/usd-pricing, second PR):
+      - `src/integrations/supabase/types.ts` now has the new columns and argument. It was edited by hand to match
+        production, because the type generator was not available; regenerating it later should give the same result.
+      - `check-subscription` and `stripe-webhook` now send `subscribers.currency` from the subscription price's
+        currency, lower-case `gbp` or `usd`. Any other currency is not sent, so the check above is never violated.
+
+      **Still open, and needs SQL:**
+      - `stripe-webhook` saves through the database function `apply_stripe_subscriber_state`, which copies a fixed
+        list of fields from the row and does not read `currency` yet. Until that function also copies
+        `p_row->>'currency'`, only `check-subscription` (run when a customer opens the app or Billing) fills the
+        column; the webhook's value is ignored.
+      - The daily payments chart (`admin_analytics_series`) is not split by currency yet. The totals are.
    3. Turn on `USD_PRICING_ENABLED` in BOTH places in one small PR.
 
 ### What changes once the switches are on

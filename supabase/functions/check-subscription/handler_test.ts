@@ -105,3 +105,31 @@ Deno.test("a USD price with no lookup key resolves by amount in USD only; a GBP 
   const gbp = deps([ana], [activeSub("sub_ana", "cus_ana")]);
   assertEquals((await checkSubscription(user, gbp.d)).body.currency, "gbp");
 });
+
+// subscribers.currency (admin revenue SQL applied 28 Dec 2026): written from the subscription price's currency.
+Deno.test("subscribers.currency is written from the price: gbp for a GBP subscription, usd for a USD one", async () => {
+  const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
+  const gbp = deps([ana], [activeSub("sub_ana", "cus_ana", "b2bnest_business_monthly_gbp")]);
+  await checkSubscription(user, gbp.d);
+  assertEquals(gbp.rows[0].currency, "gbp");
+  const usd = deps([ana], [activeSub("sub_ana", "cus_ana", "b2bnest_scale_annual_usd")]);
+  const r = await checkSubscription(user, usd.d);
+  assertEquals([usd.rows[0].currency, r.body.currency], ["usd", "usd"]);
+});
+
+Deno.test("subscribers.currency: upper-case is lower-cased; an unsupported currency is not written (the column only takes gbp/usd)", async () => {
+  const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
+  const withPrice = (currency: string) => ({ ...activeSub("sub_ana", "cus_ana"), items: { data: [{ price: { id: "price_x", lookup_key: "b2bnest_starter_monthly_gbp", unit_amount: 1900, currency, recurring: { interval: "month" } } }] } });
+  const upper = deps([ana], [withPrice("GBP")]);
+  await checkSubscription(user, upper.d);
+  assertEquals(upper.rows[0].currency, "gbp");
+  const eur = deps([ana], [withPrice("eur")]);
+  await checkSubscription(user, eur.d);
+  assertEquals("currency" in eur.rows[0], false);
+});
+
+Deno.test("no subscription: the free state does not touch subscribers.currency", async () => {
+  const { d, rows } = deps([{ id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } }]);
+  await checkSubscription(user, d);
+  assertEquals("currency" in rows[0], false);
+});
