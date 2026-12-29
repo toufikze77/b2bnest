@@ -114,6 +114,8 @@ checkout with `400 currency_not_available` again (still tested). Existing USD su
   - `create-subscription-invoice` (`verify_jwt = true`).
 - **Both switches turned on** (28 Dec 2026). After this change merges, redeploy `create-subscription-checkout`, the
   only function that reads the server switch (see "Still to do").
+- **Webhook currency SQL: applied on 28 Dec 2026** and verified. `apply_stripe_subscriber_state` now copies
+  `p_row->>'currency'`, so `stripe-webhook` and `check-subscription` both fill `subscribers.currency`.
 - **Stripe Tax left OFF:** `STRIPE_AUTOMATIC_TAX` stays unset (see below).
 
 ### Still to do
@@ -138,12 +140,8 @@ checkout with `400 currency_not_available` again (still tested). Existing USD su
    | B2BNEST Scale | $114.00 | month | `b2bnest_scale_monthly_usd` | `enterprise` |
    | B2BNEST Scale | $1,140.00 | year | `b2bnest_scale_annual_usd` | `enterprise` |
 
-3. **Needs SQL (not done yet):**
-   - `stripe-webhook` saves through the database function `apply_stripe_subscriber_state`, which copies a fixed
-     list of fields from the row and does not read `currency` yet. Until that function also copies
-     `p_row->>'currency'`, only `check-subscription` (run when a customer opens the app or Billing) fills the
-     column; the webhook's value is ignored.
-   - The daily payments chart (`admin_analytics_series`) is not split by currency yet. The totals are.
+3. **Needs SQL (not done yet):** the daily payments chart (`admin_analytics_series`) is not split by currency yet. The
+   totals are.
 
 ### Stripe Tax: leave OFF
 
