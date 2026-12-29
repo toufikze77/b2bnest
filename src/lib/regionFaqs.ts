@@ -1,3 +1,4 @@
+import { CURRENCY_FAQ_ANSWER } from '@/lib/pricingCurrency';
 // docs/region-followup: the Help page and the Knowledge base follow the company's country. UK companies (and visitors
 // with no company) see the UK answers exactly as before; HMRC answers are hidden for companies set to the US or Other.
 // The US answers are shown to US companies and to signed-out visitors.
@@ -26,7 +27,7 @@ export const US_FAQS: Faq[] = [
   },
   {
     question: 'Are B2BNEST plans priced in US dollars?',
-    answer: 'Not yet. B2BNEST plans are billed in GBP (£) wherever your company is based. Your bank or card provider may convert the amount and charge its own fee.',
+    answer: `Yes. ${CURRENCY_FAQ_ANSWER}`,
   },
 ];
 

@@ -170,7 +170,7 @@ export const PricingStrip = () => {
           ))}
         </ul>
         <p className="mt-6 text-sm text-muted-foreground">
-          Prices in pounds (GBP). {SEAT_LIMITS_NOTE}{' '}
+          Prices shown in pounds (GBP). US dollar prices are on the Pricing page. {SEAT_LIMITS_NOTE}{' '}
           <Link to="/pricing" className={LINK}>Compare plans in full</Link>
         </p>
       </Reveal>

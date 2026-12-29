@@ -160,3 +160,22 @@ Deno.test("HMRC P6: submission is to the test environment only, recorded permane
   assert(hmrc.includes("HMRC filing is not available yet"));
   assertEquals(/files VAT returns with HMRC for real\./.test(hmrc.replace("Never say B2BNEST files VAT returns with HMRC for real.", "")), false);
 });
+
+// US dollar pricing is live: the plans section lists both currencies from the catalogue.
+const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US")}`;
+Deno.test("plans section: GBP and USD for every plan from the catalogue; the currency stays; own prices note kept", async () => {
+  const { plansSection } = await import("./knowledge.ts");
+  for (const p of plans) {
+    const line = text.split("\n").find((l) => l.startsWith(`- ${p.name}:`))!;
+    assert(line.includes(`(in US dollars: ${dollars(p.usdPrices.month.amount)} a month or ${dollars(p.usdPrices.year.amount)} a year)`), line);
+    assertEquals([p.prices.year.amount, p.usdPrices.year.amount], [p.prices.month.amount * 10, p.usdPrices.month.amount * 10]);
+  }
+  const found = text.match(/\$[\d,.]+/g) ?? [];
+  const allowed = new Set(plans.flatMap((p) => [dollars(p.usdPrices.month.amount), dollars(p.usdPrices.year.amount)]));
+  for (const f of found) assert(allowed.has(f), `dollar price not in the catalogue: ${f}`);
+  assert(text.includes("## PLANS AND PRICES (GBP AND USD)"));
+  assert(text.includes("Plans are available in GBP (£) or US dollars ($)"));
+  assert(text.includes("a subscription stays in the currency it started in"));
+  assert(!/billed in GBP/.test(text));
+  assert(plansSection({ country: "US", usState: "TX" }).includes("they say nothing about the currency the company itself trades in"));
+});
