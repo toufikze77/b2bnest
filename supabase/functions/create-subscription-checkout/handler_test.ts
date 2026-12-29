@@ -27,6 +27,7 @@ const EXPECTED_SESSION = (customer: string) => ({
   client_reference_id: "u-ana",
   subscription_data: { metadata: { supabase_user_id: "u-ana", b2bnest_plan: "starter", b2bnest_interval: "month", organization_id: "" } },
   metadata: { supabase_user_id: "u-ana", b2bnest_plan: "starter", b2bnest_interval: "month", organization_id: "" },
+  adaptive_pricing: { enabled: false },
 });
 
 Deno.test("regression: a new user gets exactly today's Stripe calls (one customer with ownership metadata, the same session)", async () => {
@@ -230,6 +231,22 @@ Deno.test("Stripe Tax off (explicitly false): identical to today's session", asy
   const { f, d } = deps([], { automaticTax: false });
   await startCheckout(user, { planId: "starter" }, ORIGIN, d);
   assertEquals(JSON.stringify(sessionCreates(f)[0].params), JSON.stringify(EXPECTED_SESSION("cus_new_1")));
+});
+
+Deno.test("Adaptive Pricing is always off: GBP and USD, Stripe Tax on or off, new or existing customer", async () => {
+  for (const currency of ["gbp", "usd"] as const) {
+    for (const automaticTax of [undefined, false, true]) {
+      for (const customers of [[], [{ id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } }]]) {
+        const { f, d } = deps(customers, { automaticTax });
+        const r = await startCheckout(user, { planId: "professional", isAnnual: true, currency }, ORIGIN, d);
+        const label = `${currency} tax=${automaticTax} customers=${customers.length}`;
+        assertEquals([r.status, r.body.currency], [200, currency], label);
+        const params = sessionCreates(f)[0].params;
+        assertEquals(params.adaptive_pricing, { enabled: false }, label);
+        assertEquals(params.line_items, [{ price: `price_b2bnest_business_annual_${currency}`, quantity: 1 }], label);
+      }
+    }
+  }
 });
 
 Deno.test("a brand-new customer has no history to read: no extra Stripe reads", async () => {
