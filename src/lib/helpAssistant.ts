@@ -1,4 +1,5 @@
 import { PLANS, type Plan, limitText, aiCreditsText, SEAT_LIMITS_NOTE } from '@/lib/plans';
+import { formatPlanPrice } from '@/lib/pricingCurrency';
 
 /**
  * The homepage help assistant. It is NOT an AI: it matches keywords against a short list of questions and
@@ -35,6 +36,11 @@ export const HELP_TOPICS: { id: string; label: string; question: string }[] = [
 const money = (n: number) => `£${n}`;
 export function describePlan(plan: Plan): string {
   return `${plan.name}: ${money(plan.monthly)} a month or ${money(plan.annual)} a year, ${limitText(plan)}, ${aiCreditsText(plan)}.`;
+}
+
+/** "In US dollars: Solo $24 a month or $240 a year, …" from the catalogue. */
+export function usdPriceLine(): string {
+  return `In US dollars: ${PLANS.map((p) => `${p.name} ${formatPlanPrice(p.usdMonthly, 'usd')} a month or ${formatPlanPrice(p.usdAnnual, 'usd')} a year`).join(', ')}.`;
 }
 
 export const UNKNOWN_ANSWER: HelpAnswer = {
@@ -90,7 +96,7 @@ export function answerQuestion(input: string): HelpAnswer {
 
   if (has(q, ['price', 'pricing', 'cost', 'plan', 'subscription', 'how much', 'users', 'seats'])) {
     return {
-      text: `There are ${PLANS.length} plans, priced in pounds:\n\n${PLANS.map(describePlan).join('\n')}\n\n${SEAT_LIMITS_NOTE} Every new account gets a ${TRIAL_DAYS}-day free trial of all features; after that you choose a plan. The full list of what each plan includes is on the Pricing page.`,
+      text: `There are ${PLANS.length} plans. You can pay in pounds (GBP) or US dollars (USD):\n\n${PLANS.map(describePlan).join('\n')}\n\n${usdPriceLine()}\n\n${SEAT_LIMITS_NOTE} Every new account gets a ${TRIAL_DAYS}-day free trial of all features; after that you choose a plan. The full list of what each plan includes is on the Pricing page.`,
       links: [PRICING_LINK],
       suggestions: ['Is there a free trial?', 'How do I get started?'],
     };

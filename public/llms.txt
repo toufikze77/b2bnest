@@ -4,14 +4,13 @@
 
 B2BNest replaces several separate subscriptions with one workspace that supports multiple companies per account. Every new account gets a 14-day free trial of all features. No card is needed. After 14 days you choose a plan to continue. The Business Resources page (official GOV.UK and HMRC guidance links for UK businesses) is free to read without an account. Each company chooses its country (UK, US or other) in Settings: UK companies get VAT and the HMRC test-environment tools; US companies get a sales tax estimate from a table of state rates; other countries enter a tax rate by hand.
 
-## Pricing (GBP)
+## Pricing (GBP and USD)
 
-Plans are billed in GBP (£) wherever the company is based.
+Plans can be paid in pounds (GBP) or US dollars (USD), chosen on the Pricing page. An account stays in the currency it subscribes in. Paying annually gives 2 months free. Prices exclude any tax that applies.
 
-
-- Solo: £19/month or £190/year — 1 user (the admin), 250 AI credits/month
-- Business: £59/month or £590/year — 50 users, up to 5 admins, 1,000 AI credits/month
-- Scale: £89/month or £890/year — 100 users, up to 10 admins, 5,000 AI credits/month
+- Solo: £19/month or £190/year ($24/month or $240/year) — 1 user (the admin), 250 AI credits/month
+- Business: £59/month or £590/year ($74/month or $740/year) — 50 users, up to 5 admins, 1,000 AI credits/month
+- Scale: £89/month or £890/year ($114/month or $1,140/year) — 100 users, up to 10 admins, 5,000 AI credits/month
 - User and admin limits are not applied yet; the date will be announced before they start.
 
 ## Pages

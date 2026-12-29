@@ -7,6 +7,7 @@
  * are not HERO_H1 and HERO_SUB. The FAQ JSON-LD (AdvancedSEOSchema) is built from HOME_FAQ, so it always matches.
  */
 import { PLANS, type Plan, type PlanId } from '@/lib/plans';
+import { CURRENCY_FAQ_ANSWER } from '@/lib/pricingCurrency';
 
 export const SIGN_UP_PATH = '/auth?mode=signup';
 export const TRIAL_CTA = 'Start 14-day free trial';
@@ -123,7 +124,7 @@ export const HOME_FAQ: { q: string; a: string }[] = [
   { q: 'Do I need a card to start the trial?', a: 'No. Every new account gets a 14-day free trial of all features, and no card is needed.' },
   { q: 'What happens after 14 days?', a: 'You choose a plan to continue. Until you do, the workspace pauses, but your settings stay open so you can still download your data.' },
   { q: 'Can I cancel?', a: "Yes, at any time from your account settings. There are no cancellation fees, and you keep access until the end of the period you've paid for." },
-  { q: 'Which currency are prices in?', a: `Pounds sterling (GBP). Solo is £${SOLO.monthly}, Business £${BUSINESS.monthly} and Scale £${SCALE.monthly} a month; paying annually gives you 2 months free.` },
+  { q: 'Which currency are prices in?', a: CURRENCY_FAQ_ANSWER },
   { q: 'How many people can use each plan?', a: `Solo is for 1 person. Business covers a team of up to ${BUSINESS.users}, with up to ${BUSINESS.admins} admins. Scale covers up to ${SCALE.users}, with up to ${SCALE.admins} admins. These are plan terms; the limits aren't applied in the app yet.` },
   { q: 'Is my data kept separate from other companies?', a: "Yes. Each company's records are kept separate by database access rules: people only see the companies they belong to." },
   // Roles: owners can invite admins, managers and members; admins can invite managers and members (invitableRoles).

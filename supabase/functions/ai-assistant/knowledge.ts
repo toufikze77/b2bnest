@@ -31,6 +31,7 @@ export const LEGAL_DOCUMENT_CREDITS = 10;
 export const TRIAL_AI_CREDITS = 50;
 
 const pounds = (pence: number) => `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: pence % 100 ? 2 : 0 })}`;
+const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
 const plans = Object.values(PLAN_CATALOG);
 const names = (keys: readonly string[]) => plans.filter((p) => keys.includes(p.key)).map((p) => p.name);
 const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -39,17 +40,18 @@ export const WORKFLOW_PLAN_NAMES = names(WORKFLOW_PLAN_KEYS);
 export const NON_WORKFLOW_PLAN_NAMES = plans.filter((p) => !(WORKFLOW_PLAN_KEYS as readonly string[]).includes(p.key)).map((p) => p.name);
 
 const planLine = (p: PlanDefinition) =>
-  `- ${p.name}: ${pounds(p.prices.month.amount)} a month or ${pounds(p.prices.year.amount)} a year; ${p.aiCreditLimit.toLocaleString("en-GB")} AI credits a month`;
+  `- ${p.name}: ${pounds(p.prices.month.amount)} a month or ${pounds(p.prices.year.amount)} a year (in US dollars: ${dollars(p.usdPrices.month.amount)} a month or ${dollars(p.usdPrices.year.amount)} a year); ${p.aiCreditLimit.toLocaleString("en-GB")} AI credits a month`;
 
 export function plansSection(region: Region = GB_REGION): string {
-  return `## PLANS AND PRICES (GBP)
+  return `## PLANS AND PRICES (GBP AND USD)
 ${plans.map(planLine).join("\n")}
+- Plans are available in GBP (£) or US dollars ($). The customer chooses the currency on the Pricing page, and a subscription stays in the currency it started in. Paying annually gives 2 months free. Prices exclude any tax that applies.
 - Every new account gets a ${TRIAL_DAYS}-day free trial of all features, including workflows. After the trial a plan is needed to keep using the workspace.
 - Prices and what each plan includes are on the Pricing page. Never quote a price, credit amount or plan feature that isn't listed here.
 - Users can see their remaining AI credits and reset date on the Dashboard and in Settings → Billing.
 - Free-trial accounts include ${TRIAL_AI_CREDITS} AI credits.
 - Settings → Billing: an account without a paid plan (for example during the trial) sees "You don't have a paid plan yet." and a View plans button that opens the Pricing page.${region.country === "GB" ? "" : `
-- B2BNEST's own plans are billed in GBP (£) for now, wherever the company is based. The £ amounts above are B2BNEST's plan prices only; they say nothing about the currency the company itself trades in.`}`;
+- The £ and $ amounts above are B2BNEST's own plan prices only; they say nothing about the currency the company itself trades in.`}`;
 }
 
 /** "Services: Service Agreement, Consulting Agreement …" per group, in catalogue order. */

@@ -1,0 +1,88 @@
+// US dollar pricing is live: every place that describes B2BNEST's own prices names both currencies, with amounts that
+// come from the plan catalogue (src/lib/plans.ts). The homepage SEO title and meta stay on "from £19" (UK first).
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { PLANS } from '@/lib/plans';
+import { CURRENCY_FAQ_ANSWER, TAX_NOTE, formatPlanPrice, monthlyPrices } from '@/lib/pricingCurrency';
+import { HOME_FAQ, HOME_TITLE } from '@/lib/homepage';
+import { answerQuestion, usdPriceLine } from '@/lib/helpAssistant';
+import { US_FAQS } from '@/lib/regionFaqs';
+
+const read = (f: string) => fs.readFileSync(path.resolve(__dirname, '../..', f), 'utf8');
+const gbp = (n: number) => formatPlanPrice(n, 'gbp');
+const usd = (n: number) => formatPlanPrice(n, 'usd');
+
+/** Names both currencies and every plan's monthly price in each, straight from the catalogue. */
+const expectBothCurrencies = (text: string) => {
+  expect(text).toMatch(/GBP|pounds|£/);
+  expect(text).toMatch(/USD|US dollars|\$/);
+  for (const p of PLANS) {
+    expect(text).toContain(gbp(p.monthly));
+    expect(text).toContain(usd(p.usdMonthly));
+  }
+};
+
+describe('the shared currency answer', () => {
+  it('annual is 10 x monthly in both currencies, so "2 months free" is true', () => {
+    for (const p of PLANS) {
+      expect(p.annual).toBe(p.monthly * 10);
+      expect(p.usdAnnual).toBe(p.usdMonthly * 10);
+    }
+  });
+
+  it('names both currencies and both price sets from the catalogue', () => {
+    expect(monthlyPrices('gbp')).toEqual(PLANS.map((p) => gbp(p.monthly)));
+    expect(monthlyPrices('usd')).toEqual(PLANS.map((p) => usd(p.usdMonthly)));
+    expectBothCurrencies(CURRENCY_FAQ_ANSWER);
+    expect(CURRENCY_FAQ_ANSWER).toContain('pounds (GBP) or US dollars (USD)');
+  });
+
+  it('says 2 months free, the Pricing page, the currency stays, and the tax note; no VAT, sales tax or conversion', () => {
+    for (const s of ['2 months free', 'Pricing page', 'stays in the currency it subscribes in', TAX_NOTE]) expect(CURRENCY_FAQ_ANSWER).toContain(s);
+    expect(CURRENCY_FAQ_ANSWER).not.toMatch(/VAT|sales tax|adaptive|conver|exchange/i);
+  });
+});
+
+describe('every place that describes B2BNEST prices', () => {
+  it('homepage FAQ (and so its JSON-LD) uses the shared answer', () => {
+    const f = HOME_FAQ.find((x) => x.q === 'Which currency are prices in?');
+    expect(f?.a).toBe(CURRENCY_FAQ_ANSWER);
+  });
+
+  it('homepage plans note: prices shown in pounds, US dollar prices on the Pricing page', () => {
+    const src = read('src/components/home/HomeSections.tsx');
+    expect(src).toContain('Prices shown in pounds (GBP). US dollar prices are on the Pricing page.');
+    expect(src).not.toContain('Prices in pounds (GBP).');
+  });
+
+  it('help assistant price answer lists both currencies and every price from the catalogue', () => {
+    const a = answerQuestion('How much does it cost?').text;
+    expectBothCurrencies(a);
+    for (const p of PLANS) {
+      expect(a).toContain(gbp(p.annual));
+      expect(a).toContain(usd(p.usdAnnual));
+    }
+    expect(a).toContain(usdPriceLine());
+    expect(a).not.toContain('priced in pounds:');
+  });
+
+  it('Help FAQ for US companies: yes, with the shared answer', () => {
+    const f = US_FAQS.find((x) => x.question === 'Are B2BNEST plans priced in US dollars?');
+    expect(f?.answer).toBe(`Yes. ${CURRENCY_FAQ_ANSWER}`);
+  });
+
+  it('llms.txt lists the GBP and USD prices of every plan, matching the catalogue', () => {
+    const txt = read('public/llms.txt');
+    expect(txt).toContain('## Pricing (GBP and USD)');
+    expect(txt).not.toContain('billed in GBP');
+    for (const p of PLANS) {
+      expect(txt).toContain(`- ${p.name}: ${gbp(p.monthly)}/month or ${gbp(p.annual)}/year (${usd(p.usdMonthly)}/month or ${usd(p.usdAnnual)}/year)`);
+    }
+  });
+
+  it('SEO stays UK first: homepage title "from £19", no dollars', () => {
+    expect(HOME_TITLE).toContain(`from ${gbp(PLANS[0].monthly)}/month`);
+    expect(HOME_TITLE).not.toContain('$');
+  });
+});

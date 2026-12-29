@@ -14,12 +14,13 @@ import { TOPUP_FAQ_ANSWER, TOPUP_FAQ_QUESTION } from '@/lib/aiTopups';
 import { useBillingStatus, poundsText } from '@/hooks/useBillingStatus';
 import { BILLING_LINK_ERROR, functionErrorText, isBillingLinkError } from '@/lib/billingErrors';
 import GbpBillingNote from '@/components/billing/GbpBillingNote';
-import {
+import { CURRENCY_FAQ_ANSWER,
   billedInText, formatPlanPrice, initialCurrency, isPriceCurrency, moneyText, planPrice, storeCurrency, TAX_NOTE, type PriceCurrency,
 } from '@/lib/pricingCurrency';
 
 /** Phase 19: the same answer as the Help FAQ "Which plans include workflows?" (shortened). */
 export const WORKFLOWS_FAQ_ANSWER = "Business and Scale include Workflow Studio. Solo doesn't. Every new account can use workflows during the 14-day trial.";
+export const CURRENCY_FAQ_QUESTION = 'Which currency can I pay in?';
 export const TRIAL_FAQ_ANSWER = 'Every new account gets a 14-day free trial of all features. No card is needed. After 14 days you choose a plan to continue.';
 
 /** `paywall`: only the billing toggle and the three plans (used on the "trial has ended" screen). */
@@ -357,6 +358,10 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
               <p className="text-gray-600">
                 {TRIAL_FAQ_ANSWER}
               </p>
+            </div>
+            <div className="text-left">
+              <h4 className="font-semibold text-gray-900 mb-2">{CURRENCY_FAQ_QUESTION}</h4>
+              <p className="text-gray-600">{CURRENCY_FAQ_ANSWER}</p>
             </div>
             <div className="text-left">
               <h4 className="font-semibold text-gray-900 mb-2">

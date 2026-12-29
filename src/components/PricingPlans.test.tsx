@@ -12,7 +12,8 @@ vi.mock('@/hooks/useSubscription', () => ({ useSubscription: () => ({ subscribed
 vi.mock('@/hooks/useBillingStatus', () => ({ useBillingStatus: () => ({ status: null }), poundsText: (p: number) => `£${p / 100}` }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: (...a: unknown[]) => invoke(...(a as [])) } } }));
 
-import PricingPlans, { TRIAL_FAQ_ANSWER } from './PricingPlans';
+import PricingPlans, { CURRENCY_FAQ_QUESTION, TRIAL_FAQ_ANSWER } from './PricingPlans';
+import { CURRENCY_FAQ_ANSWER } from '@/lib/pricingCurrency';
 
 const show = (variant?: 'page' | 'paywall') => render(<MemoryRouter><PricingPlans variant={variant} /></MemoryRouter>);
 
@@ -29,6 +30,10 @@ describe('PricingPlans', () => {
     show();
     expect(TRIAL_FAQ_ANSWER).toBe('Every new account gets a 14-day free trial of all features. No card is needed. After 14 days you choose a plan to continue.');
     expect(screen.getByText(TRIAL_FAQ_ANSWER)).toBeInTheDocument();
+    // US dollar pricing is live: the same currency answer as the homepage FAQ (src/test/currencyWording.test.tsx).
+    expect(CURRENCY_FAQ_QUESTION).toBe('Which currency can I pay in?');
+    expect(screen.getByText(CURRENCY_FAQ_QUESTION)).toBeInTheDocument();
+    expect(screen.getByText(CURRENCY_FAQ_ANSWER)).toBeInTheDocument();
     expect(screen.queryByText(/No credit card required/i)).toBeNull();
   });
 
