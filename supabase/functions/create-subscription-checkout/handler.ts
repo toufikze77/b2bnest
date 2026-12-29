@@ -119,6 +119,9 @@ export async function startCheckout(user: { id: string; email: string }, payload
     client_reference_id: user.id,
     subscription_data: { metadata },
     metadata,
+    // Always charge our fixed prices. Adaptive Pricing is on for the Stripe account and would otherwise offer a currency
+    // switch on the checkout page (for example a converted £60.18 plus a conversion fee instead of £59).
+    adaptive_pricing: { enabled: false },
     // Stripe Tax: only when STRIPE_AUTOMATIC_TAX is exactly "true". Off by default and NOT to be turned on until the
     // owner has confirmed VAT registration with an accountant (charging VAT without a VAT number would be wrong).
     ...(deps.automaticTax
