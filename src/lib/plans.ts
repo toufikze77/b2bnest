@@ -30,6 +30,10 @@ export interface Plan extends PlanLimits {
   usdMonthly: number;
   /** Annual price in US dollars: 10 x usdMonthly. */
   usdAnnual: number;
+  /** Monthly price in euros (new subscribers billed in EUR; shown only once EUR_PRICING_ENABLED is on). */
+  eurMonthly: number;
+  /** Annual price in euros: 10 x eurMonthly. */
+  eurAnnual: number;
   aiCredits: number;
   features: string[];
   cta: string;
@@ -49,6 +53,13 @@ export const SEAT_LIMITS_ENFORCED = false;
  * off. Change both together, in one small PR (docs/phase11b/README.md, "US dollar prices").
  */
 export const USD_PRICING_ENABLED = true;
+/**
+ * Euro prices (owner decision 30 Dec 2026), for European customers (inbound only), shown without VAT. DORMANT: while
+ * false there is no € anywhere and the Pricing page is unchanged. The server has its own matching switch
+ * (EUR_PRICING_ENABLED in supabase/functions/_shared/plans.ts) and refuses EUR while it is off. Turn both on together,
+ * in one small PR, after the Stripe prices and the database step (docs/phase11b/README.md, "Euro prices").
+ */
+export const EUR_PRICING_ENABLED = false;
 
 /** Date the limits start, once the owner sets it (shown as "from <date>"). */
 export const SEAT_LIMITS_FROM: string | null = null;
@@ -75,6 +86,8 @@ export const PLANS: Plan[] = [
     annual: 190,
     usdMonthly: 24,
     usdAnnual: 240,
+    eurMonthly: 22,
+    eurAnnual: 220,
     users: 1,
     admins: 1,
     aiCredits: 250,
@@ -101,6 +114,8 @@ export const PLANS: Plan[] = [
     annual: 590,
     usdMonthly: 74,
     usdAnnual: 740,
+    eurMonthly: 69,
+    eurAnnual: 690,
     users: 50,
     admins: 5,
     aiCredits: 1000,
@@ -128,6 +143,8 @@ export const PLANS: Plan[] = [
     annual: 890,
     usdMonthly: 114,
     usdAnnual: 1140,
+    eurMonthly: 104,
+    eurAnnual: 1040,
     users: 100,
     admins: 10,
     aiCredits: 5000,

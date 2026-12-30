@@ -151,3 +151,12 @@ Deno.test("a USD top-up session is not granted: ALERT currency_mismatch, event c
   assertEquals(events.get("evt_usd_topup"), "completed");
   assertEquals(logs.find((l) => l.step.startsWith("ALERT"))?.details, { session: "cs_test_topup_1", code: "currency_mismatch" });
 });
+
+// Euro prices do not touch AI top-ups either: an EUR top-up is refused like any non-GBP one.
+Deno.test("an EUR top-up session is not granted: ALERT currency_mismatch (GBP-only rule kept)", async () => {
+  const { h, grants, logs, events } = setup();
+  assertEquals((await post(h, ev("evt_eur_topup", "checkout.session.completed", session({ currency: "eur" })))).status, 200);
+  assertEquals(grants.length, 0);
+  assertEquals(events.get("evt_eur_topup"), "completed");
+  assertEquals(logs.find((l) => l.step.startsWith("ALERT"))?.details, { session: "cs_test_topup_1", code: "currency_mismatch" });
+});

@@ -15,6 +15,10 @@ const PRICES: Record<string, { id: string; lookup_key: string; unit_amount: numb
   usd_professional_month: { id: "price_usd_bm", lookup_key: "b2bnest_business_monthly_usd", unit_amount: 7400, recurring: { interval: "month" }, currency: "usd" },
   usd_professional_year: { id: "price_usd_by", lookup_key: "b2bnest_business_annual_usd", unit_amount: 74000, recurring: { interval: "year" }, currency: "usd" },
   usd_enterprise_month: { id: "price_usd_scm", lookup_key: "b2bnest_scale_monthly_usd", unit_amount: 11400, recurring: { interval: "month" }, currency: "usd" },
+  // Euro prices (only for subscriptions already billed in EUR)
+  eur_starter_month: { id: "price_eur_sm", lookup_key: "b2bnest_starter_monthly_eur", unit_amount: 2200, recurring: { interval: "month" }, currency: "eur" },
+  eur_professional_month: { id: "price_eur_bm", lookup_key: "b2bnest_business_monthly_eur", unit_amount: 6900, recurring: { interval: "month" }, currency: "eur" },
+  eur_enterprise_month: { id: "price_eur_scm", lookup_key: "b2bnest_scale_monthly_eur", unit_amount: 10400, recurring: { interval: "month" }, currency: "eur" },
 };
 
 function fakeStripe(opts: { subs?: number; failPayment?: boolean; price?: string; notConfigured?: boolean; subCurrency?: string } = {}) {
@@ -71,7 +75,7 @@ function fakeStripe(opts: { subs?: number; failPayment?: boolean; price?: string
     // Only today's prices can be resolved for a change; null = not created in Stripe yet.
     resolvePrice: async (plan, interval, currency) => {
       resolved.push(`${plan}:${interval}:${currency}`);
-      return opts.notConfigured ? null : PRICES[`${currency === "usd" ? "usd_" : ""}${plan}_${interval}`]?.id ?? null;
+      return opts.notConfigured ? null : PRICES[`${currency === "gbp" ? "" : `${currency}_`}${plan}_${interval}`]?.id ?? null;
     },
   };
   return { state, deps, resolved };
@@ -323,8 +327,8 @@ Deno.test("a missing USD price for a USD subscription: the same 503 plan_not_ava
   assertEquals(state.updates, 0);
 });
 
-Deno.test("a subscription in another currency (eur) is refused, not switched", async () => {
-  const { state, deps, resolved } = fakeStripe({ subCurrency: "eur" });
+Deno.test("a subscription in another currency (jpy) is refused, not switched", async () => {
+  const { state, deps, resolved } = fakeStripe({ subCurrency: "jpy" });
   const r = await changePlan("good", { planId: "professional", requestId: "req-00000005" }, deps);
   assertEquals([r.status, r.body.error], [409, "unsupported_currency"]);
   assertEquals([state.updates, resolved.length], [0, 0]);
@@ -333,4 +337,32 @@ Deno.test("a subscription in another currency (eur) is refused, not switched", a
 Deno.test("no hard-coded gbp is left in the replies", async () => {
   const src = await Deno.readTextFile(new URL("./handler.ts", import.meta.url));
   assert(!src.includes('currency: "gbp"') && !src.includes('?? "gbp",'));
+});
+
+// Euro prices: a subscription billed in EUR stays in EUR (whatever the EUR switch says: it only guards new checkouts).
+Deno.test("an EUR subscription upgrades in EUR: EUR price, EUR amounts, never a GBP or USD price", async () => {
+  const { state, deps, resolved } = fakeStripe({ price: "eur_starter_month", subCurrency: "eur" });
+  const pv = await changePlan("good", { mode: "preview", planId: "professional" }, deps);
+  assertEquals([pv.status, pv.body.currency, pv.body.newPrice], [200, "eur", 6900]);
+  const ap = await changePlan("good", { planId: "professional", requestId: "req-00000101" }, deps);
+  assertEquals([ap.status, ap.body.currency], [200, "eur"]);
+  assertEquals(state.subs[0].items.data[0].price.id, "price_eur_bm");
+  assert(resolved.every((r) => r.endsWith(":eur")));
+});
+
+Deno.test("an EUR subscription's scheduled downgrade is in EUR, and status shows the pending price in EUR", async () => {
+  const { state, deps } = fakeStripe({ price: "eur_enterprise_month", subCurrency: "eur" });
+  const r = await changePlan("good", { planId: "starter", requestId: "req-00000102" }, deps);
+  assertEquals([r.status, r.body.scheduled, r.body.currency, r.body.newPrice], [200, true, "eur", 2200]);
+  const sch = [...state.schedules.values()][0];
+  assertEquals(sch.phases[1].items[0].price, "price_eur_sm");
+  const st = await changePlan("good", { mode: "status" }, deps);
+  assertEquals([st.body.currency, st.body.currentPrice, (st.body.pendingDowngrade as { currency?: string }).currency], ["eur", 10400, "eur"]);
+});
+
+Deno.test("a missing EUR price for an EUR subscription: the same 503 plan_not_available, nothing changed", async () => {
+  const { state, deps } = fakeStripe({ price: "eur_starter_month", subCurrency: "eur", notConfigured: true });
+  const r = await changePlan("good", { planId: "professional", requestId: "req-00000103" }, deps);
+  assertEquals([r.status, r.body.error], [503, "plan_not_available"]);
+  assertEquals(state.updates, 0);
 });

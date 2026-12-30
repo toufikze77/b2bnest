@@ -116,3 +116,18 @@ Deno.test("a USD price without a lookup key never resolves to a GBP plan name by
   await recordSubscriptionPurchase(user, "cs_1", d);
   assert(String(inserted[0].description).startsWith("B2BNEST Subscription Plan"), String(inserted[0].description));
 });
+
+// Euro prices: the expense names the right plan and (EUR); an EUR amount never resolves to a GBP plan name.
+Deno.test("an EUR subscription is recorded with the right plan and (EUR) in the description", async () => {
+  const eur = deps([ANA], [session({ amount_total: 6900 })], { subs: [activeSub("sub_ana", "cus_ana", "b2bnest_business_monthly_eur")] });
+  await recordSubscriptionPurchase(user, "cs_1", eur.d);
+  assertEquals(eur.inserted[0].amount, 69);
+  assert(String(eur.inserted[0].description).startsWith("B2BNEST Business (Monthly) · Invoice B2B-0001 (EUR) "), String(eur.inserted[0].description));
+});
+
+Deno.test("an EUR price without a lookup key never resolves to a GBP plan name by amount", async () => {
+  const sub = { ...activeSub("sub_ana", "cus_ana"), items: { data: [{ price: { id: "price_x", unit_amount: 5900, currency: "eur", recurring: { interval: "month" } } }] } };
+  const { d, inserted } = deps([ANA], [session()], { subs: [sub] });
+  await recordSubscriptionPurchase(user, "cs_1", d);
+  assert(String(inserted[0].description).startsWith("B2BNEST Subscription Plan"), String(inserted[0].description));
+});

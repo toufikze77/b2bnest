@@ -122,8 +122,8 @@ Deno.test("GBP and legacy prices are exactly as before (amounts, lookup keys, cu
 
 Deno.test("currency helpers and the server switch (on since 28 Dec 2026: GBP and USD on sale)", () => {
   assertEquals(USD_PRICING_ENABLED, true);
-  assertEquals([...CURRENCIES], ["gbp", "usd"]);
-  assertEquals(["gbp", "usd", "GBP", "eur", "", null, 1].map(isCurrency), [true, true, false, false, false, false, false]);
+  assertEquals([...CURRENCIES], ["gbp", "usd", "eur"]);
+  assertEquals(["gbp", "usd", "eur", "GBP", "jpy", "", null, 1].map(isCurrency), [true, true, true, false, false, false, false, false]);
   assertEquals([currencyAvailable("gbp"), currencyAvailable("usd")], [true, true]);
   assertEquals([currencyAvailable("gbp", false), currencyAvailable("usd", false)], [true, false]); // the switch still works
   assertEquals([currencyAvailable("gbp", true), currencyAvailable("usd", true)], [true, true]);
@@ -203,12 +203,59 @@ Deno.test("default currency is GBP: callers that pass none get exactly today's l
 
 // subscribers.currency (admin revenue SQL applied 28 Dec 2026): the database accepts only gbp, usd or NULL.
 import { subscriberCurrency } from "./plans.ts";
-Deno.test("subscriberCurrency: the price's currency, lower-case, only gbp or usd; else undefined (column left alone)", () => {
+Deno.test("subscriberCurrency: the price's currency, lower-case, only gbp, usd or eur; else undefined (column left alone)", () => {
   assertEquals(subscriberCurrency({ currency: "gbp" }), "gbp");
   assertEquals(subscriberCurrency({ currency: "USD" }), "usd");
   assertEquals(subscriberCurrency({ currency: "usd" }, { currency: "gbp" }), "usd"); // the price wins
   assertEquals(subscriberCurrency({}, { currency: "gbp" }), "gbp"); // else the subscription's
   assertEquals(subscriberCurrency(null, null), undefined);
-  assertEquals(subscriberCurrency({ currency: "eur" }), undefined);
+  assertEquals(subscriberCurrency({ currency: "EUR" }), "eur");
+  assertEquals(subscriberCurrency({ currency: "jpy" }), undefined);
   assertEquals(subscriberCurrency({ currency: "" }, { currency: "" }), undefined);
+});
+
+// Euro prices (owner decision 30 Dec 2026): dormant until BOTH EUR switches are turned on.
+import { EUR_PRICING_ENABLED } from "./plans.ts";
+Deno.test("EUR: €22/€220, €69/€690, €104/€1,040 in cents, agreed lookup keys, currency eur; GBP and USD unchanged", () => {
+  assertEquals(Object.values(PLAN_CATALOG).flatMap((p) => Object.values(p.eurPrices).map((pr) => [pr.lookupKey, pr.amount, pr.currency, pr.interval])), [
+    ["b2bnest_starter_monthly_eur", 2200, "eur", "month"], ["b2bnest_starter_annual_eur", 22000, "eur", "year"],
+    ["b2bnest_business_monthly_eur", 6900, "eur", "month"], ["b2bnest_business_annual_eur", 69000, "eur", "year"],
+    ["b2bnest_scale_monthly_eur", 10400, "eur", "month"], ["b2bnest_scale_annual_eur", 104000, "eur", "year"],
+  ]);
+  for (const p of Object.values(PLAN_CATALOG)) {
+    assertEquals(p.eurPrices.year.amount, p.eurPrices.month.amount * 10);
+    assertEquals(pricesFor(p, "eur"), p.eurPrices);
+    assertEquals([pricesFor(p, "gbp"), pricesFor(p, "usd")], [p.prices, p.usdPrices]);
+  }
+});
+
+Deno.test("EUR switch: off (dormant); EUR only on sale while its own switch is on; USD's switch never opens EUR", () => {
+  assertEquals(EUR_PRICING_ENABLED, false);
+  assertEquals(currencyAvailable("eur"), false);
+  assertEquals([currencyAvailable("eur", true, false), currencyAvailable("eur", false, true), currencyAvailable("eur", true, true)], [false, true, true]);
+  assertEquals([currencyAvailable("usd", true, false), currencyAvailable("usd", false, true)], [true, false]); // and EUR's never opens USD
+  assertEquals(currencyAvailable("gbp", false, false), true);
+});
+
+Deno.test("EUR lookup keys and amounts resolve to the right plan in EUR only (no cross-currency match)", () => {
+  for (const p of Object.values(PLAN_CATALOG)) for (const pr of Object.values(p.eurPrices)) {
+    assertEquals(planFromLookupKey(pr.lookupKey)?.plan.key, p.key);
+    assertEquals(planFromLookupKey(pr.lookupKey)?.currency, "eur");
+    assertEquals(planFromAmount(pr.amount, pr.interval, "eur")?.plan.key, p.key);
+    assertEquals(planFromAmount(pr.amount, pr.interval, "EUR")?.currency, "eur");
+  }
+  assertEquals(planFromAmount(5900, "month", "eur"), null); // the GBP Business amount, in euros
+  assertEquals(planFromAmount(6900, "month", "gbp"), null); // the EUR Business amount, in pounds
+  assertEquals(planFromAmount(6900, "month", "usd"), null);
+});
+
+Deno.test("resolveStripePrice: the EUR price for a plan, refused if Stripe's currency or amount differs", async () => {
+  const lister = (price: Record<string, unknown> | null) => ({ prices: { list: async () => ({ data: price ? [price] : [] }) } });
+  const ok = await resolveStripePrice(lister({ id: "price_e", unit_amount: 6900, currency: "eur", recurring: { interval: "month" } }) as never, "professional", "month", "eur");
+  assertEquals([ok.priceId, ok.definition.lookupKey], ["price_e", "b2bnest_business_monthly_eur"]);
+  for (const bad of [{ unit_amount: 6900, currency: "gbp" }, { unit_amount: 5900, currency: "eur" }]) {
+    let threw = false;
+    try { await resolveStripePrice(lister({ id: "price_e", recurring: { interval: "month" }, ...bad }) as never, "professional", "month", "eur"); } catch { threw = true; }
+    assert(threw, JSON.stringify(bad));
+  }
 });

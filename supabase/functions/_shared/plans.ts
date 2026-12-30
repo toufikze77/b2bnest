@@ -1,9 +1,11 @@
 // B2BNEST plan catalogue — single source of truth for server-side billing.
-// Amounts are in the currency's smallest unit (pence for GBP, cents for USD). src/lib/plans.ts (the Pricing page) must
+// Amounts are in the currency's smallest unit (pence for GBP, cents for USD and EUR). src/lib/plans.ts (the Pricing page) must
 // match; src/test/planCatalogue.test.ts fails if not.
 //
 // US dollar prices (owner decision, 28 Dec 2026), for new subscribers only and only once USD_PRICING_ENABLED is on:
-//   Solo $24 / $240 · Business $74 / $740 · Scale $114 / $1,140 (annual = 10 x monthly). UK customers stay on GBP and
+//   Solo $24 / $240 · Business $74 / $740 · Scale $114 / $1,140 (annual = 10 x monthly).
+// Euro prices (owner decision, 30 Dec 2026), for European customers (inbound only), and only once EUR_PRICING_ENABLED
+// is on: Solo €22 / €220 · Business €69 / €690 · Scale €104 / €1,040, shown without VAT (Stripe Tax stays off). UK customers stay on GBP and
 //   existing subscribers keep their currency and price. A Stripe customer billed once in a currency stays in it.
 //
 // Plans from 23 Oct 2026 (new sign-ups and any plan change):
@@ -16,9 +18,9 @@
 
 export type PlanKey = "starter" | "professional" | "enterprise";
 export type BillingInterval = "month" | "year";
-export type Currency = "gbp" | "usd";
-export const CURRENCIES: readonly Currency[] = ["gbp", "usd"];
-export const isCurrency = (value: unknown): value is Currency => value === "gbp" || value === "usd";
+export type Currency = "gbp" | "usd" | "eur";
+export const CURRENCIES: readonly Currency[] = ["gbp", "usd", "eur"];
+export const isCurrency = (value: unknown): value is Currency => value === "gbp" || value === "usd" || value === "eur";
 
 /**
  * Server switch for US dollar prices. Must match USD_PRICING_ENABLED in src/lib/plans.ts (planCatalogue.test.ts checks).
@@ -26,6 +28,13 @@ export const isCurrency = (value: unknown): value is Currency => value === "gbp"
  * whatever the browser shows. Read only by create-subscription-checkout (docs/phase11b/README.md, "US dollar prices").
  */
 export const USD_PRICING_ENABLED = true;
+
+/**
+ * Server switch for euro prices. Must match EUR_PRICING_ENABLED in src/lib/plans.ts (planCatalogue.test.ts checks).
+ * OFF (dormant): a checkout that asks for EUR is refused with 400 currency_not_available. Turn it on only after the six
+ * EUR prices exist in Stripe and the database accepts eur (docs/phase11b/README.md, "Euro prices").
+ */
+export const EUR_PRICING_ENABLED = false;
 
 export interface PlanPriceDefinition {
   amount: number; // smallest unit of `currency` (pence / cents)
@@ -47,6 +56,7 @@ export interface PlanDefinition {
   limits: PlanLimits;
   prices: Record<BillingInterval, PlanPriceDefinition>; // sold to new subscribers (GBP)
   usdPrices: Record<BillingInterval, PlanPriceDefinition>; // sold to new subscribers billed in US dollars
+  eurPrices: Record<BillingInterval, PlanPriceDefinition>; // sold to new subscribers billed in euros
   // Older prices still paid by existing subscribers. Never offered for a new checkout or a plan change.
   legacy?: { limits: PlanLimits; prices: Record<BillingInterval, PlanPriceDefinition> };
 }
@@ -69,6 +79,10 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
       month: { amount: 2400, currency: "usd", interval: "month", lookupKey: "b2bnest_starter_monthly_usd" },
       year: { amount: 24000, currency: "usd", interval: "year", lookupKey: "b2bnest_starter_annual_usd" },
     },
+    eurPrices: {
+      month: { amount: 2200, currency: "eur", interval: "month", lookupKey: "b2bnest_starter_monthly_eur" },
+      year: { amount: 22000, currency: "eur", interval: "year", lookupKey: "b2bnest_starter_annual_eur" },
+    },
   },
   professional: {
     key: "professional",
@@ -83,6 +97,10 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
     usdPrices: {
       month: { amount: 7400, currency: "usd", interval: "month", lookupKey: "b2bnest_business_monthly_usd" },
       year: { amount: 74000, currency: "usd", interval: "year", lookupKey: "b2bnest_business_annual_usd" },
+    },
+    eurPrices: {
+      month: { amount: 6900, currency: "eur", interval: "month", lookupKey: "b2bnest_business_monthly_eur" },
+      year: { amount: 69000, currency: "eur", interval: "year", lookupKey: "b2bnest_business_annual_eur" },
     },
     legacy: {
       limits: { members: 5, admins: 5 },
@@ -106,6 +124,10 @@ export const PLAN_CATALOG: Record<PlanKey, PlanDefinition> = {
       month: { amount: 11400, currency: "usd", interval: "month", lookupKey: "b2bnest_scale_monthly_usd" },
       year: { amount: 114000, currency: "usd", interval: "year", lookupKey: "b2bnest_scale_annual_usd" },
     },
+    eurPrices: {
+      month: { amount: 10400, currency: "eur", interval: "month", lookupKey: "b2bnest_scale_monthly_eur" },
+      year: { amount: 104000, currency: "eur", interval: "year", lookupKey: "b2bnest_scale_annual_eur" },
+    },
     legacy: {
       limits: { members: 25, admins: 10 },
       prices: {
@@ -121,12 +143,12 @@ export const isPlanKey = (value: unknown): value is PlanKey =>
 
 /** The prices a NEW subscriber pays in this currency. */
 export const pricesFor = (plan: PlanDefinition, currency: Currency): Record<BillingInterval, PlanPriceDefinition> =>
-  currency === "usd" ? plan.usdPrices : plan.prices;
+  currency === "usd" ? plan.usdPrices : currency === "eur" ? plan.eurPrices : plan.prices;
 
 /**
  * The value to store in subscribers.currency: the subscription price's currency (else the subscription's), lower-case,
- * when it is "gbp" or "usd". Anything else gives undefined: leave the column as it is, because the database accepts only
- * gbp, usd or NULL (NULL means gbp, for rows written before the column existed).
+ * when it is "gbp", "usd" or "eur". Anything else gives undefined: leave the column as it is, because the database
+ * accepts only those or NULL (NULL means gbp, for rows written before the column existed).
  */
 export const subscriberCurrency = (
   price?: { currency?: string | null } | null,
@@ -136,9 +158,12 @@ export const subscriberCurrency = (
   return isCurrency(c) ? c : undefined;
 };
 
-/** Is this currency on sale right now? GBP always; USD only while the server switch is on. */
-export const currencyAvailable = (currency: Currency, usdEnabled: boolean = USD_PRICING_ENABLED): boolean =>
-  currency === "gbp" || usdEnabled;
+/** Is this currency on sale right now? GBP always; USD and EUR only while their own server switch is on. */
+export const currencyAvailable = (
+  currency: Currency,
+  usdEnabled: boolean = USD_PRICING_ENABLED,
+  eurEnabled: boolean = EUR_PRICING_ENABLED,
+): boolean => currency === "gbp" || (currency === "usd" && usdEnabled) || (currency === "eur" && eurEnabled);
 
 export interface ResolvedPrice {
   plan: PlanDefinition;
@@ -155,6 +180,7 @@ function* allPrices(): Generator<ResolvedPrice> {
       yield { plan, interval, currency: "gbp", price: plan.prices[interval], legacy: false, limits: plan.limits };
       if (plan.legacy) yield { plan, interval, currency: "gbp", price: plan.legacy.prices[interval], legacy: true, limits: plan.legacy.limits };
       yield { plan, interval, currency: "usd", price: plan.usdPrices[interval], legacy: false, limits: plan.limits };
+      yield { plan, interval, currency: "eur", price: plan.eurPrices[interval], legacy: false, limits: plan.limits };
     }
   }
 }
