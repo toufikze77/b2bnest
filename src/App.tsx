@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { lazyPage } from "@/lib/lazyPage";
+// Prerendered (scripts/prerender.mjs): loaded before the first render by src/main.tsx.
+import { PricingPage as Pricing } from "@/lib/prerenderedRoutes";
 import RouteErrorBoundary from "@/components/RouteErrorBoundary";
 import RouteFallback from "@/components/shell/RouteFallback";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
@@ -40,7 +42,6 @@ const ProfileSetup = lazyPage(() => import('@/pages/ProfileSetup'));
 const Forum = lazyPage(() => import('@/pages/Forum'));
 const AIStudio = lazyPage(() => import('@/pages/AIStudio'));
 const WorkflowStudio = lazyPage(() => import('@/pages/WorkflowStudio'));
-const Pricing = lazyPage(() => import('@/pages/Pricing'));
 const BusinessResourcesPage = lazyPage(() => import('@/pages/BusinessResourcesPage'));
 const Unsubscribe = lazyPage(() => import('@/pages/Unsubscribe'));
 const HumanResources = lazyPage(() => import('@/pages/categories/HumanResources'));
