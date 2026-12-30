@@ -54,12 +54,12 @@ export const SEAT_LIMITS_ENFORCED = false;
  */
 export const USD_PRICING_ENABLED = true;
 /**
- * Euro prices (owner decision 30 Dec 2026), for European customers (inbound only), shown without VAT. DORMANT: while
- * false there is no € anywhere and the Pricing page is unchanged. The server has its own matching switch
- * (EUR_PRICING_ENABLED in supabase/functions/_shared/plans.ts) and refuses EUR while it is off. Turn both on together,
- * in one small PR, after the Stripe prices and the database step (docs/phase11b/README.md, "Euro prices").
+ * Euro prices (owner decision 30 Dec 2026), for European customers (inbound only), shown without VAT. ON since
+ * 30 Dec 2026, after the six Stripe EUR prices and the euro SQL (docs/phase11b/README.md, "Euro prices"). The server
+ * has its own matching switch (EUR_PRICING_ENABLED in supabase/functions/_shared/plans.ts). Set to false, there is no €
+ * anywhere and the server refuses EUR; always change both together.
  */
-export const EUR_PRICING_ENABLED = false;
+export const EUR_PRICING_ENABLED = true;
 
 /** Date the limits start, once the owner sets it (shown as "from <date>"). */
 export const SEAT_LIMITS_FROM: string | null = null;

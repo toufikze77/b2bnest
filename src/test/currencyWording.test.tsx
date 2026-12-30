@@ -31,11 +31,13 @@ describe('the shared currency answer', () => {
     }
   });
 
-  it('names both currencies and both price sets from the catalogue', () => {
+  it('names all three currencies and every price set from the catalogue (euros on since 30 Dec 2026)', () => {
     expect(monthlyPrices('gbp')).toEqual(PLANS.map((p) => gbp(p.monthly)));
     expect(monthlyPrices('usd')).toEqual(PLANS.map((p) => usd(p.usdMonthly)));
+    expect(monthlyPrices('eur')).toEqual(PLANS.map((p) => formatPlanPrice(p.eurMonthly, 'eur')));
     expectBothCurrencies(CURRENCY_FAQ_ANSWER);
-    expect(CURRENCY_FAQ_ANSWER).toContain('pounds (GBP) or US dollars (USD)');
+    for (const p of PLANS) expect(CURRENCY_FAQ_ANSWER).toContain(formatPlanPrice(p.eurMonthly, 'eur'));
+    expect(CURRENCY_FAQ_ANSWER).toContain('pounds (GBP), US dollars (USD) or euros (EUR)');
   });
 
   it('says 2 months free, the Pricing page, the currency stays, and the tax note; no VAT, sales tax or conversion', () => {
@@ -50,8 +52,8 @@ describe('every place that describes B2BNEST prices', () => {
     expect(f?.a).toBe(CURRENCY_FAQ_ANSWER);
   });
 
-  it('homepage plans note: prices shown in pounds, US dollar prices on the Pricing page (the shared note)', () => {
-    expect(HOME_PRICES_NOTE).toBe('Prices shown in pounds (GBP). US dollar prices are on the Pricing page.');
+  it('homepage plans note: prices shown in pounds, US dollar and euro prices on the Pricing page (the shared note)', () => {
+    expect(HOME_PRICES_NOTE).toBe('Prices shown in pounds (GBP). US dollar and euro prices are on the Pricing page.');
     expect(read('src/components/home/HomeSections.tsx')).toContain('{HOME_PRICES_NOTE}');
   });
 
@@ -71,12 +73,14 @@ describe('every place that describes B2BNEST prices', () => {
     expect(f?.answer).toBe(`Yes. ${CURRENCY_FAQ_ANSWER}`);
   });
 
-  it('llms.txt lists the GBP and USD prices of every plan, matching the catalogue', () => {
+  it('llms.txt lists the GBP, USD and EUR prices of every plan, matching the catalogue', () => {
     const txt = read('public/llms.txt');
-    expect(txt).toContain('## Pricing (GBP and USD)');
+    expect(txt).toContain('## Pricing (GBP, USD and EUR)');
+    expect(txt).toContain('Plans can be paid in pounds (GBP), US dollars (USD) or euros (EUR)');
     expect(txt).not.toContain('billed in GBP');
     for (const p of PLANS) {
-      expect(txt).toContain(`- ${p.name}: ${gbp(p.monthly)}/month or ${gbp(p.annual)}/year (${usd(p.usdMonthly)}/month or ${usd(p.usdAnnual)}/year)`);
+      const eur = (n: number) => formatPlanPrice(n, 'eur');
+      expect(txt).toContain(`- ${p.name}: ${gbp(p.monthly)}/month or ${gbp(p.annual)}/year (${usd(p.usdMonthly)}/month or ${usd(p.usdAnnual)}/year; ${eur(p.eurMonthly)}/month or ${eur(p.eurAnnual)}/year)`);
     }
   });
 

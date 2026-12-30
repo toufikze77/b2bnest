@@ -31,10 +31,10 @@ export const USD_PRICING_ENABLED = true;
 
 /**
  * Server switch for euro prices. Must match EUR_PRICING_ENABLED in src/lib/plans.ts (planCatalogue.test.ts checks).
- * OFF (dormant): a checkout that asks for EUR is refused with 400 currency_not_available. Turn it on only after the six
- * EUR prices exist in Stripe and the database accepts eur (docs/phase11b/README.md, "Euro prices").
+ * ON since 30 Dec 2026 (the six EUR prices exist in Stripe and the database accepts eur; docs/phase11b/README.md,
+ * "Euro prices"). Set to false, a checkout that asks for EUR is refused with 400 currency_not_available.
  */
-export const EUR_PRICING_ENABLED = false;
+export const EUR_PRICING_ENABLED = true;
 
 export interface PlanPriceDefinition {
   amount: number; // smallest unit of `currency` (pence / cents)

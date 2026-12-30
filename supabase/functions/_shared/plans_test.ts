@@ -229,9 +229,9 @@ Deno.test("EUR: €22/€220, €69/€690, €104/€1,040 in cents, agreed loo
   }
 });
 
-Deno.test("EUR switch: off (dormant); EUR only on sale while its own switch is on; USD's switch never opens EUR", () => {
-  assertEquals(EUR_PRICING_ENABLED, false);
-  assertEquals(currencyAvailable("eur"), false);
+Deno.test("EUR switch: on since 30 Dec 2026; EUR only on sale while its own switch is on; USD's switch never opens EUR", () => {
+  assertEquals(EUR_PRICING_ENABLED, true);
+  assertEquals(currencyAvailable("eur"), true);
   assertEquals([currencyAvailable("eur", true, false), currencyAvailable("eur", false, true), currencyAvailable("eur", true, true)], [false, true, true]);
   assertEquals([currencyAvailable("usd", true, false), currencyAvailable("usd", false, true)], [true, false]); // and EUR's never opens USD
   assertEquals(currencyAvailable("gbp", false, false), true);

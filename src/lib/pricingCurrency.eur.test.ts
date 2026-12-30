@@ -1,5 +1,5 @@
-// Euro prices (owner decision 30 Dec 2026): formatting, browser default and wording. The real EUR switch is off, so
-// the shared texts are unchanged; the "on" versions are checked by passing the currencies in.
+// Euro prices (owner decision 30 Dec 2026, live since 30 Dec 2026): formatting, browser default and wording. The "off"
+// versions are checked by passing the currencies or the switch in.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EUR_PRICING_ENABLED, PLANS } from '@/lib/plans';
 import {
@@ -28,21 +28,24 @@ describe('euro formatting and catalogue', () => {
   });
 });
 
-describe('euros while the switch is off (today)', () => {
-  afterEach(() => vi.restoreAllMocks());
+describe('euros now the switch is on (since 30 Dec 2026)', () => {
+  afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); });
 
-  it('not offered, not remembered, not a browser default', () => {
-    expect(EUR_PRICING_ENABLED).toBe(false);
-    expect(OFFERED_CURRENCIES).toEqual(['gbp', 'usd']);
+  it('offered, remembered and a browser default; off again, an EU browser would get pounds', () => {
+    expect(EUR_PRICING_ENABLED).toBe(true);
+    expect(OFFERED_CURRENCIES).toEqual(['gbp', 'usd', 'eur']);
     window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'eur');
-    expect(readStoredCurrency()).toBeNull();
+    expect(readStoredCurrency()).toBe('eur');
     window.localStorage.clear();
-    expect(defaultCurrencyFromBrowser('de-DE', 'Europe/Berlin')).toBe('gbp');
+    expect(defaultCurrencyFromBrowser('de-DE', 'Europe/Berlin')).toBe('eur');
+    expect(defaultCurrencyFromBrowser('de-DE', 'Europe/Berlin', false)).toBe('gbp');
   });
 
-  it('the shared texts do not mention euros', () => {
-    for (const t of [CURRENCY_FAQ_ANSWER, HOME_PRICES_NOTE, payableCurrenciesText(), offeredCurrenciesAndText()]) expect(t).not.toMatch(/€|EUR|euro/i);
-    expect(HOME_PRICES_NOTE).toBe('Prices shown in pounds (GBP). US dollar prices are on the Pricing page.');
+  it('the shared texts name euros', () => {
+    expect(CURRENCY_FAQ_ANSWER).toBe(currencyFaqAnswer(ALL));
+    expect(HOME_PRICES_NOTE).toBe(homePricesNote(ALL));
+    expect(payableCurrenciesText()).toBe('pounds (GBP), US dollars (USD) or euros (EUR)');
+    expect(offeredCurrenciesAndText()).toBe('pounds (GBP), US dollars (USD) and euros (EUR)');
   });
 });
 
@@ -69,7 +72,12 @@ describe('euros once the switch is on', () => {
     expect(a).not.toMatch(/VAT|sales tax|adaptive|conver|exchange/i);
   });
 
-  it('the two-currency answer is exactly today\'s', () => expect(currencyFaqAnswer(['gbp', 'usd'])).toBe(CURRENCY_FAQ_ANSWER));
+  it('with euros off again, the answer would name pounds and US dollars only', () => {
+    const a = currencyFaqAnswer(['gbp', 'usd']);
+    expect(a).toMatch(/^You can pay in pounds \(GBP\) or US dollars \(USD\)\./);
+    expect(a).not.toMatch(/€|EUR|euro/i);
+    expect(homePricesNote(['gbp', 'usd'])).toBe('Prices shown in pounds (GBP). US dollar prices are on the Pricing page.');
+  });
 
   it('homepage note and "only" list name euros', () => {
     expect(homePricesNote(ALL)).toBe('Prices shown in pounds (GBP). US dollar and euro prices are on the Pricing page.');
