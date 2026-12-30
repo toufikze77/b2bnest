@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { metricById } from '@/lib/adminMetrics';
 import {
-  createSources, currencyOrder, fmtMoney, fmtMoneyByCurrency, rowCurrency, statByCurrency, sumByCurrency, type Rpc,
+  createSources, currencyOrder, currencySymbol, fmtMoney, fmtMoneyByCurrency, rowCurrency, statByCurrency, sumByCurrency, type Rpc,
 } from '@/lib/adminMetricsCore';
 
 const day = () => new Date().toISOString().slice(0, 10);
@@ -82,5 +82,28 @@ describe('MRR page', () => {
     expect(rows.find((x) => x.plan === 'Solo (USD)')).toMatchObject({ mrr_text: '$24.00' });
     expect(rows.find((x) => x.plan === 'Solo (GBP)')).toMatchObject({ mrr_text: '£0.00' });
     expect(r.views.management!.headlines[0].value).toBe('£148');
+  });
+});
+
+// Euro prices (dormant today): an EUR row is kept apart from GBP and USD, in € and en-IE style, never added to them.
+describe('euro rows', () => {
+  it('helpers: eur is its own currency, formatted €69.00 / €1,040; three currencies listed side by side', () => {
+    expect(rowCurrency({ currency: 'EUR' })).toBe('eur');
+    expect(sumByCurrency([{ value: 59 }, { value: 69, currency: 'eur' }, { value: 74, currency: 'usd' }, { value: 22, currency: 'EUR' }], 'value')).toEqual({ gbp: 59, eur: 91, usd: 74 });
+    expect([fmtMoney(69, 'eur', 2), fmtMoney(1040, 'eur')]).toEqual(['€69.00', '€1,040']);
+    expect(fmtMoneyByCurrency({ eur: 69, gbp: 148 })).toBe('£148 and €69');
+    expect(fmtMoneyByCurrency({ usd: 74, eur: 69, gbp: 148 })).toBe('£148, €69 and $74');
+    expect(statByCurrency({ mrr: 291, mrr_by_currency: { gbp: 148, usd: 74, EUR: 69 } }, 'mrr')).toEqual({ gbp: 148, usd: 74, eur: 69 });
+    expect(currencySymbol('eur')).toBe('€');
+  });
+
+  it('MRR page: GBP, EUR and USD shown separately, one chart series each, never one total', async () => {
+    const stats = { mrr: 291, active_subscriptions: 4, mrr_by_currency: { gbp: 148, usd: 74, eur: 69 }, arr_by_currency: { gbp: 1776, usd: 888, eur: 828 } };
+    const r = await metricById('mrr')!.load(createSources(rpc(stats, [sub('professional', 59), sub('enterprise', 89), sub('professional', 74, 'usd'), sub('professional', 69, 'eur')])), 30);
+    const m = r.views.management!;
+    expect(m.headlines[0].value).toBe('£148, €69 and $74');
+    expect(m.tables![0].rows.find((x) => x.plan === 'Business (EUR)')).toMatchObject({ mrr_text: '€69.00', share: '100.0%' });
+    expect(m.charts![0].series).toEqual([{ key: 'mrr_gbp', label: 'MRR (£)' }, { key: 'mrr_eur', label: 'MRR (€)' }, { key: 'mrr_usd', label: 'MRR ($)' }]);
+    expect(JSON.stringify(m)).not.toMatch(/£291|€291|\$291|£128|£217/); // 148+74+69, 59+69, 148+69
   });
 });

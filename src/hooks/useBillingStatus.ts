@@ -8,7 +8,7 @@ export interface BillingStatus {
   currentInterval: 'month' | 'year' | null;
   /** What the customer actually pays, in the smallest unit of `currency` (pence / cents). */
   currentPrice: number | null;
-  /** The currency the subscription is billed in ("gbp" or "usd"). Missing from older function versions: GBP. */
+  /** The currency the subscription is billed in ("gbp", "usd" or "eur"). Missing from older function versions: GBP. */
   currency?: string;
   /** An earlier price kept for an existing subscriber (Business £35/£350, Scale £85/£850). */
   currentLegacy: boolean;

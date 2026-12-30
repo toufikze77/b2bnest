@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { PLANS, SEAT_LIMITS_NOTE } from '@/lib/plans';
+import { HOME_PRICES_NOTE } from '@/lib/pricingCurrency';
 import {
   AUDIENCES, AUDIENCE_ROUTES_LIVE, FEATURE_TABS, HOME_FAQ, HOW_IT_WORKS, QUICK_TOOLS, SECTORS, SIGN_UP_PATH,
   planAudience,
@@ -170,7 +171,7 @@ export const PricingStrip = () => {
           ))}
         </ul>
         <p className="mt-6 text-sm text-muted-foreground">
-          Prices shown in pounds (GBP). US dollar prices are on the Pricing page. {SEAT_LIMITS_NOTE}{' '}
+          {HOME_PRICES_NOTE} {SEAT_LIMITS_NOTE}{' '}
           <Link to="/pricing" className={LINK}>Compare plans in full</Link>
         </p>
       </Reveal>

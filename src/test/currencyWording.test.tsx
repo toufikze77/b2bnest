@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PLANS } from '@/lib/plans';
-import { CURRENCY_FAQ_ANSWER, TAX_NOTE, formatPlanPrice, monthlyPrices } from '@/lib/pricingCurrency';
+import { EUR_PRICING_ENABLED, PLANS } from '@/lib/plans';
+import { CURRENCY_FAQ_ANSWER, TAX_NOTE, formatPlanPrice, monthlyPrices, HOME_PRICES_NOTE } from '@/lib/pricingCurrency';
 import { HOME_FAQ, HOME_TITLE } from '@/lib/homepage';
 import { answerQuestion, usdPriceLine } from '@/lib/helpAssistant';
 import { US_FAQS } from '@/lib/regionFaqs';
@@ -50,10 +50,9 @@ describe('every place that describes B2BNEST prices', () => {
     expect(f?.a).toBe(CURRENCY_FAQ_ANSWER);
   });
 
-  it('homepage plans note: prices shown in pounds, US dollar prices on the Pricing page', () => {
-    const src = read('src/components/home/HomeSections.tsx');
-    expect(src).toContain('Prices shown in pounds (GBP). US dollar prices are on the Pricing page.');
-    expect(src).not.toContain('Prices in pounds (GBP).');
+  it('homepage plans note: prices shown in pounds, US dollar prices on the Pricing page (the shared note)', () => {
+    expect(HOME_PRICES_NOTE).toBe('Prices shown in pounds (GBP). US dollar prices are on the Pricing page.');
+    expect(read('src/components/home/HomeSections.tsx')).toContain('{HOME_PRICES_NOTE}');
   });
 
   it('help assistant price answer lists both currencies and every price from the catalogue', () => {
@@ -78,6 +77,18 @@ describe('every place that describes B2BNEST prices', () => {
     expect(txt).not.toContain('billed in GBP');
     for (const p of PLANS) {
       expect(txt).toContain(`- ${p.name}: ${gbp(p.monthly)}/month or ${gbp(p.annual)}/year (${usd(p.usdMonthly)}/month or ${usd(p.usdAnnual)}/year)`);
+    }
+  });
+
+  // llms.txt is a static file, so it is updated in the PR that turns euros on. Until then it must not mention them,
+  // and once the switch is on this fails until it lists the euro prices too.
+  it('llms.txt mentions euros if and only if euro pricing is on', () => {
+    const txt = read('public/llms.txt');
+    if (EUR_PRICING_ENABLED) {
+      expect(txt).toContain('## Pricing (GBP, USD and EUR)');
+      for (const p of PLANS) expect(txt).toContain(`${formatPlanPrice(p.eurMonthly, 'eur')}/month or ${formatPlanPrice(p.eurAnnual, 'eur')}/year`);
+    } else {
+      expect(txt).not.toMatch(/€|\bEUR\b|euro/i);
     }
   });
 

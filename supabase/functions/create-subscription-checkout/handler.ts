@@ -1,5 +1,5 @@
 // Subscription checkout. Dependencies are injected so tests never touch Stripe or the database.
-import { type BillingInterval, type Currency, currencyAvailable, isCurrency, isPlanKey, PLAN_CATALOG, priceForNewSubscription, USD_PRICING_ENABLED } from "../_shared/plans.ts";
+import { type BillingInterval, type Currency, currencyAvailable, EUR_PRICING_ENABLED, isCurrency, isPlanKey, PLAN_CATALOG, priceForNewSubscription, USD_PRICING_ENABLED } from "../_shared/plans.ts";
 import { resolveOrCreateVerifiedCustomer, type StripeLike } from "../_shared/verified-customer.ts";
 
 export interface CheckoutDeps {
@@ -11,6 +11,8 @@ export interface CheckoutDeps {
   log?: (step: string, details?: unknown) => void;
   /** Server switch for US dollar prices. Defaults to USD_PRICING_ENABLED in _shared/plans.ts (off). Tests override it. */
   usdEnabled?: boolean;
+  /** Server switch for euro prices. Defaults to EUR_PRICING_ENABLED in _shared/plans.ts (off). Tests override it. */
+  eurEnabled?: boolean;
   /**
    * Stripe Tax, OFF by default. index.ts sets it only when the function secret STRIPE_AUTOMATIC_TAX is exactly "true"
    * (automaticTaxFromEnv). Do NOT turn it on yet: the owner has not confirmed that B2BNEST LTD is VAT registered, and
@@ -24,6 +26,8 @@ export type Result = { status: number; body: Record<string, unknown> };
 export const automaticTaxFromEnv = (value: string | undefined | null): boolean => value === "true";
 
 export const CURRENCY_NOT_AVAILABLE_MESSAGE = "Prices in US dollars aren't available yet. Nothing has been charged.";
+export const EUR_NOT_AVAILABLE_MESSAGE = "Prices in euros aren't available yet. Nothing has been charged.";
+const notAvailableMessage = (currency: Currency) => (currency === "eur" ? EUR_NOT_AVAILABLE_MESSAGE : CURRENCY_NOT_AVAILABLE_MESSAGE);
 
 /**
  * The currency this Stripe customer is already billed in, if any. Stripe bills a customer in one currency only, so once
@@ -56,12 +60,13 @@ export async function startCheckout(user: { id: string; email: string }, payload
   const interval: BillingInterval = isAnnual ? "year" : "month";
   const plan = PLAN_CATALOG[planId];
 
-  // Currency: GBP unless the page asks for USD, and USD only while the server switch is on (never only a browser hide).
+  // Currency: GBP unless the page asks for USD or EUR, each only while its server switch is on (never only a browser hide).
   const usdEnabled = deps.usdEnabled ?? USD_PRICING_ENABLED;
+  const eurEnabled = deps.eurEnabled ?? EUR_PRICING_ENABLED;
   const requestedCurrency = payload?.currency ?? "gbp";
   if (!isCurrency(requestedCurrency)) return { status: 400, body: { error: "invalid_currency" } };
-  if (!currencyAvailable(requestedCurrency, usdEnabled)) {
-    return { status: 400, body: { error: "currency_not_available", message: CURRENCY_NOT_AVAILABLE_MESSAGE } };
+  if (!currencyAvailable(requestedCurrency, usdEnabled, eurEnabled)) {
+    return { status: 400, body: { error: "currency_not_available", message: notAvailableMessage(requestedCurrency) } };
   }
 
   // If an organization was supplied, the caller must be an active member of it.
@@ -94,8 +99,8 @@ export async function startCheckout(user: { id: string; email: string }, payload
     return { status: 409, body: { error: "currency_not_supported", message: "Your account is billed in a currency we don't offer. Please contact support." } };
   }
   const currency: Currency = locked ?? requestedCurrency;
-  if (!currencyAvailable(currency, usdEnabled)) {
-    return { status: 400, body: { error: "currency_not_available", message: CURRENCY_NOT_AVAILABLE_MESSAGE, currency, currencyLocked: true } };
+  if (!currencyAvailable(currency, usdEnabled, eurEnabled)) {
+    return { status: 400, body: { error: "currency_not_available", message: notAvailableMessage(currency), currency, currencyLocked: true } };
   }
 
   // New sign-ups always get today's price for the plan in that currency (never a legacy price). If the owner hasn't

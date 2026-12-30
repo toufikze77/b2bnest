@@ -1,5 +1,6 @@
 import { PLANS, type Plan, limitText, aiCreditsText, SEAT_LIMITS_NOTE } from '@/lib/plans';
-import { CURRENCY_FAQ_ANSWER, formatPlanPrice } from '@/lib/pricingCurrency';
+import { EUR_PRICING_ENABLED } from '@/lib/plans';
+import { CURRENCY_FAQ_ANSWER, formatPlanPrice, offeredCurrenciesAndText, payableCurrenciesText } from '@/lib/pricingCurrency';
 
 /**
  * The homepage help assistant. It is NOT an AI: it matches keywords against a short list of questions and
@@ -43,6 +44,11 @@ export function usdPriceLine(): string {
   return `In US dollars: ${PLANS.map((p) => `${p.name} ${formatPlanPrice(p.usdMonthly, 'usd')} a month or ${formatPlanPrice(p.usdAnnual, 'usd')} a year`).join(', ')}.`;
 }
 
+/** "In euros: Solo €22 a month or €220 a year, …" from the catalogue (only shown once euros are on). */
+export function eurPriceLine(): string {
+  return `In euros: ${PLANS.map((p) => `${p.name} ${formatPlanPrice(p.eurMonthly, 'eur')} a month or ${formatPlanPrice(p.eurAnnual, 'eur')} a year`).join(', ')}.`;
+}
+
 export const UNKNOWN_ANSWER: HelpAnswer = {
   text:
     "Sorry, I don't know the answer to that. I'm a simple help assistant that answers a short list of common questions; " +
@@ -53,15 +59,17 @@ export const UNKNOWN_ANSWER: HelpAnswer = {
 
 const has = (text: string, words: string[]) => words.some((w) => text.includes(w));
 
+/** Euro words, matched as whole words (so "eur" never matches "Europe"). */
+const EURO_WORDS = 'euros?|eur';
 /**
- * Currencies B2BNEST does NOT offer, matched as whole words (so "eur" never matches "Europe"). Checked before "dollar",
- * so "Canadian dollars" is a currency we don't offer, not US dollars.
+ * Currencies B2BNEST does NOT offer, matched as whole words. Euros are in this list only while EUR_PRICING_ENABLED is
+ * off. Checked before "dollar", so "Canadian dollars" is a currency we don't offer, not US dollars.
  */
-const OTHER_CURRENCY = /\b(euros?|eur|yen|jpy|yuan|cny|rmb|rupees?|inr|francs?|chf|kron[ae]|krona|sek|nok|dkk|zloty|pln|pesos?|mxn|rand|zar|cad|aud|nzd|sgd|hkd|canadian dollars?|australian dollars?|new zealand dollars?|singapore dollars?|hong kong dollars?)\b|€/;
+const OTHER_CURRENCY = new RegExp(`\\b(${EUR_PRICING_ENABLED ? '' : `${EURO_WORDS}|`}yen|jpy|yuan|cny|rmb|rupees?|inr|francs?|chf|kron[ae]|krona|sek|nok|dkk|zloty|pln|pesos?|mxn|rand|zar|cad|aud|nzd|sgd|hkd|canadian dollars?|australian dollars?|new zealand dollars?|singapore dollars?|hong kong dollars?)\\b${EUR_PRICING_ENABLED ? '' : '|€'}`);
 /** Questions about which currency B2BNEST's plans can be paid in. Short codes are whole words only. */
-const CURRENCY_QUESTION = /\b(dollars?|usd|us dollars?|gbp|pounds?|sterling|currency|currencies)\b|\bpay in\b|which currency/;
+const CURRENCY_QUESTION = new RegExp(`\\b(dollars?|usd|us dollars?|gbp|pounds?|sterling|currency|currencies${EUR_PRICING_ENABLED ? `|${EURO_WORDS}` : ''})\\b|\\bpay in\\b|which currency${EUR_PRICING_ENABLED ? '|€' : ''}`);
 
-export const OTHER_CURRENCY_ANSWER = `Plans are available in pounds (GBP) and US dollars (USD) only, not in other currencies. ${CURRENCY_FAQ_ANSWER}`;
+export const OTHER_CURRENCY_ANSWER = `Plans are available in ${offeredCurrenciesAndText()} only, not in other currencies. ${CURRENCY_FAQ_ANSWER}`;
 
 export const TOPUPS_ANSWER = 'Top-ups are not available yet.';
 export const FREE_TIER_ANSWER = 'The free Business Tools (ROI Calculator, Goal Tracker, Customer Survey Builder, Cost Calculator, Setup Checklist, Compliance Checker, Best Practices Guide and more) work without an account, and stay free after a trial ends. With a free account you can save your work in them and see it on any device. Everything else needs a plan.';
@@ -116,7 +124,7 @@ export function answerQuestion(input: string): HelpAnswer {
 
   if (has(q, ['price', 'pricing', 'cost', 'plan', 'subscription', 'how much', 'users', 'seats'])) {
     return {
-      text: `There are ${PLANS.length} plans. You can pay in pounds (GBP) or US dollars (USD):\n\n${PLANS.map(describePlan).join('\n')}\n\n${usdPriceLine()}\n\n${SEAT_LIMITS_NOTE} Every new account gets a ${TRIAL_DAYS}-day free trial of all features; after that you choose a plan. The full list of what each plan includes is on the Pricing page.`,
+      text: `There are ${PLANS.length} plans. You can pay in ${payableCurrenciesText()}:\n\n${PLANS.map(describePlan).join('\n')}\n\n${usdPriceLine()}${EUR_PRICING_ENABLED ? `\n\n${eurPriceLine()}` : ''}\n\n${SEAT_LIMITS_NOTE} Every new account gets a ${TRIAL_DAYS}-day free trial of all features; after that you choose a plan. The full list of what each plan includes is on the Pricing page.`,
       links: [PRICING_LINK],
       suggestions: ['Is there a free trial?', 'How do I get started?'],
     };

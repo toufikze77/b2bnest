@@ -171,6 +171,89 @@ checkout with `400 currency_not_available` again (still tested). Existing USD su
 - **Expenses:** `create-subscription-invoice` records the payment in the customer's own expenses. The `expenses` table
   has no currency column, so the currency is named in the description ("(USD)"), as it always has been.
 
+## Euro prices (owner decisions, 30 Dec 2026): DORMANT, both switches off
+
+**Euro prices are built but off.** Both switches ship `false`:
+
+- `EUR_PRICING_ENABLED` in `src/lib/plans.ts` (the Pricing page);
+- `EUR_PRICING_ENABLED` in `supabase/functions/_shared/plans.ts` (the server; the browser switch is not enough on its own).
+
+`src/test/planCatalogue.test.ts` fails if the two differ. While the server switch is off, `create-subscription-checkout`
+refuses a EUR checkout with `400 currency_not_available` ("Prices in euros aren't available yet. Nothing has been
+charged.") before it touches Stripe. While the browser switch is off there is no € anywhere: the Pricing page has only
+the £ / $ switch, a stored or browser-default `eur` is ignored, and every currency text (FAQ, homepage note, help
+assistant, AI assistants) is word for word what it is today (tested).
+
+**The decisions:**
+
+- New EUR prices for the same plans:
+  - Solo €22 / €220;
+  - Business €69 / €690;
+  - Scale €104 / €1,040.
+
+  Annual is 10 x monthly. In cents: 2200 / 22000, 6900 / 69000, 10400 / 104000.
+- For European customers who find B2BNEST themselves (inbound only). Prices are shown without VAT.
+- **EU VAT is not handled.** There is no OSS registration and Stripe Tax stays OFF (`STRIPE_AUTOMATIC_TAX` stays unset):
+  it has not been confirmed that B2BNEST LTD is VAT registered. The tax note stays the same for every currency:
+  "Prices exclude any tax that applies." Check EU VAT and OSS with an accountant before relying on EUR sales.
+- AI top-ups stay GBP only (an EUR top-up is refused with `currency_mismatch`, tested).
+- GBP and USD prices and behaviour are unchanged. Existing subscribers keep their currency and price.
+- The locked currency rule applies as for USD: a customer already billed in GBP or USD stays in it, and a customer
+  billed in EUR stays in EUR. A plan change always stays in the subscription's own currency.
+
+### Order (each step separately approved)
+
+1. **Create the six EUR prices in Stripe** (this code never creates, changes or deletes anything in Stripe). Each is a
+   recurring price on the EXISTING plan product, currency **EUR**, tax behaviour **exclusive**, with the same metadata
+   as the GBP prices (`plan_key`, and `b2bnest_plan` with the same value). Use exactly these lookup keys: the code
+   refuses any price whose amount, interval or currency differs from the catalogue, and a missing one gives
+   `503 plan_not_available` with nothing charged.
+
+   | Product | Price | Currency | Interval | Lookup key | metadata `plan_key` |
+   |---|---|---|---|---|---|
+   | B2BNEST Solo | €22.00 | EUR | month | `b2bnest_starter_monthly_eur` | `starter` |
+   | B2BNEST Solo | €220.00 | EUR | year | `b2bnest_starter_annual_eur` | `starter` |
+   | B2BNEST Business | €69.00 | EUR | month | `b2bnest_business_monthly_eur` | `professional` |
+   | B2BNEST Business | €690.00 | EUR | year | `b2bnest_business_annual_eur` | `professional` |
+   | B2BNEST Scale | €104.00 | EUR | month | `b2bnest_scale_monthly_eur` | `enterprise` |
+   | B2BNEST Scale | €1,040.00 | EUR | year | `b2bnest_scale_annual_eur` | `enterprise` |
+
+2. **The database step (the owner writes, reviews and applies it; this PR has no SQL):**
+   - widen the currency CHECK constraints on `subscribers.currency` and `plan_prices.currency` to `gbp`, `usd` or `eur`
+     (`subscribers.currency` stays nullable, NULL = GBP);
+   - add the six EUR rows to `plan_prices` (same lookup keys and amounts as the table above).
+
+   Until it is applied, `subscribers.currency = 'eur'` would break the check, so the switches must stay off.
+   `src/integrations/supabase/types.ts` already types both columns as plain `string`, so it accepts `eur` without
+   regenerating (a test fails if a regeneration ever narrows it).
+3. **Deploy the Edge Functions from this PR** (switches still off, so no customer sees a change), keeping `verify_jwt`
+   as in `supabase/config.toml`:
+   - `create-subscription-checkout` (`verify_jwt = true`): reads the server switch, refuses EUR while off;
+   - `change-subscription-plan` (`verify_jwt = true`): EUR subscriptions stay in EUR;
+   - `check-subscription` (`verify_jwt = true`): maps EUR prices to plans, writes `subscribers.currency = 'eur'`;
+   - `stripe-webhook` (`verify_jwt = false`: Stripe signs the request instead): the same, from webhooks;
+   - `create-subscription-invoice` (`verify_jwt = true`): EUR plan names and "(EUR)" in the expense description;
+   - `ai-assistant` and `public-help-ai` (`verify_jwt = false`): their wording follows the server switch.
+4. **Flip both switches to `true` in one small follow-up PR**, then redeploy `create-subscription-checkout` (the only
+   function that reads the server switch), `ai-assistant` and `public-help-ai`. That PR also updates `public/llms.txt`
+   with the euro prices: it is a static file, and `src/test/currencyWording.test.tsx` fails until it matches the switch.
+   After the deploy, do one test checkout in EUR and check that Adaptive Pricing stays off and the price is in EUR.
+
+### What changes when the switches go on
+
+- **Pricing page:** a £ / $ / € switch.
+  - The default comes from the browser only: a `US` language region or an `America/` time zone gives USD; an EU or EEA
+    language region (for example `de-DE`, `fr-FR`, `en-IE`, `nb-NO`) gives EUR; anything else GBP. The US check comes
+    first. There is no IP lookup, no third-party call and no cookie. The list includes EU countries that do not use
+    the euro (for example Poland, Sweden, Denmark) and the EEA countries Iceland, Liechtenstein and Norway; a visitor
+    there can still pick £ or $.
+  - Prices use `Intl.NumberFormat` with `en-IE` for € ("€69", "€1,040"), with the same tax note under them.
+- **Wording:** "pounds (GBP), US dollars (USD) or euros (EUR)" in the homepage and Pricing FAQ, the homepage plans
+  note, the help assistant, `ai-assistant` and `public-help-ai`, all built from the catalogue.
+- **Admin:** EUR figures are kept separate ("£148, €69 and $74"), never added to GBP or USD. The daily payments chart is
+  still not split by currency (as for USD).
+- **Unchanged:** index.html titles, meta tags and JSON-LD stay on "from £19". AI top-ups stay GBP only.
+
 ## How limits are counted (proposal.sql)
 
 - One allowance per paying owner, shared by every company that owner bills for; a person in several of those companies

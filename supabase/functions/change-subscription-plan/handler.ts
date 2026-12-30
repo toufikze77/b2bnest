@@ -14,7 +14,7 @@
 //   price is never offered again: it is not in the catalogue's prices for new subscriptions. Staying on the same plan
 //   and interval is "already on plan" and keeps the legacy price.
 // - Currency: a plan change never switches currency. The new price is resolved in the SUBSCRIPTION's own currency
-//   (a Stripe customer billed in GBP stays in GBP, one billed in USD stays in USD), and every reply carries it.
+//   (a Stripe customer billed in GBP stays in GBP, one billed in USD or EUR stays in it), and every reply carries it.
 import { BillingInterval, type Currency, isCurrency, isPlanKey, PLAN_CATALOG, PLAN_NOT_AVAILABLE_MESSAGE, PlanKey, planFromLookupKey, pricesFor } from "../_shared/plans.ts";
 
 export interface Deps {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PLANS, SEAT_LIMITS_ENFORCED, SEAT_LIMITS_NOTE, USD_PRICING_ENABLED, limitText, planNameForTier } from '@/lib/plans';
-import { PLAN_CATALOG, USD_PRICING_ENABLED as SERVER_USD_PRICING_ENABLED, planFromAmount, planFromLookupKey } from '../../supabase/functions/_shared/plans.ts';
+import { EUR_PRICING_ENABLED, PLANS, SEAT_LIMITS_ENFORCED, SEAT_LIMITS_NOTE, USD_PRICING_ENABLED, limitText, planNameForTier } from '@/lib/plans';
+import { EUR_PRICING_ENABLED as SERVER_EUR_PRICING_ENABLED, PLAN_CATALOG, USD_PRICING_ENABLED as SERVER_USD_PRICING_ENABLED, planFromAmount, planFromLookupKey } from '../../supabase/functions/_shared/plans.ts';
 
 // The Pricing page (browser) and billing (server) must describe exactly the same plans.
 describe('plan catalogue: browser and server agree', () => {
@@ -16,6 +16,8 @@ describe('plan catalogue: browser and server agree', () => {
     expect({ members: plan.users, admins: plan.admins }).toEqual(s.limits);
     expect(plan.usdMonthly * 100).toBe(s.usdPrices.month.amount);
     expect(plan.usdAnnual * 100).toBe(s.usdPrices.year.amount);
+    expect(plan.eurMonthly * 100).toBe(s.eurPrices.month.amount);
+    expect(plan.eurAnnual * 100).toBe(s.eurPrices.year.amount);
     if (plan.legacy || s.legacy) {
       expect(plan.legacy!.monthly * 100).toBe(s.legacy!.prices.month.amount);
       expect(plan.legacy!.annual * 100).toBe(s.legacy!.prices.year.amount);
@@ -155,6 +157,51 @@ describe('US dollar prices', () => {
     expect(dbHasCurrency).toBe(true);
     if (USD_PRICING_ENABLED || SERVER_USD_PRICING_ENABLED) {
       expect(dbHasCurrency, 'Apply the admin revenue SQL (docs/phase11b/README.md) and regenerate types.ts before enabling USD').toBe(true);
+    }
+  });
+});
+
+// Euro prices (owner decision 30 Dec 2026): dormant until the owner turns BOTH EUR switches on, after the Stripe prices
+// and the database step (docs/phase11b/README.md, "Euro prices").
+describe('euro prices', () => {
+  it('the owner decisions: €22/€220, €69/€690, €104/€1,040, annual = 10 x monthly; GBP and USD unchanged', () => {
+    expect(PLANS.map((p) => [p.name, p.eurMonthly, p.eurAnnual, p.usdMonthly, p.usdAnnual, p.monthly, p.annual])).toEqual([
+      ['Solo', 22, 220, 24, 240, 19, 190], ['Business', 69, 690, 74, 740, 59, 590], ['Scale', 104, 1040, 114, 1140, 89, 890],
+    ]);
+    for (const p of PLANS) expect(p.eurAnnual).toBe(p.eurMonthly * 10);
+  });
+
+  it('the server uses the agreed EUR lookup keys and the browser and server agree on every EUR amount', () => {
+    expect(Object.values(PLAN_CATALOG).flatMap((p) => [p.eurPrices.month.lookupKey, p.eurPrices.year.lookupKey])).toEqual([
+      'b2bnest_starter_monthly_eur', 'b2bnest_starter_annual_eur', 'b2bnest_business_monthly_eur', 'b2bnest_business_annual_eur',
+      'b2bnest_scale_monthly_eur', 'b2bnest_scale_annual_eur',
+    ]);
+    for (const p of PLANS) {
+      const s = PLAN_CATALOG[p.id];
+      expect([s.eurPrices.month.amount, s.eurPrices.year.amount, s.eurPrices.month.currency, s.eurPrices.year.currency]).toEqual([p.eurMonthly * 100, p.eurAnnual * 100, 'eur', 'eur']);
+      expect(planFromLookupKey(s.eurPrices.year.lookupKey)).toMatchObject({ plan: { key: p.id }, currency: 'eur', legacy: false });
+      expect(planFromAmount(p.eurMonthly * 100, 'month', 'eur')).toMatchObject({ plan: { key: p.id }, currency: 'eur' });
+      expect(planFromAmount(p.eurMonthly * 100, 'month', 'gbp')).toBeNull();
+      expect(planFromAmount(p.eurMonthly * 100, 'month', 'usd')).toBeNull();
+    }
+  });
+
+  it('both EUR switches are off (dormant), and they always match', () => {
+    expect(EUR_PRICING_ENABLED).toBe(false);
+    expect(SERVER_EUR_PRICING_ENABLED).toBe(EUR_PRICING_ENABLED);
+  });
+
+  // The database step widens the currency CHECK constraints to eur; the generated types keep currency as a plain
+  // string, so they accept eur without regenerating. This fails if a regeneration ever narrows it to a gbp/usd union.
+  it('the generated types accept eur for subscribers.currency and plan_prices.currency', () => {
+    const types = fs.readFileSync(path.resolve(__dirname, '../integrations/supabase/types.ts'), 'utf8');
+    for (const table of ['subscribers', 'plan_prices']) {
+      const start = types.indexOf(`      ${table}: {\n        Row: {`);
+      expect(start, `${table} not found in the generated types`).toBeGreaterThan(-1);
+      const block = types.slice(start, types.indexOf('      Relationships', start));
+      const kinds = [...block.matchAll(/\bcurrency\??: ([^\n]+)/g)].map((m) => m[1].trim());
+      expect(kinds.length, `${table}.currency in Row, Insert and Update`).toBe(3);
+      for (const k of kinds) expect(k).toMatch(/^string( \| null)?$/);
     }
   });
 });

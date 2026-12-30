@@ -15,7 +15,7 @@
 // attachments and document management", "Secure file storage" and "Document sharing and collaboration" (the only file
 // uploads are support-ticket attachments), "Business cards designer" and "Email signature generator" (no such tools).
 import { TOPUP_VALID_MONTHS, topupPacksText } from "../_shared/topup-packs.ts";
-import { PLAN_CATALOG, type PlanDefinition } from "../_shared/plans.ts";
+import { EUR_PRICING_ENABLED, PLAN_CATALOG, type PlanDefinition } from "../_shared/plans.ts";
 import { WORKFLOW_PLAN_KEYS } from "../_shared/workflow-access.ts";
 import { docTypesFor, JURISDICTIONS, type DocKind } from "../generate-legal-document/catalogue.ts";
 import { GB_REGION, type Region } from "../_shared/region.ts";
@@ -32,6 +32,7 @@ export const TRIAL_AI_CREDITS = 50;
 
 const pounds = (pence: number) => `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: pence % 100 ? 2 : 0 })}`;
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
+const euros = (cents: number) => `€${(cents / 100).toLocaleString("en-IE", { minimumFractionDigits: cents % 100 ? 2 : 0 })}`;
 const plans = Object.values(PLAN_CATALOG);
 const names = (keys: readonly string[]) => plans.filter((p) => keys.includes(p.key)).map((p) => p.name);
 const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -39,19 +40,23 @@ const join = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 export const WORKFLOW_PLAN_NAMES = names(WORKFLOW_PLAN_KEYS);
 export const NON_WORKFLOW_PLAN_NAMES = plans.filter((p) => !(WORKFLOW_PLAN_KEYS as readonly string[]).includes(p.key)).map((p) => p.name);
 
-const planLine = (p: PlanDefinition) =>
-  `- ${p.name}: ${pounds(p.prices.month.amount)} a month or ${pounds(p.prices.year.amount)} a year (in US dollars: ${dollars(p.usdPrices.month.amount)} a month or ${dollars(p.usdPrices.year.amount)} a year); ${p.aiCreditLimit.toLocaleString("en-GB")} AI credits a month`;
+const planLine = (p: PlanDefinition, eurEnabled: boolean) =>
+  `- ${p.name}: ${pounds(p.prices.month.amount)} a month or ${pounds(p.prices.year.amount)} a year (in US dollars: ${dollars(p.usdPrices.month.amount)} a month or ${dollars(p.usdPrices.year.amount)} a year${eurEnabled ? `; in euros: ${euros(p.eurPrices.month.amount)} a month or ${euros(p.eurPrices.year.amount)} a year` : ""}); ${p.aiCreditLimit.toLocaleString("en-GB")} AI credits a month`;
 
-export function plansSection(region: Region = GB_REGION): string {
-  return `## PLANS AND PRICES (GBP AND USD)
-${plans.map(planLine).join("\n")}
-- Plans are available in GBP (£) or US dollars ($). The customer chooses the currency on the Pricing page, and a subscription stays in the currency it started in. Paying annually gives 2 months free. Prices exclude any tax that applies.
+/** "GBP (£) or US dollars ($)", and once euros are on "GBP (£), US dollars ($) or euros (€)". */
+export const payableCurrenciesText = (eurEnabled: boolean = EUR_PRICING_ENABLED) =>
+  eurEnabled ? "GBP (£), US dollars ($) or euros (€)" : "GBP (£) or US dollars ($)";
+
+export function plansSection(region: Region = GB_REGION, eurEnabled: boolean = EUR_PRICING_ENABLED): string {
+  return `## PLANS AND PRICES (${eurEnabled ? "GBP, USD AND EUR" : "GBP AND USD"})
+${plans.map((p) => planLine(p, eurEnabled)).join("\n")}
+- Plans are available in ${payableCurrenciesText(eurEnabled)}. The customer chooses the currency on the Pricing page, and a subscription stays in the currency it started in. Paying annually gives 2 months free. Prices exclude any tax that applies.
 - Every new account gets a ${TRIAL_DAYS}-day free trial of all features, including workflows. After the trial a plan is needed to keep using the workspace.
 - Prices and what each plan includes are on the Pricing page. Never quote a price, credit amount or plan feature that isn't listed here.
 - Users can see their remaining AI credits and reset date on the Dashboard and in Settings → Billing.
 - Free-trial accounts include ${TRIAL_AI_CREDITS} AI credits.
 - Settings → Billing: an account without a paid plan (for example during the trial) sees "You don't have a paid plan yet." and a View plans button that opens the Pricing page.${region.country === "GB" ? "" : `
-- The £ and $ amounts above are B2BNEST's own plan prices only; they say nothing about the currency the company itself trades in.`}`;
+- The ${eurEnabled ? "£, $ and €" : "£ and $"} amounts above are B2BNEST's own plan prices only; they say nothing about the currency the company itself trades in.`}`;
 }
 
 /** "Services: Service Agreement, Consulting Agreement …" per group, in catalogue order. */

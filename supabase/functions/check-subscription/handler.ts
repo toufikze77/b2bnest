@@ -59,7 +59,7 @@ export async function checkSubscription(user: { id: string; email: string }, dep
     current_period_end: periodEnd, subscribed: true, subscription_tier: tier, subscription_end: periodEnd, updated_at: new Date().toISOString(),
   };
   if (planMatch) row.ai_credits_limit = planMatch.plan.aiCreditLimit;
-  // subscribers.currency (admin revenue SQL, 28 Dec 2026): "gbp" or "usd" from the price; anything else is left alone.
+  // subscribers.currency (admin revenue SQL, 28 Dec 2026): "gbp", "usd" or "eur" from the price; anything else is left alone.
   const currency = subscriberCurrency(price, subscription);
   if (currency) row.currency = currency;
   await deps.upsertSubscriber(row);

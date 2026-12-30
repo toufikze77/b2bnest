@@ -257,11 +257,44 @@ Deno.test("subscribers.currency: gbp for a GBP price, usd for a USD price, lower
   }
 });
 
-Deno.test("subscribers.currency: an unsupported or missing currency is not sent (never violates the gbp/usd check)", async () => {
-  for (const currency of ["eur", undefined]) {
+Deno.test("subscribers.currency: an unsupported or missing currency is not sent (never violates the gbp/usd/eur check)", async () => {
+  for (const currency of ["jpy", undefined]) {
     const { store, h } = currencySetup(currency);
     await post(h, ev(`evt_cur_${currency}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
     const row = store.subs.get("owner@example.com")!;
     assertEquals(["currency" in row, row.plan_key], [false, "professional"], String(currency));
+  }
+});
+
+// Euro prices: the webhook maps an EUR subscription to the right plan and writes subscribers.currency = "eur".
+Deno.test("every EUR lookup key in the catalogue resolves in the webhook (no EUR subscriber falls back to Solo)", async () => {
+  for (const p of Object.values(PLAN_CATALOG)) for (const pr of Object.values(p.eurPrices)) {
+    const { store, h } = setup(pr.lookupKey);
+    await post(h, ev(`evt_${pr.lookupKey}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    assertEquals([store.subs.get("owner@example.com")!.plan_key, store.subs.get("owner@example.com")!.subscription_tier], [p.key, p.tier]);
+  }
+});
+
+Deno.test("EUR price without a lookup key: matched by amount in EUR only, never a GBP or USD plan", async () => {
+  for (const [unit_amount, currency, plan] of [[6900, "eur", "professional"], [5900, "eur", null], [6900, "gbp", null], [6900, "usd", null]] as const) {
+    const store = memStore();
+    const stripe = {
+      subscriptions: {
+        retrieve: async (id: string) => ({ id, status: "active", customer: "cus_1", metadata: {}, items: { data: [{ price: { id: "price_x", unit_amount, currency, recurring: { interval: "month" } } }] } }),
+        list: async () => ({ data: [] }),
+      },
+      customers: { retrieve: async () => ({ email: "owner@example.com", metadata: {} }) },
+    };
+    const h = makeHandler({ store: store as unknown as Store, stripe, verify: async (b) => JSON.parse(b) });
+    await post(h, ev(`evt_eur_${unit_amount}_${currency}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    assertEquals(store.subs.get("owner@example.com")!.plan_key, plan, `${unit_amount} ${currency}`);
+  }
+});
+
+Deno.test("subscribers.currency: eur for an EUR price (lower-cased)", async () => {
+  for (const currency of ["eur", "EUR"]) {
+    const { store, h } = currencySetup(currency, "b2bnest_scale_monthly_eur");
+    await post(h, ev(`evt_cur_eur_${currency}`, "customer.subscription.updated", { id: "sub_1", customer: "cus_1" }));
+    assertEquals(store.subs.get("owner@example.com")!.currency, "eur");
   }
 });

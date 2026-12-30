@@ -179,3 +179,28 @@ Deno.test("plans section: GBP and USD for every plan from the catalogue; the cur
   assert(!/billed in GBP/.test(text));
   assert(plansSection({ country: "US", usState: "TX" }).includes("they say nothing about the currency the company itself trades in"));
 });
+
+// Euro prices (dormant): the assistants say nothing about euros until EUR_PRICING_ENABLED is on, then list them.
+import { payableCurrenciesText, plansSection } from "./knowledge.ts";
+import { EUR_PRICING_ENABLED } from "../_shared/plans.ts";
+Deno.test("euros: off today, so the plans section and currency line are unchanged and never mention euros", () => {
+  assertEquals(EUR_PRICING_ENABLED, false);
+  const today = plansSection();
+  assert(today.startsWith("## PLANS AND PRICES (GBP AND USD)"));
+  assert(today.includes("- Plans are available in GBP (£) or US dollars ($)."));
+  assert(!/€|\bEUR\b|euro/i.test(today), "no euros while dormant");
+  assertEquals(payableCurrenciesText(), "GBP (£) or US dollars ($)");
+  assertEquals(plansSection(undefined, false), today);
+});
+
+Deno.test("euros on: every plan's EUR prices from the catalogue, and the three currencies named", () => {
+  const on = plansSection(undefined, true);
+  assert(on.startsWith("## PLANS AND PRICES (GBP, USD AND EUR)"));
+  assert(on.includes("- Plans are available in GBP (£), US dollars ($) or euros (€)."));
+  for (const p of Object.values(PLAN_CATALOG)) {
+    const e = (c: number) => `€${(c / 100).toLocaleString("en-IE")}`;
+    assert(on.includes(`in euros: ${e(p.eurPrices.month.amount)} a month or ${e(p.eurPrices.year.amount)} a year`), p.name);
+  }
+  assert(on.includes("€1,040 a year"));
+  assert(!/VAT|sales tax/i.test(on.split("## PLANS AND PRICES")[1].split("\n## ")[0]));
+});

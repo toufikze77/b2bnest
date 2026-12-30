@@ -16,7 +16,7 @@ export function fakeStripe(init: { customers?: FakeCustomer[]; subscriptions?: A
   const reads: string[] = [];
   let n = 0;
   const invoices = [...(init.invoices ?? [])];
-  const allPrices = Object.values(PLAN_CATALOG).flatMap((p) => [...Object.values(p.prices), ...Object.values(p.usdPrices)].map((pr) => ({
+  const allPrices = Object.values(PLAN_CATALOG).flatMap((p) => [...Object.values(p.prices), ...Object.values(p.usdPrices), ...Object.values(p.eurPrices)].map((pr) => ({
     id: `price_${pr.lookupKey}`, lookup_key: pr.lookupKey, unit_amount: pr.amount, currency: pr.currency, recurring: { interval: pr.interval },
   }))).filter((p) => !(init.missingLookupKeys ?? []).includes(p.lookup_key));
   const stripe = {
@@ -51,7 +51,7 @@ export function fakeStripe(init: { customers?: FakeCustomer[]; subscriptions?: A
 }
 
 export const priceFor = (lookupKey: string) => {
-  for (const p of Object.values(PLAN_CATALOG)) for (const pr of [...Object.values(p.prices), ...Object.values(p.usdPrices)]) if (pr.lookupKey === lookupKey) {
+  for (const p of Object.values(PLAN_CATALOG)) for (const pr of [...Object.values(p.prices), ...Object.values(p.usdPrices), ...Object.values(p.eurPrices)]) if (pr.lookupKey === lookupKey) {
     return { id: `price_${lookupKey}`, lookup_key: lookupKey, unit_amount: pr.amount, currency: pr.currency, recurring: { interval: pr.interval } };
   }
   throw new Error("unknown lookup key");

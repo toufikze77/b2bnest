@@ -197,9 +197,8 @@ export function makeHandler(deps: Deps) {
       subscription_end: periodEnd,
     };
     row.user_id = userId;
-    // subscribers.currency (admin revenue SQL, 28 Dec 2026): "gbp" or "usd" from the price; anything else is left alone.
-    // NOTE: apply_stripe_subscriber_state copies a fixed list of fields and does not read `currency` yet, so until that
-    // database function is updated the value is ignored there (check-subscription writes it directly meanwhile).
+    // subscribers.currency (admin revenue SQL, 28 Dec 2026): "gbp", "usd" or "eur" from the price; anything else is left alone.
+    // apply_stripe_subscriber_state copies p_row->>'currency' (webhook currency SQL, applied 28 Dec 2026).
     const currency = subscriberCurrency(price, subscription);
     if (currency) row.currency = currency;
     // Sets the plan's credit LIMIT (absolute value); never adds credits, so a retry cannot double-allocate.

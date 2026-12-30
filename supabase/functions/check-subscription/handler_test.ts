@@ -117,19 +117,35 @@ Deno.test("subscribers.currency is written from the price: gbp for a GBP subscri
   assertEquals([usd.rows[0].currency, r.body.currency], ["usd", "usd"]);
 });
 
-Deno.test("subscribers.currency: upper-case is lower-cased; an unsupported currency is not written (the column only takes gbp/usd)", async () => {
+Deno.test("subscribers.currency: upper-case is lower-cased; an unsupported currency is not written (the column only takes gbp/usd/eur)", async () => {
   const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
   const withPrice = (currency: string) => ({ ...activeSub("sub_ana", "cus_ana"), items: { data: [{ price: { id: "price_x", lookup_key: "b2bnest_starter_monthly_gbp", unit_amount: 1900, currency, recurring: { interval: "month" } } }] } });
   const upper = deps([ana], [withPrice("GBP")]);
   await checkSubscription(user, upper.d);
   assertEquals(upper.rows[0].currency, "gbp");
-  const eur = deps([ana], [withPrice("eur")]);
-  await checkSubscription(user, eur.d);
-  assertEquals("currency" in eur.rows[0], false);
+  const jpy = deps([ana], [withPrice("jpy")]);
+  await checkSubscription(user, jpy.d);
+  assertEquals("currency" in jpy.rows[0], false);
 });
 
 Deno.test("no subscription: the free state does not touch subscribers.currency", async () => {
   const { d, rows } = deps([{ id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } }]);
   await checkSubscription(user, d);
   assertEquals("currency" in rows[0], false);
+});
+
+// Euro prices: an EUR subscription syncs the right plan and writes subscribers.currency = "eur".
+Deno.test("an EUR subscription (lookup key) syncs the right plan, tier and AI limit, reports and writes eur", async () => {
+  const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
+  const { d, rows } = deps([ana], [activeSub("sub_ana", "cus_ana", "b2bnest_business_annual_eur")]);
+  const r = await checkSubscription(user, d);
+  assertEquals([r.body.plan_key, r.body.subscription_tier, r.body.billing_interval, r.body.currency], ["professional", "Professional", "year", "eur"]);
+  assertEquals([rows[0].currency, rows[0].ai_credits_limit], ["eur", 1000]);
+});
+
+Deno.test("an EUR price with no lookup key resolves by amount in EUR only", async () => {
+  const ana = { id: "cus_ana", email: "ana@example.test", metadata: { supabase_user_id: "u-ana" } };
+  const noKey = (unit_amount: number, currency: string) => ({ ...activeSub("sub_ana", "cus_ana"), items: { data: [{ price: { id: "price_x", unit_amount, currency, recurring: { interval: "month" } } }] } });
+  assertEquals((await checkSubscription(user, deps([ana], [noKey(10400, "eur")]).d)).body.plan_key, "enterprise");
+  assertEquals((await checkSubscription(user, deps([ana], [noKey(5900, "eur")]).d)).body.plan_key, null);
 });

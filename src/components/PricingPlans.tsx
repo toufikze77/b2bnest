@@ -14,8 +14,8 @@ import { TOPUP_FAQ_ANSWER, TOPUP_FAQ_QUESTION } from '@/lib/aiTopups';
 import { useBillingStatus, poundsText } from '@/hooks/useBillingStatus';
 import { BILLING_LINK_ERROR, functionErrorText, isBillingLinkError } from '@/lib/billingErrors';
 import GbpBillingNote from '@/components/billing/GbpBillingNote';
-import { CURRENCY_FAQ_ANSWER,
-  billedInText, formatPlanPrice, initialCurrency, isPriceCurrency, moneyText, planPrice, storeCurrency, TAX_NOTE, type PriceCurrency,
+import {
+  CURRENCY_FAQ_ANSWER, billedInText, formatPlanPrice, initialCurrency, isPriceCurrency, moneyText, planPrice, storeCurrency, TAX_NOTE, type PriceCurrency, CURRENCY_LABEL, OFFERED_CURRENCIES, isOfferedCurrency,
 } from '@/lib/pricingCurrency';
 
 /** Phase 19: the same answer as the Help FAQ "Which plans include workflows?" (shortened). */
@@ -41,7 +41,7 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
   // Set when checkout answers that this account is already billed in a currency (Stripe bills a customer in one only).
   const [lockedCurrency, setLockedCurrency] = useState<PriceCurrency | null>(null);
   const subscriberCurrency = subscribed && isPriceCurrency(billing?.currency) ? billing!.currency as PriceCurrency : null;
-  const currency: PriceCurrency = !USD_PRICING_ENABLED ? 'gbp' : subscriberCurrency ?? lockedCurrency ?? chosenCurrency;
+  const currency: PriceCurrency = !USD_PRICING_ENABLED ? 'gbp' : subscriberCurrency ?? lockedCurrency ?? (isOfferedCurrency(chosenCurrency) ? chosenCurrency : 'gbp');
   // A subscriber sees their own currency; an account with a locked currency is told which one. Neither sees the switch.
   const showCurrencySwitch = USD_PRICING_ENABLED && !subscribed && !lockedCurrency;
   const fixedCurrency = USD_PRICING_ENABLED ? subscriberCurrency ?? lockedCurrency : null;
@@ -227,10 +227,10 @@ const PricingPlans = ({ variant = 'page' }: { variant?: 'page' | 'paywall' }) =>
           </div>
           {USD_PRICING_ENABLED && showCurrencySwitch && (
             <div role="radiogroup" aria-label="Currency" className="-mt-4 mb-6 inline-flex rounded-full border border-gray-200 bg-white p-1 text-sm">
-              {(['gbp', 'usd'] as const).map((c) => (
+              {OFFERED_CURRENCIES.map((c) => (
                 <button key={c} type="button" role="radio" aria-checked={currency === c} onClick={() => chooseCurrency(c)}
                   className={`rounded-full px-4 py-1 font-medium ${currency === c ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-900'}`}>
-                  {c === 'gbp' ? '£ GBP' : '$ USD'}
+                  {CURRENCY_LABEL[c]}
                 </button>
               ))}
             </div>
