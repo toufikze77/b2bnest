@@ -1,81 +1,52 @@
 import { useEffect } from 'react';
+import { seoTags, type MetaTag, type SeoProps } from '@/lib/seoTags';
 
-interface SEOHeadProps {
-  title?: string;
-  description?: string;
-  keywords?: string;
-  canonical?: string;
-  canonicalUrl?: string;
-  ogImage?: string;
-  ogType?: string;
-  ogTitle?: string;
-  ogDescription?: string;
-  noIndex?: boolean;
+interface SEOHeadProps extends SeoProps {
   schemaMarkup?: any;
 }
 
-const SITE_URL = "https://www.b2bnest.online";
-
+// The tags themselves come from src/lib/seoTags.ts, which the build-time prerender also uses for the static HTML.
 const SEOHead = ({
-  title = "B2BNEST — Business Software for Small Businesses",
-  description = "CRM, projects, invoicing, finance and AI documents in one workspace. Every new account gets a 14-day free trial of all features; after 14 days you choose a plan.",
-  keywords = "business tools, CRM, project management, invoicing, small business software, business automation",
+  title,
+  description,
+  keywords,
   canonical,
   canonicalUrl,
-  ogImage = `${SITE_URL}/og-image.jpg`,
-  ogType = "website",
+  ogImage,
+  ogType,
   ogTitle,
   ogDescription,
   noIndex = false,
   schemaMarkup
 }: SEOHeadProps) => {
   useEffect(() => {
+    const tags = seoTags({ title, description, keywords, canonical, canonicalUrl, ogImage, ogType, ogTitle, ogDescription, noIndex }, window.location.pathname);
+
     // Update document title
-    document.title = title;
+    document.title = tags.title;
 
     // Update meta tags
-    const updateMetaTag = (name: string, content: string, property = false) => {
-      const attribute = property ? 'property' : 'name';
-      let meta = document.querySelector(`meta[${attribute}="${name}"]`);
+    const updateMetaTag = ({ attr, key, content }: MetaTag) => {
+      let meta = document.querySelector(`meta[${attr}="${key}"]`);
       if (!meta) {
         meta = document.createElement('meta');
-        meta.setAttribute(attribute, name);
+        meta.setAttribute(attr, key);
         document.head.appendChild(meta);
       }
       meta.setAttribute('content', content);
     };
 
-    // Basic meta tags
-    updateMetaTag('description', description);
-    updateMetaTag('keywords', keywords);
-    
-    if (noIndex) {
-      updateMetaTag('robots', 'noindex, nofollow');
-    } else {
-      updateMetaTag('robots', 'index, follow');
-    }
-
-    // Open Graph tags
-    updateMetaTag('og:title', ogTitle || title, true);
-    updateMetaTag('og:description', ogDescription || description, true);
-    updateMetaTag('og:type', ogType, true);
-    updateMetaTag('og:image', ogImage, true);
-    
-    // Twitter tags
-    updateMetaTag('twitter:title', ogTitle || title, true);
-    updateMetaTag('twitter:description', ogDescription || description, true);
-    updateMetaTag('twitter:image', ogImage, true);
+    // Basic, Open Graph and Twitter tags
+    tags.metas.forEach(updateMetaTag);
 
     // Canonical / social URL — always self-referencing for the current route
-    const routeUrl = `${SITE_URL}${window.location.pathname.replace(/\/+$/, '') || '/'}`;
-    const canonicalHref = canonicalUrl || canonical || routeUrl;
     let link = document.querySelector('link[rel="canonical"]');
     if (!link) {
       link = document.createElement('link');
       link.setAttribute('rel', 'canonical');
       document.head.appendChild(link);
     }
-    link.setAttribute('href', canonicalHref);
+    link.setAttribute('href', tags.canonical);
 
     // Schema markup
     if (schemaMarkup) {
@@ -90,8 +61,7 @@ const SEOHead = ({
 
     // Open Graph / Twitter URLs mirror the canonical so previews attribute
     // each route to itself instead of the homepage
-    updateMetaTag('og:url', canonicalHref, true);
-    updateMetaTag('twitter:url', canonicalHref, true);
+    tags.urlMetas.forEach(updateMetaTag);
   }, [title, description, keywords, canonical, canonicalUrl, ogImage, ogType, ogTitle, ogDescription, noIndex, schemaMarkup]);
 
   return null;

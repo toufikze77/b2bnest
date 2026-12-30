@@ -22,6 +22,8 @@ import { PRODUCT_SHOTS, tabShots, type ProductShot } from '@/lib/productShots';
 const WRAP = 'mx-auto max-w-[1200px]';
 const SECTION = 'px-4 py-20 sm:px-6 lg:px-8';
 const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
+/** Build-time prerender only (no window): closed FAQ panels are kept in the HTML, hidden, so their answers are there. */
+const PRERENDER_CLOSED_PANEL = typeof window === 'undefined' ? ({ forceMount: true, hidden: true } as const) : {};
 const LINK = 'font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 const SectionHead = ({ id, eyebrow, title, intro, center, light }: {
@@ -215,7 +217,10 @@ export const HomeFaq = () => (
         {HOME_FAQ.map((f, i) => (
           <AccordionItem key={f.q} value={`faq-${i}`}>
             <AccordionTrigger className="text-left text-base font-semibold">{f.q}</AccordionTrigger>
-            <AccordionContent className="text-base text-muted-foreground"><p data-testid="faq-answer">{f.a}</p></AccordionContent>
+            {/* The build-time prerender (no window) keeps each closed answer in the HTML as a closed panel (hidden until its
+                question is opened, as on the live page), so crawlers get the answers. In the browser the props are the
+                same as before. */}
+            <AccordionContent {...PRERENDER_CLOSED_PANEL} className="text-base text-muted-foreground"><p data-testid="faq-answer">{f.a}</p></AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>

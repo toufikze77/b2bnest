@@ -23,7 +23,8 @@ const ShareButton = ({
   variant = 'outline',
   size = 'default'
 }: ShareButtonProps) => {
-  const shareUrl = window.location.href;
+  // Read in the browser only: the build-time prerender (src/prerender/entry.tsx) renders this without a window.
+  const shareUrl = typeof window === 'undefined' ? '' : window.location.href;
   const encodedUrl = encodeURIComponent(shareUrl);
   const encodedTitle = encodeURIComponent(title);
   const encodedDescription = encodeURIComponent(description);

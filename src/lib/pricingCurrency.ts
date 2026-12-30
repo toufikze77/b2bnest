@@ -81,8 +81,13 @@ export function storeCurrency(currency: PriceCurrency): void {
   } catch { /* storage blocked or full */ }
 }
 
-/** The currency the Pricing page opens in: the remembered choice, else the browser default. */
-export const initialCurrency = (): PriceCurrency => readStoredCurrency() ?? defaultCurrencyFromBrowser();
+/**
+ * The currency the Pricing page opens in: the remembered choice, else the browser default. Without a browser (the
+ * build-time prerender, src/prerender/entry.tsx) it is always pounds: Node reports navigator.language "en-US", and the
+ * static page must show what a signed-out visitor sees in pounds.
+ */
+export const initialCurrency = (): PriceCurrency =>
+  typeof window === 'undefined' ? 'gbp' : readStoredCurrency() ?? defaultCurrencyFromBrowser();
 
 /** A plan's price in whole units of the currency. */
 export const planPrice = (

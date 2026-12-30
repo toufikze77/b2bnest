@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchProvider } from "@/contexts/SearchContext";
 import HeroSection from "@/components/HeroSection";
@@ -7,11 +7,13 @@ import AdvancedSEOSchema from "@/components/AdvancedSEOSchema";
 import Footer from "@/components/Footer";
 import AIDocumentAssistant from "@/components/AIDocumentAssistant";
 import { Button } from "@/components/ui/button";
-import { HOME_DESCRIPTION, HOME_TITLE, REPLACED_TOOLS, REPLACE_LINE, SIGN_UP_PATH } from "@/lib/homepage";
+import { REPLACED_TOOLS, REPLACE_LINE, SIGN_UP_PATH } from "@/lib/homepage";
+import { HOME_SEO } from "@/lib/pageSeo";
 import { cn } from "@/lib/utils";
+// Below the first screen: one lazy chunk (docs/homepage-rebuild/README.md), loaded before the first render when the
+// visitor opens "/" so the prerendered HTML is replaced in one step (src/lib/prerenderedRoutes.ts).
+import { HomeBelowFold } from "@/lib/prerenderedRoutes";
 
-// Below the first screen: one lazy chunk (docs/homepage-rebuild/README.md).
-const HomeBelowFold = lazy(() => import("@/components/home/HomeBelowFold"));
 
 const ReplaceStrip = () => (
   <section aria-labelledby="home-replace" className="border-y border-border bg-card px-4 py-10 sm:px-6 lg:px-8">
@@ -55,7 +57,7 @@ const IndexContent = () => {
 
   return (
     <div className="min-h-screen bg-background pb-16 sm:pb-0">
-      <SEOHead title={HOME_TITLE} description={HOME_DESCRIPTION} canonicalUrl="https://www.b2bnest.online/" />
+      <SEOHead {...HOME_SEO} />
       <AdvancedSEOSchema page="home" />
       <HeroSection ref={heroRef} />
       <ReplaceStrip />

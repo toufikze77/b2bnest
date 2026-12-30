@@ -3,17 +3,12 @@ import PricingPlans from '@/components/PricingPlans';
 import BusinessToolsSection from '@/components/BusinessToolsSection';
 import Footer from '@/components/Footer';
 import SEOHead from '@/components/SEOHead';
+import { PRICING_SEO } from '@/lib/pageSeo';
 
 const Pricing = () => {
   return (
     <>
-      <SEOHead
-        title="Pricing — Affordable Business Tool Plans | B2BNest"
-        description="Choose the right B2BNest plan for your business. Free tools, and paid plans from £19/month with CRM, projects, invoicing and AI."
-        canonicalUrl="https://www.b2bnest.online/pricing"
-        ogTitle="B2BNest Pricing — Plans from £19/month"
-        ogDescription="Transparent pricing for B2BNest's all-in-one business platform. Free tools and paid plans starting at £19/month."
-      />
+      <SEOHead {...PRICING_SEO} />
       <h1 className="sr-only">Choose the Right Plan for Your Business</h1>
       <PricingPlans />
       <BusinessToolsSection />

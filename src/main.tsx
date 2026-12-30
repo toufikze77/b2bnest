@@ -5,6 +5,7 @@ import { isChunkLoadError, reloadOnceForNewVersion } from './lib/lazyPage'
 import './index.css'
 import { toast as sonnerToast } from 'sonner'
 import { installSonnerDemoMapping } from './lib/demoMode'
+import { preloadPrerendered } from './lib/prerenderedRoutes'
 
 // Demo read-only: sonner failure toasts caused by the demo guard say so (src/lib/demoMode.ts).
 installSonnerDemoMapping(sonnerToast);
@@ -16,7 +17,8 @@ if ('missing' in supabaseConfig) {
   console.error(`B2BNEST can't start: missing ${supabaseConfig.missing.join(' and ')} in this build.`);
   root.render(<MissingConfigScreen />);
 } else {
-  import('./App.tsx').then(({ default: App }) => root.render(<App />)).catch((error) => {
+  // On a prerendered page (/, /pricing) its lazy parts load first, so the app replaces the static HTML in one step.
+  Promise.all([import('./App.tsx'), preloadPrerendered(window.location.pathname)]).then(([{ default: App }]) => root.render(<App />)).catch((error) => {
     // A tab left open across a deployment: fetch the new version once, otherwise say so instead of a blank page.
     if (isChunkLoadError(error) && reloadOnceForNewVersion()) return;
     console.error('B2BNEST could not start:', error);
