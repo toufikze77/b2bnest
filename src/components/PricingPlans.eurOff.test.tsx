@@ -1,9 +1,11 @@
-// EUR_PRICING_ENABLED is off (dormant, the real switch, no mock): no € anywhere on the Pricing page.
+// If EUR_PRICING_ENABLED is ever turned off again (mocked here; the real switch is on since 30 Dec 2026): no € anywhere
+// on the Pricing page.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const invoke = vi.fn(async () => ({ data: { url: null }, error: null }));
+vi.mock('@/lib/plans', async () => ({ ...(await vi.importActual<object>('@/lib/plans')), USD_PRICING_ENABLED: true, EUR_PRICING_ENABLED: false }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u', email: 'u@t.test' } }) }));
 vi.mock('@/hooks/useSubscription', () => ({ useSubscription: () => ({ subscribed: false, subscription_tier: 'free', access: { state: 'trial_ended', daysLeft: 0 } }) }));
 vi.mock('@/hooks/useBillingStatus', () => ({ useBillingStatus: () => ({ status: null }), poundsText: (p: number) => `£${p / 100}` }));
@@ -18,11 +20,11 @@ const browser = (language: string, timeZone: string) => {
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone } as Intl.ResolvedDateTimeFormatOptions);
 };
 
-describe('Pricing page with euro pricing off (dormant)', () => {
+describe('Pricing page with euro pricing off', () => {
   beforeEach(() => { invoke.mockClear(); window.localStorage.clear(); });
   afterEach(() => vi.restoreAllMocks());
 
-  it('the switch is off', () => expect(EUR_PRICING_ENABLED).toBe(false));
+  it('the mocked switch is off', () => expect(EUR_PRICING_ENABLED).toBe(false));
 
   it('the currency switch is £ / $ only, even for a German browser with euros remembered; pounds shown, no €', () => {
     browser('de-DE', 'Europe/Berlin');

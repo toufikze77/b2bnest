@@ -264,8 +264,8 @@ Deno.test("index.ts passes the tax switch only from STRIPE_AUTOMATIC_TAX via aut
 });
 
 // Euro prices (owner decision 30 Dec 2026): dormant. The server refuses EUR until its own switch is on.
-Deno.test("EUR is refused with 400 currency_not_available while the EUR switch is off (the default); nothing touched", async () => {
-  const { f, d } = deps();
+Deno.test("EUR is refused with 400 currency_not_available if the EUR switch is turned off; nothing touched", async () => {
+  const { f, d } = deps([], { eurEnabled: false });
   const r = await startCheckout(user, { planId: "professional", currency: "eur" }, ORIGIN, d);
   assertEquals([r.status, r.body.error, r.body.message], [400, "currency_not_available", "Prices in euros aren't available yet. Nothing has been charged."]);
   assertEquals([f.writes.length, f.reads.length], [0, 0]);
@@ -303,8 +303,8 @@ Deno.test("a customer already billed in EUR stays in EUR whatever is asked; GBP 
   }
 });
 
-Deno.test("EUR history while the EUR switch is off: refused (not switched to GBP), with the EUR message", async () => {
-  const { f, d } = deps([ana({ currency: "eur" })]);
+Deno.test("EUR history if the EUR switch is turned off: refused (not switched to GBP), with the EUR message", async () => {
+  const { f, d } = deps([ana({ currency: "eur" })], { eurEnabled: false });
   const r = await startCheckout(user, { planId: "starter" }, ORIGIN, d);
   assertEquals([r.status, r.body.error, r.body.currency, r.body.currencyLocked], [400, "currency_not_available", "eur", true]);
   assertEquals(r.body.message, "Prices in euros aren't available yet. Nothing has been charged.");
@@ -316,4 +316,13 @@ Deno.test("a missing EUR price in Stripe: 503 plan_not_available, no session, no
   const r = await startCheckout(user, { planId: "professional", currency: "eur" }, ORIGIN, eur.d);
   assertEquals([r.status, r.body.error, r.body.currency], [503, "plan_not_available", "eur"]);
   assertEquals(sessionCreates(eur.f), []);
+});
+
+// The live server switch (on since 30 Dec 2026): EUR is on sale with no override.
+Deno.test("EUR with the real server switch (on): checkout for the EUR price, Adaptive Pricing off", async () => {
+  const { f, d } = deps();
+  const r = await startCheckout(user, { planId: "starter", currency: "eur" }, ORIGIN, d);
+  assertEquals([r.status, r.body.currency, r.body.currencyLocked], [200, "eur", false]);
+  assertEquals(sessionCreates(f)[0].params.line_items, [{ price: "price_b2bnest_starter_monthly_eur", quantity: 1 }]);
+  assertEquals(sessionCreates(f)[0].params.adaptive_pricing, { enabled: false });
 });

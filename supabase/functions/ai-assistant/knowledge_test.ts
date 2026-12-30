@@ -163,34 +163,36 @@ Deno.test("HMRC P6: submission is to the test environment only, recorded permane
 
 // US dollar pricing is live: the plans section lists both currencies from the catalogue.
 const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US")}`;
-Deno.test("plans section: GBP and USD for every plan from the catalogue; the currency stays; own prices note kept", async () => {
+const euro = (c: number) => `€${(c / 100).toLocaleString("en-IE")}`;
+Deno.test("plans section: GBP, USD and EUR for every plan from the catalogue; the currency stays; own prices note kept", async () => {
   const { plansSection } = await import("./knowledge.ts");
   for (const p of plans) {
     const line = text.split("\n").find((l) => l.startsWith(`- ${p.name}:`))!;
-    assert(line.includes(`(in US dollars: ${dollars(p.usdPrices.month.amount)} a month or ${dollars(p.usdPrices.year.amount)} a year)`), line);
+    assert(line.includes(`(in US dollars: ${dollars(p.usdPrices.month.amount)} a month or ${dollars(p.usdPrices.year.amount)} a year; in euros: ${euro(p.eurPrices.month.amount)} a month or ${euro(p.eurPrices.year.amount)} a year)`), line);
     assertEquals([p.prices.year.amount, p.usdPrices.year.amount], [p.prices.month.amount * 10, p.usdPrices.month.amount * 10]);
   }
   const found = text.match(/\$[\d,.]+/g) ?? [];
   const allowed = new Set(plans.flatMap((p) => [dollars(p.usdPrices.month.amount), dollars(p.usdPrices.year.amount)]));
   for (const f of found) assert(allowed.has(f), `dollar price not in the catalogue: ${f}`);
-  assert(text.includes("## PLANS AND PRICES (GBP AND USD)"));
-  assert(text.includes("Plans are available in GBP (£) or US dollars ($)"));
+  assert(text.includes("## PLANS AND PRICES (GBP, USD AND EUR)"));
+  assert(text.includes("Plans are available in GBP (£), US dollars ($) or euros (€)"));
   assert(text.includes("a subscription stays in the currency it started in"));
   assert(!/billed in GBP/.test(text));
   assert(plansSection({ country: "US", usState: "TX" }).includes("they say nothing about the currency the company itself trades in"));
 });
 
-// Euro prices (dormant): the assistants say nothing about euros until EUR_PRICING_ENABLED is on, then list them.
+// Euro prices (on since 30 Dec 2026): the assistants list them; with the switch off they would say nothing about euros.
 import { payableCurrenciesText, plansSection } from "./knowledge.ts";
 import { EUR_PRICING_ENABLED } from "../_shared/plans.ts";
-Deno.test("euros: off today, so the plans section and currency line are unchanged and never mention euros", () => {
-  assertEquals(EUR_PRICING_ENABLED, false);
-  const today = plansSection();
-  assert(today.startsWith("## PLANS AND PRICES (GBP AND USD)"));
-  assert(today.includes("- Plans are available in GBP (£) or US dollars ($)."));
-  assert(!/€|\bEUR\b|euro/i.test(today), "no euros while dormant");
-  assertEquals(payableCurrenciesText(), "GBP (£) or US dollars ($)");
-  assertEquals(plansSection(undefined, false), today);
+Deno.test("euros: on, so the default plans section names euros; with the switch off it never mentions them", () => {
+  assertEquals(EUR_PRICING_ENABLED, true);
+  assertEquals(plansSection(), plansSection(undefined, true));
+  assertEquals(payableCurrenciesText(), "GBP (£), US dollars ($) or euros (€)");
+  const off = plansSection(undefined, false);
+  assert(off.startsWith("## PLANS AND PRICES (GBP AND USD)"));
+  assert(off.includes("- Plans are available in GBP (£) or US dollars ($)."));
+  assert(!/€|\bEUR\b|euro/i.test(off), "no euros while off");
+  assertEquals(payableCurrenciesText(false), "GBP (£) or US dollars ($)");
 });
 
 Deno.test("euros on: every plan's EUR prices from the catalogue, and the three currencies named", () => {

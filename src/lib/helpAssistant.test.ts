@@ -17,10 +17,10 @@ describe('Phase 39: top-ups and the free tier', () => {
   });
 });
 
-describe('currency questions (US dollar pricing is live)', () => {
+describe('currency questions (US dollar and euro pricing are live)', () => {
   const SUGGESTIONS = ['What plans do you offer?', 'Is there a free trial?'];
 
-  it.each(['Can I pay in dollars', 'do you accept USD', 'which currency are prices in', 'How much in dollars?', 'Can I pay in pounds sterling?', 'Do you take GBP?'])(
+  it.each(['Can I pay in dollars', 'do you accept USD', 'which currency are prices in', 'How much in dollars?', 'Can I pay in pounds sterling?', 'Do you take GBP?', 'can I pay in euros', 'Do you accept EUR?', 'Are prices in €?'])(
     '"%s" → the shared currency answer, the Pricing page and two suggestions',
     (question) => {
       const a = answerQuestion(question);
@@ -30,12 +30,12 @@ describe('currency questions (US dollar pricing is live)', () => {
     },
   );
 
-  it.each(['can I pay in euros', 'Do you accept EUR?', 'Can I pay in yen?', 'Can I pay in Canadian dollars?', 'Are prices in €?'])(
-    '"%s" → says plainly: pounds and US dollars only',
+  it.each(['Can I pay in yen?', 'Can I pay in Canadian dollars?', 'Do you take Swiss francs?'])(
+    '"%s" → says plainly: pounds, US dollars and euros only',
     (question) => {
       const a = answerQuestion(question);
       expect(a.text).toBe(OTHER_CURRENCY_ANSWER);
-      expect(a.text).toMatch(/^Plans are available in pounds \(GBP\) and US dollars \(USD\) only, not in other currencies\./);
+      expect(a.text).toMatch(/^Plans are available in pounds \(GBP\), US dollars \(USD\) and euros \(EUR\) only, not in other currencies\./);
       expect(a.text).toContain(CURRENCY_FAQ_ANSWER);
       expect(a.links).toEqual([PRICING_LINK]);
       expect(a.suggestions).toEqual(SUGGESTIONS);

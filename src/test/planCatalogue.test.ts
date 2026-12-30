@@ -161,8 +161,8 @@ describe('US dollar prices', () => {
   });
 });
 
-// Euro prices (owner decision 30 Dec 2026): dormant until the owner turns BOTH EUR switches on, after the Stripe prices
-// and the database step (docs/phase11b/README.md, "Euro prices").
+// Euro prices (owner decision 30 Dec 2026): both EUR switches on since 30 Dec 2026, after the six Stripe EUR prices and
+// the euro SQL (docs/phase11b/README.md, "Euro prices").
 describe('euro prices', () => {
   it('the owner decisions: €22/€220, €69/€690, €104/€1,040, annual = 10 x monthly; GBP and USD unchanged', () => {
     expect(PLANS.map((p) => [p.name, p.eurMonthly, p.eurAnnual, p.usdMonthly, p.usdAnnual, p.monthly, p.annual])).toEqual([
@@ -186,8 +186,8 @@ describe('euro prices', () => {
     }
   });
 
-  it('both EUR switches are off (dormant), and they always match', () => {
-    expect(EUR_PRICING_ENABLED).toBe(false);
+  it('both EUR switches are on (euro prices live since 30 Dec 2026), and they always match', () => {
+    expect(EUR_PRICING_ENABLED).toBe(true);
     expect(SERVER_EUR_PRICING_ENABLED).toBe(EUR_PRICING_ENABLED);
   });
 

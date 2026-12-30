@@ -34,7 +34,7 @@ Deno.test("US: no HMRC or VAT sections, sales tax as an estimate, every state ra
     assertEquals(Number(m[2]), US_STATE_RATES.find((s) => s.code === m[1])!.rate, l);
   }
   for (const l of section.split("\n").filter((x) => !rateLines.includes(x))) assertEquals(/\d%/.test(l), false, l);
-  assert(us.includes("The £ and $ amounts above are B2BNEST's own plan prices only"));
+  assert(us.includes("The £, $ and € amounts above are B2BNEST's own plan prices only"));
   assert(!us.includes("billed in GBP"));
   assert(us.includes("no US payroll or payroll tax tools"));
   assert(us.includes("US Business Setup Checklist") === false && us.includes("Its Business Setup Checklist is the US one"));

@@ -8,14 +8,15 @@ import { PLANS } from '@/lib/plans';
 afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear(); });
 
 describe('default currency from the browser only', () => {
-  it('a US language region or an America/ time zone gives USD; everything else GBP', () => {
+  it('a US language region or an America/ time zone gives USD; an EU/EEA region EUR (on since 30 Dec 2026); everything else GBP', () => {
     expect(defaultCurrencyFromBrowser('en-US', 'Europe/London')).toBe('usd');
     expect(defaultCurrencyFromBrowser('es-US', 'Europe/Madrid')).toBe('usd');
     expect(defaultCurrencyFromBrowser('en-GB', 'America/New_York')).toBe('usd');
     expect(defaultCurrencyFromBrowser('fr-CA', 'America/Toronto')).toBe('usd');
     expect(defaultCurrencyFromBrowser('en-GB', 'Europe/London')).toBe('gbp');
     expect(defaultCurrencyFromBrowser('en', 'Asia/Tokyo')).toBe('gbp');
-    expect(defaultCurrencyFromBrowser('de-DE', 'Europe/Berlin')).toBe('gbp');
+    expect(defaultCurrencyFromBrowser('de-DE', 'Europe/Berlin')).toBe('eur');
+    expect(defaultCurrencyFromBrowser('de-DE', 'Europe/Berlin', false)).toBe('gbp');
     expect(defaultCurrencyFromBrowser(null, null)).toBe('gbp');
     expect(defaultCurrencyFromBrowser('', '')).toBe('gbp');
     expect(defaultCurrencyFromBrowser('not a tag!!', 'Australia/Sydney')).toBe('gbp');
@@ -48,7 +49,7 @@ describe('remembering the choice', () => {
   });
 
   it('a junk or empty stored value is ignored', () => {
-    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'eur');
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'jpy');
     expect(readStoredCurrency()).toBeNull();
     window.localStorage.setItem(CURRENCY_STORAGE_KEY, '');
     expect(readStoredCurrency()).toBeNull();
