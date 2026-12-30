@@ -1,5 +1,5 @@
 import { PLANS, type Plan, limitText, aiCreditsText, SEAT_LIMITS_NOTE } from '@/lib/plans';
-import { formatPlanPrice } from '@/lib/pricingCurrency';
+import { CURRENCY_FAQ_ANSWER, formatPlanPrice } from '@/lib/pricingCurrency';
 
 /**
  * The homepage help assistant. It is NOT an AI: it matches keywords against a short list of questions and
@@ -53,6 +53,16 @@ export const UNKNOWN_ANSWER: HelpAnswer = {
 
 const has = (text: string, words: string[]) => words.some((w) => text.includes(w));
 
+/**
+ * Currencies B2BNEST does NOT offer, matched as whole words (so "eur" never matches "Europe"). Checked before "dollar",
+ * so "Canadian dollars" is a currency we don't offer, not US dollars.
+ */
+const OTHER_CURRENCY = /\b(euros?|eur|yen|jpy|yuan|cny|rmb|rupees?|inr|francs?|chf|kron[ae]|krona|sek|nok|dkk|zloty|pln|pesos?|mxn|rand|zar|cad|aud|nzd|sgd|hkd|canadian dollars?|australian dollars?|new zealand dollars?|singapore dollars?|hong kong dollars?)\b|€/;
+/** Questions about which currency B2BNEST's plans can be paid in. Short codes are whole words only. */
+const CURRENCY_QUESTION = /\b(dollars?|usd|us dollars?|gbp|pounds?|sterling|currency|currencies)\b|\bpay in\b|which currency/;
+
+export const OTHER_CURRENCY_ANSWER = `Plans are available in pounds (GBP) and US dollars (USD) only, not in other currencies. ${CURRENCY_FAQ_ANSWER}`;
+
 export const TOPUPS_ANSWER = 'Top-ups are not available yet.';
 export const FREE_TIER_ANSWER = 'The free Business Tools (ROI Calculator, Goal Tracker, Customer Survey Builder, Cost Calculator, Setup Checklist, Compliance Checker, Best Practices Guide and more) work without an account, and stay free after a trial ends. With a free account you can save your work in them and see it on any device. Everything else needs a plan.';
 
@@ -75,6 +85,16 @@ export function answerQuestion(input: string): HelpAnswer {
       text: FREE_TIER_ANSWER,
       links: [PRICING_LINK],
       suggestions: ['Is there a free trial?', 'What plans do you offer?'],
+    };
+  }
+
+  // US dollar pricing is live: "which currency", "pay in dollars", "how much in USD?" get the shared currency answer
+  // (src/lib/pricingCurrency.ts), before the plan and generic price rules. A currency we don't offer gets a plain "only".
+  if (CURRENCY_QUESTION.test(q) || OTHER_CURRENCY.test(q)) {
+    return {
+      text: OTHER_CURRENCY.test(q) ? OTHER_CURRENCY_ANSWER : CURRENCY_FAQ_ANSWER,
+      links: [PRICING_LINK],
+      suggestions: ['What plans do you offer?', 'Is there a free trial?'],
     };
   }
 
