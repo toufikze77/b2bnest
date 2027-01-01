@@ -325,6 +325,8 @@ const SEEDS: Seed[] = [
     type: 'board',
     tags: ['sales', 'pipeline', 'deals', 'forecast', 'revenue'],
     created: '2026-07-20',
+    // Every task starts as to do: its later groups (e.g. Done, Closed, Paid, Resolved) are stages, not finished work.
+    startStatus: 'todo',
     boards: [
       [
         'Sales Pipeline',
@@ -788,6 +790,8 @@ const SEEDS: Seed[] = [
     tags: ['project', 'tasks', 'simple', 'planning', 'team'],
     featured: true,
     created: '2026-08-08',
+    // Every task starts as to do: its later groups (e.g. Done, Closed, Paid, Resolved) are stages, not finished work.
+    startStatus: 'todo',
     boards: [
       [
         'Project Board',
@@ -1047,6 +1051,8 @@ const SEEDS: Seed[] = [
     type: 'board',
     tags: ['invoice', 'billing', 'payments', 'cash', 'finance'],
     created: '2026-07-13',
+    // Every task starts as to do: its later groups (e.g. Done, Closed, Paid, Resolved) are stages, not finished work.
+    startStatus: 'todo',
     boards: [
       [
         'Invoices',
@@ -1335,6 +1341,8 @@ const SEEDS: Seed[] = [
     tags: ['support', 'tickets', 'helpdesk', 'customer', 'sla'],
     ai: ['AI-drafted first replies from the AI Assistant', 'AI ticket categorisation suggestions'],
     created: '2026-08-07',
+    // Every task starts as to do: its later groups (e.g. Done, Closed, Paid, Resolved) are stages, not finished work.
+    startStatus: 'todo',
     boards: [
       [
         'Ticket Queue',

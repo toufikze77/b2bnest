@@ -4,7 +4,7 @@ import { FilterBar } from '@/components/data/FilterBar';
 import { PriorityBadge, StatusBadge } from '@/components/data/StatusBadge';
 import { NoResults } from '@/components/ui/states';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ChevronLeft, ChevronRight, Info, Loader2, LayoutGrid } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveOrganization } from '@/contexts/OrganizationContext';
@@ -14,10 +14,12 @@ import { toast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import { resolveView, statusLabelsFor, TASK_STATUS_KEYS } from '@/lib/templateKind';
 import { BoardColumn, buildColumns, contextKey, groupTasks } from '@/lib/workspaceBoard';
+import { DONE_TEXT, confirmText, runWorkspaceAction, workspaceState, type WorkspaceAction } from '@/lib/workspaceLifecycle';
 
 interface Board {
   id: string; name: string; color: string | null; index: number;
   columns: string[]; views: string[]; statuses: string[]; groups: string[]; workspaceName: string;
+  archived_at: string | null; deleted_at: string | null;
 }
 interface Task {
   id: string; title: string; status: string; priority: string;
@@ -43,7 +45,7 @@ export default function WorkspaceView() {
     if (!organizationId || !workspaceId) return;
     supabase
       .from('projects')
-      .select('id, name, color, custom_fields')
+      .select('id, name, color, custom_fields, archived_at, deleted_at')
       .eq('organization_id', organizationId)
       .eq('custom_fields->workspace->>id', workspaceId)
       .then(({ data, error }) => {
@@ -57,6 +59,7 @@ export default function WorkspaceView() {
             workspaceName: cf.workspace?.name ?? 'Workspace',
             columns: cf.board_columns ?? [], views: cf.board_views ?? [],
             statuses: cf.board_statuses ?? [], groups: cf.board_groups ?? [],
+            archived_at: p.archived_at ?? null, deleted_at: p.deleted_at ?? null,
           } as Board;
         }).sort((a, b) => a.index - b.index);
         setBoardsState({ key: boardsKey, data: list, error: null });
@@ -141,6 +144,24 @@ export default function WorkspaceView() {
     (!q.trim() || t.title.toLowerCase().includes(q.trim().toLowerCase())) && (prio === 'all' || t.priority === prio)), [tasks, q, prio]);
   const filterCount = (q.trim() ? 1 : 0) + (prio !== 'all' ? 1 : 0);
 
+  // Archive / Trash / Restore apply to every board of this workspace together (src/lib/workspaceLifecycle.ts).
+  const navigate = useNavigate();
+  const [acting, setActing] = useState(false);
+  const wsState = boards?.length ? workspaceState(boards) : 'active';
+  const act = async (action: WorkspaceAction) => {
+    if (!organizationId || !workspaceId || !boards?.length) return;
+    const ws = { id: workspaceId, name: boards[0].workspaceName, organizationId, boards };
+    const question = confirmText(action, ws);
+    if (question && !window.confirm(question)) return;
+    setActing(true);
+    const result = await runWorkspaceAction(action, ws);
+    setActing(false);
+    if (!result.ok) { toast({ title: 'Not changed', description: result.message ?? undefined, variant: 'destructive' }); return; }
+    toast({ title: DONE_TEXT[action], description: ws.name });
+    if (action === 'archive' || action === 'trash') { navigate('/workspaces'); return; }
+    setBoardsNonce((n) => n + 1);
+  };
+
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params); next.set(key, value); setParams(next, { replace: key === 'view' });
   };
@@ -170,6 +191,12 @@ export default function WorkspaceView() {
             <LayoutGrid className="h-5 w-5 text-primary" />{board.workspaceName}
           </h1>
           <p className="text-xs text-muted-foreground">{organization?.name}</p>
+          {wsState === 'active' && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={acting} onClick={() => act('archive')}>Archive</Button>
+              <Button size="sm" variant="outline" disabled={acting} onClick={() => act('trash')}>Move to Trash</Button>
+            </div>
+          )}
         </div>
         <nav aria-label="Boards" className="flex gap-1 overflow-x-auto px-2 pb-3 md:flex-col md:overflow-visible">
           {boards.map((b) => (
@@ -190,6 +217,13 @@ export default function WorkspaceView() {
       </aside>
 
       <section className="min-w-0 flex-1 p-4 md:p-6">
+        {wsState !== 'active' && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm text-foreground">
+            <Info className="h-4 w-4 text-muted-foreground" />
+            <span>{wsState === 'trash' ? 'This workspace is in Trash.' : 'This workspace is archived.'} It is hidden from your lists until you restore it.</span>
+            <Button size="sm" variant="outline" disabled={acting} onClick={() => act('restore')}>Restore</Button>
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold text-foreground">{board.name}</h2>
           <Button variant="outline" size="sm" asChild>

@@ -98,9 +98,22 @@ describe('Marketing Plan template (added 1 January 2027)', () => {
     expect(new Set(statuses)).toEqual(new Set(['todo']));
   });
 
+  it.each([
+    ['simple-project', 'Done'], ['sales-pipeline', 'Closed'], ['invoice-tracking', 'Paid'], ['support-tickets', 'Resolved'],
+  ])('%s starts every task as to do, including its "%s" group', (slug, lastGroup) => {
+    const o = BUILT_IN_TEMPLATES.find((x) => x.slug === slug)!;
+    const groups = o.boards.flatMap((b) => b.groups);
+    expect(groups.at(-1)!.name).toBe(lastGroup);
+    const statuses = groups.flatMap((g) => g.tasks.map((k) => k.status));
+    expect(statuses.length).toBeGreaterThan(0);
+    expect(new Set(statuses)).toEqual(new Set(['todo']));
+  });
+
   it('every other built-in still starts its tasks by group position (todo, todo, in-progress, review, done)', () => {
     const byGroup = ['todo', 'todo', 'in-progress', 'review', 'done'];
-    const others = BUILT_IN_TEMPLATES.filter((x) => x.slug !== 'marketing-plan');
+    const START_AS_TODO = ['marketing-plan', 'simple-project', 'sales-pipeline', 'invoice-tracking', 'support-tickets'];
+    expect(BUILT_IN_TEMPLATES.filter((x) => x.slug !== 'marketing-plan' && START_AS_TODO.includes(x.slug))).toHaveLength(4);
+    const others = BUILT_IN_TEMPLATES.filter((x) => !START_AS_TODO.includes(x.slug));
     expect(others.length).toBeGreaterThan(0);
     for (const o of others) for (const b of o.boards) b.groups.forEach((g, i) => {
       for (const k of g.tasks) expect(k.status, `${o.slug} / ${g.name}`).toBe(byGroup[Math.min(i, byGroup.length - 1)]);
