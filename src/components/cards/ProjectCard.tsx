@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { CalendarIcon, User, Users, Edit, MoreHorizontal, Trash2, Share2, RotateCcw, XCircle, Archive, ArchiveRestore } from 'lucide-react';
 import { format } from 'date-fns';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface ProjectCardProps {
   project: {
@@ -18,6 +19,11 @@ interface ProjectCardProps {
     team_members: string[];
     color?: string;
   };
+  /** The template this project was created from, shown as a small badge. */
+  templateName?: string | null;
+  /** When set, the card shows a tick box for bulk actions. */
+  selected?: boolean;
+  onSelectChange?: (selected: boolean) => void;
   isTrashed?: boolean;
   isArchived?: boolean;
   onEdit?: (project: any) => void;
@@ -30,7 +36,7 @@ interface ProjectCardProps {
   onUnarchive?: (project: any) => void;
 }
 
-export default function ProjectCard({ project, isTrashed, isArchived, onEdit, onClick, onDelete, onShare, onRestore, onPermanentDelete, onArchive, onUnarchive }: ProjectCardProps) {
+export default function ProjectCard({ project, templateName, selected, onSelectChange, isTrashed, isArchived, onEdit, onClick, onDelete, onShare, onRestore, onPermanentDelete, onArchive, onUnarchive }: ProjectCardProps) {
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'active': return 'bg-green-100 text-green-800 border-green-200';
@@ -44,13 +50,27 @@ export default function ProjectCard({ project, isTrashed, isArchived, onEdit, on
   const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
-    <Card className={`hover:shadow-lg transition-all ${(isTrashed || isArchived) ? 'opacity-70' : 'cursor-pointer'}`} onClick={() => !isTrashed && !isArchived && onClick?.(project)}>
+    <Card data-testid="project-card" className={`hover:shadow-lg transition-all ${(isTrashed || isArchived) ? 'opacity-70' : 'cursor-pointer'} ${selected ? 'ring-2 ring-primary' : ''}`} onClick={() => !isTrashed && !isArchived && onClick?.(project)}>
       <CardContent className="p-6">
         <div className="flex items-start justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className={`w-4 h-4 rounded ${project.color || 'bg-blue-500'}`} />
-            <div>
+          <div className="flex items-center gap-3 min-w-0">
+            {onSelectChange && (
+              <span onClick={stop} className="flex items-center">
+                <Checkbox
+                  checked={!!selected}
+                  onCheckedChange={(v) => onSelectChange(v === true)}
+                  aria-label={`Select ${project.name}`}
+                />
+              </span>
+            )}
+            <div className={`w-4 h-4 shrink-0 rounded ${project.color || 'bg-blue-500'}`} />
+            <div className="min-w-0">
               <h4 className="font-semibold">{project.name}</h4>
+              {templateName && (
+                <span data-testid="template-badge" className="mt-0.5 inline-block rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                  From template: {templateName}
+                </span>
+              )}
               <p className="text-sm text-muted-foreground">{project.description}</p>
             </div>
           </div>
@@ -58,7 +78,7 @@ export default function ProjectCard({ project, isTrashed, isArchived, onEdit, on
             <Badge className={getStatusColor(project.status)}>{project.status}</Badge>
             <DropdownMenu>
               <DropdownMenuTrigger asChild onClick={stop}>
-                <Button variant="ghost" size="icon" className="h-8 w-8">
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${project.name}`}>
                   <MoreHorizontal className="w-4 h-4" />
                 </Button>
               </DropdownMenuTrigger>

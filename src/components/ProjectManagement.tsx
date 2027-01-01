@@ -30,7 +30,6 @@ import ShareProjectDialog from './ShareProjectDialog';
 import ProjectTimeTracker from './ProjectTimeTracker';
 import ProjectActivityTimeline from './ProjectActivityTimeline';
 import StatsCard from './cards/StatsCard';
-import ProjectCard from './cards/ProjectCard';
 import JiraTaskView from './JiraTaskView';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal as TaskMenuIcon, Pencil as EditIcon } from 'lucide-react';
@@ -109,7 +108,11 @@ import { ViewSwitcher } from '@/components/work/ViewSwitcher';
 import { WorkFilterBar, useWorkFilters } from '@/components/work/WorkFilterBar';
 import { TaskListView } from '@/components/work/TaskListView';
 import { applyWorkFilters } from '@/lib/workFilters';
-import { PM_VIEWS, PmView, normalizePmParams, readPmProject, readPmTab, writePmProject, writePmTab } from '@/lib/pmView';
+import { PM_VIEWS, PmView, allTasksParams, normalizePmParams, projectViewParams, projectsHomeParams, readPmMode, readPmProject, readPmTab, writePmProject, writePmTab } from '@/lib/pmView';
+import ProjectsLanding, { PmSectionNav, type LandingProject } from '@/components/projects/ProjectsLanding';
+import { ProjectChip } from '@/components/work/ProjectChip';
+import { runProjectAction, type ProjectAction } from '@/lib/projectBulk';
+import { taskSecondaryLine, templateNameOf } from '@/lib/taskDisplay';
 
 // Enhanced interfaces
 interface Task {
@@ -133,6 +136,8 @@ interface Task {
   dependencies?: string[];
   progress?: number;
   archived_at?: string | null;
+  /** The task's project is archived or in Trash: hidden from All tasks unless "Show archived" is on. */
+  projectHidden?: boolean;
 }
 
 interface Subtask {
@@ -312,6 +317,9 @@ const ProjectManagement = () => {
   // URL is the single source of truth for the view/tab and selected project (see src/lib/pmView.ts).
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = readPmTab(searchParams);
+  // Which page: the project list (landing), one project, or All tasks (see readPmMode).
+  const pageMode = readPmMode(searchParams);
+  const [showArchivedProjectTasks, setShowArchivedProjectTasks] = useState(false);
   const activeView: PmView = (PM_VIEWS as readonly string[]).includes(activeTab) ? (activeTab as PmView) : 'kanban';
   // Skip no-op writes: tab triggers fire on both mousedown and focus, which would add duplicate history entries.
   const setActiveTab = (tab: string) => {
@@ -858,42 +866,33 @@ const ProjectManagement = () => {
     setShowShareProject(true);
   };
 
-  const handleSoftDeleteProject = async (proj: any) => {
-    if (!confirm(`Move "${proj.name}" to Trash? You can restore it later.`)) return;
-    const { error } = await supabase.from('projects').update({ deleted_at: new Date().toISOString() } as any).eq('id', proj.id);
-    if (error) { toast({ title: 'Delete failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Moved to Trash', description: proj.name });
+  // One project at a time, through the same code as the bulk bar: a refusal (permissions, demo account) is reported.
+  const runSingleProjectAction = async (action: ProjectAction, proj: { id: string; name: string }, doneTitle: string) => {
+    const result = await runProjectAction(action, [proj.id]);
+    if (result.refused) {
+      toast({ title: 'Not changed', description: result.message ?? undefined, variant: 'destructive' });
+      return;
+    }
+    toast({ title: doneTitle, description: proj.name });
     await loadProjects();
+    await loadTasks();
   };
 
-  const handleRestoreProject = async (proj: any) => {
-    const { error } = await supabase.from('projects').update({ deleted_at: null } as any).eq('id', proj.id);
-    if (error) { toast({ title: 'Restore failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Project restored', description: proj.name });
-    await loadProjects();
+  const handleSoftDeleteProject = async (proj: any) => {
+    if (!confirm(`Move "${proj.name}" to Trash? You can restore it later.`)) return;
+    await runSingleProjectAction('trash', proj, 'Moved to Trash');
   };
+
+  const handleRestoreProject = (proj: any) => runSingleProjectAction('restore', proj, 'Project restored');
 
   const handlePermanentDeleteProject = async (proj: any) => {
     if (!confirm(`Permanently delete "${proj.name}"? This cannot be undone.`)) return;
-    const { error } = await supabase.from('projects').delete().eq('id', proj.id);
-    if (error) { toast({ title: 'Delete failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Project deleted permanently' });
-    await loadProjects();
+    await runSingleProjectAction('delete', proj, 'Project deleted permanently');
   };
 
-  const handleArchiveProject = async (proj: any) => {
-    const { error } = await supabase.from('projects').update({ archived_at: new Date().toISOString() } as any).eq('id', proj.id);
-    if (error) { toast({ title: 'Archive failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Project archived', description: proj.name });
-    await loadProjects();
-  };
+  const handleArchiveProject = (proj: any) => runSingleProjectAction('archive', proj, 'Project archived');
 
-  const handleUnarchiveProject = async (proj: any) => {
-    const { error } = await supabase.from('projects').update({ archived_at: null } as any).eq('id', proj.id);
-    if (error) { toast({ title: 'Unarchive failed', description: error.message, variant: 'destructive' }); return; }
-    toast({ title: 'Project unarchived', description: proj.name });
-    await loadProjects();
-  };
+  const handleUnarchiveProject = (proj: any) => runSingleProjectAction('unarchive', proj, 'Project unarchived');
 
   const loadTasks = async () => {
     const key = orgRef.current;
@@ -902,7 +901,7 @@ const ProjectManagement = () => {
         .from('todos')
         .select(`
           *,
-          projects!left(id, name)
+          projects!left(id, name, archived_at, deleted_at)
         `);
       if (organizationId && user) {
         query = query.or(`organization_id.eq.${organizationId},and(organization_id.is.null,user_id.eq.${user.id})`);
@@ -947,6 +946,7 @@ const ProjectManagement = () => {
             progress: 0,
             comments: [],
             archived_at: todo.archived_at || null,
+            projectHidden: !!(todo.projects?.archived_at || todo.projects?.deleted_at),
           } as Task;
         }));
         if (key !== orgRef.current) return; // stale response from a previous company
@@ -1188,8 +1188,31 @@ const ProjectManagement = () => {
   const statusColumns = selectedProjectDetails?.customColumns || DEFAULT_STATUS_COLUMNS;
 
   const projectScopedTasks = (tasks || []).filter(task => {
-    return selectedProject === 'all' || task.projectId === selectedProject;
+    // All tasks hides tasks of archived or trashed projects unless "Show archived" is on. Nothing is deleted.
+    if (selectedProject === 'all') return showArchivedProjectTasks || !task.projectHidden;
+    return task.projectId === selectedProject;
   });
+  const hiddenProjectTaskCount = selectedProject === 'all' ? (tasks || []).filter(t => t.projectHidden && !t.archived_at).length : 0;
+
+  // Every project this company can see, including archived and trashed ones (for names, breadcrumbs and template text).
+  const allKnownProjects = [...projects, ...archivedProjects, ...trashedProjects];
+  const templateNameByProject: Record<string, string | null> = Object.fromEntries(
+    allKnownProjects.map(p => [p.id, templateNameOf((p as unknown as { custom_fields?: unknown }).custom_fields)]),
+  );
+  const openProjectId = pageMode === 'project' ? selectedProject : null;
+  const openProject = openProjectId ? allKnownProjects.find(p => p.id === openProjectId) || null : null;
+  const openProjectState = openProject
+    ? trashedProjects.some(p => p.id === openProject.id) ? 'trash' : archivedProjects.some(p => p.id === openProject.id) ? 'archived' : 'active'
+    : null;
+
+  const goToProjects = () => setSearchParams((prev) => projectsHomeParams(prev));
+  const goToAllTasks = () => setSearchParams((prev) => allTasksParams(prev));
+  const openProjectFromList = (project: { id: string }) => {
+    setTaskPositions({});
+    setShowJiraTask(false);
+    setSelectedTaskForJira(null);
+    setSearchParams((prev) => projectViewParams(prev, project.id)); // one URL write for project + view
+  };
 
   // Shared URL-backed filters (search, status, priority, assignee, due dates).
   const filteredTasks = applyWorkFilters(projectScopedTasks, workFilters);
@@ -1497,15 +1520,18 @@ const ProjectManagement = () => {
                       </Button>
                     </div>
 
-                    {/* Description */}
-                    {task.description && (
-                      <p className="text-xs text-gray-600 mb-2 line-clamp-2">
-                        {task.description.length > 80 
-                          ? `${task.description.substring(0, 80)}...` 
-                          : task.description
-                        }
-                      </p>
-                    )}
+                    {/* Project, then notes (template tasks show their stage, not a project-like name) */}
+                    <div className="mb-1">
+                      <ProjectChip projectId={task.projectId} name={task.project} subtle={pageMode === 'project'} />
+                    </div>
+                    {(() => {
+                      const line = taskSecondaryLine(task.description, task.projectId ? templateNameByProject[task.projectId] : null);
+                      return line ? (
+                        <p className="text-xs text-muted-foreground mb-2 line-clamp-2" data-testid="task-notes">
+                          {line.length > 80 ? `${line.substring(0, 80)}...` : line}
+                        </p>
+                      ) : null;
+                    })()}
 
                     {/* Footer */}
                     <div className="flex items-center justify-between gap-2">
@@ -1578,6 +1604,23 @@ const ProjectManagement = () => {
     setEditingTask({ ...task, due_date: due, estimated_hours: task.estimatedHours, labels: task.tags } as any);
     setShowEditTask(true);
   };
+
+  // Deep link from a shared task email: ?task=<id> opens that task once this company's tasks have loaded.
+  // The param is then replaced by the task board, so a refresh does not reopen it.
+  const tasksLoadedFor = readyFor.tasks;
+  useEffect(() => {
+    const taskId = searchParams.get('task');
+    if (!taskId || tasksLoadedFor !== orgKey) return;
+    const target = tasks.find((t) => t.id === taskId);
+    if (target) openTaskEditor(target);
+    else toast({ title: 'Task not found', description: 'That task is not in the selected company, or you do not have access.', variant: 'destructive' });
+    setSearchParams((prev) => {
+      const n = new URLSearchParams(prev);
+      n.delete('task');
+      if (!n.has('view') && !n.has('tab')) n.set('view', 'kanban');
+      return n;
+    }, { replace: true });
+  }, [searchParams, tasksLoadedFor, orgKey, tasks]);
 
   // Persist task edits. Scoped to the selected company (same filter as reads); RLS still decides.
   const saveTaskEdit = async (taskId: string, taskData: any) => {
@@ -1874,22 +1917,76 @@ const ProjectManagement = () => {
     );
   }
 
+  const sectionNav = (
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <PmSectionNav current={pageMode === 'projects' ? 'projects' : 'tasks'} onProjects={goToProjects} onAllTasks={goToAllTasks} />
+      {pageMode === 'projects' && (
+        <Button onClick={() => setShowCreateTask(true)}>
+          <Plus className="w-4 h-4 mr-2" />
+          New Task
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden pt-5">
+      {pageMode === 'project' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+            <ol className="flex flex-wrap items-center gap-1">
+              <li><button type="button" onClick={goToProjects} className="hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">Projects</button></li>
+              <li aria-hidden="true">&gt;</li>
+              <li aria-current="page" className="font-medium text-foreground">{openProject?.name || 'Project'}</li>
+            </ol>
+          </nav>
+          <Button variant="link" className="h-auto px-0" onClick={goToProjects}>Back to projects</Button>
+        </div>
+      ) : sectionNav}
+
+      {pageMode === 'project' && !openProject && (
+        <p role="status" className="rounded-md border border-border p-4 text-sm text-muted-foreground">
+          That project is not in the selected company, or you do not have access. <button type="button" className="text-primary hover:underline" onClick={goToProjects}>Back to projects</button>
+        </p>
+      )}
+      {pageMode === 'project' && openProjectState && openProjectState !== 'active' && (
+        <p role="status" className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+          {openProjectState === 'trash' ? 'This project is in Trash.' : 'This project is archived.'} Restore it from the {openProjectState === 'trash' ? 'Trash' : 'Archived'} list in Projects.
+        </p>
+      )}
+
+      {pageMode === 'projects' ? (
+        <ProjectsLanding
+          view={projectsView}
+          onViewChange={setProjectsView}
+          active={projects as unknown as LandingProject[]}
+          archived={archivedProjects as unknown as LandingProject[]}
+          trash={trashedProjects as unknown as LandingProject[]}
+          onOpen={openProjectFromList}
+          onNewProject={() => setShowCreateProject(true)}
+          onEdit={handleEditProject}
+          onShare={handleShareProject}
+          onArchive={handleArchiveProject}
+          onUnarchive={handleUnarchiveProject}
+          onTrash={handleSoftDeleteProject}
+          onRestore={handleRestoreProject}
+          onPermanentDelete={handlePermanentDeleteProject}
+          onChanged={async () => { await loadProjects(); await loadTasks(); }}
+        />
+      ) : (
+      <>
       {/* Enhanced Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">{selectedProjectName}</h2>
-            {selectedProjectDetails ? (
+            <h2 className="text-lg font-semibold">{pageMode === 'project' ? (openProject?.name || 'Project') : 'All tasks'}</h2>
+            {selectedProjectDetails && (
               <Button size="sm" variant="outline" onClick={() => handleEditProject(selectedProjectDetails)}>
                 <EditIcon className="mr-1 h-4 w-4" />Edit project
               </Button>
-            ) : projects.length > 0 ? (
-              <span className="text-sm text-muted-foreground">Choose a project to edit it</span>
-            ) : null}
+            )}
           </div>
-          <p className="text-sm text-muted-foreground">Plan, assign and deliver work</p>
+          <p className="text-sm text-muted-foreground">{pageMode === 'project' ? 'Plan, assign and deliver work' : 'Tasks from every active project'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setShowAIAssistant(true)}>
@@ -1984,6 +2081,8 @@ const ProjectManagement = () => {
       <Card>
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-3">
+            {pageMode === 'tasks' && (
+            <>
             <Select value={selectedProject} onValueChange={handleProjectSelection}>
               <SelectTrigger className="w-[220px]" aria-label="Project">
                 <SelectValue placeholder="Filter by project" />
@@ -1997,6 +2096,22 @@ const ProjectManagement = () => {
                 ))}
               </SelectContent>
             </Select>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Checkbox
+                checked={showArchivedProjectTasks}
+                onCheckedChange={(v) => setShowArchivedProjectTasks(v === true)}
+                aria-describedby="show-archived-help"
+              />
+              Show archived
+              <span id="show-archived-help" className="sr-only">Also show tasks from archived projects and projects in Trash</span>
+            </label>
+            {!showArchivedProjectTasks && hiddenProjectTaskCount > 0 && (
+              <span className="text-xs text-muted-foreground" data-testid="hidden-task-note">
+                {hiddenProjectTaskCount} {hiddenProjectTaskCount === 1 ? 'task' : 'tasks'} from archived or trashed projects hidden
+              </span>
+            )}
+            </>
+            )}
           </div>
           <ViewSwitcher active={activeTab} onChange={setActiveTab} />
           <WorkFilterBar
@@ -2159,7 +2274,7 @@ const ProjectManagement = () => {
         </TabsContent>
 
         <TabsContent value="list" className="mt-6">
-          <TaskListView tasks={filteredTasks.filter(t => !(t as any).archived_at)} onEdit={openTaskEditor} onArchive={archiveTask} filtered={workFilterCount > 0} onClearFilters={clearWorkFilters} />
+          <TaskListView tasks={filteredTasks.filter(t => !(t as any).archived_at)} onEdit={openTaskEditor} onArchive={archiveTask} filtered={workFilterCount > 0} onClearFilters={clearWorkFilters} subtleProject={pageMode === 'project'} />
         </TabsContent>
 
         <TabsContent value="forms" className="mt-6">
@@ -2279,7 +2394,7 @@ const ProjectManagement = () => {
                       <div className="text-sm text-muted-foreground">{t.status} • {t.priority}</div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline">{t.project}</Badge>
+                      <ProjectChip projectId={t.projectId} name={t.project} subtle={pageMode === 'project'} />
                       <Button size="sm" variant="outline" onClick={() => openTaskEditor(t)} aria-label={`Edit task ${t.title}`}>
                         <EditIcon className="mr-1 h-4 w-4" />Edit
                       </Button>
@@ -2358,99 +2473,8 @@ const ProjectManagement = () => {
           </Card>
         </TabsContent>
       </Tabs>
-
-      {/* Projects Overview Section */}
-      <div className="mt-6 space-y-6">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="text-xl font-semibold">
-                {projectsView === 'trash'
-                  ? `Trash (${trashedProjects.length})`
-                  : projectsView === 'archived'
-                  ? `Archived (${archivedProjects.length})`
-                  : 'Active Projects'}
-              </h3>
-              <div className="flex items-center gap-2">
-                <Button variant={projectsView === 'active' ? 'default' : 'outline'} size="sm" onClick={() => setProjectsView('active')}>
-                  Active
-                </Button>
-                <Button variant={projectsView === 'archived' ? 'default' : 'outline'} size="sm" onClick={() => setProjectsView('archived')}>
-                  Archived{archivedProjects.length ? ` (${archivedProjects.length})` : ''}
-                </Button>
-                <Button variant={projectsView === 'trash' ? 'default' : 'outline'} size="sm" onClick={() => setProjectsView('trash')}>
-                  Trash{trashedProjects.length ? ` (${trashedProjects.length})` : ''}
-                </Button>
-                {projectsView === 'active' && (
-                  <Button variant="outline" onClick={() => setShowCreateProject(true)}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    New Project
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {(projectsView === 'trash' ? trashedProjects : projectsView === 'archived' ? archivedProjects : projects).map(project => {
-                const projectCardData = {
-                  ...project,
-                  team_members: project.members,
-                  deadline: project.deadline?.toISOString().split('T')[0]
-                };
-
-                return (
-                  <ProjectCard
-                    key={project.id}
-                    project={projectCardData}
-                    isTrashed={projectsView === 'trash'}
-                    isArchived={projectsView === 'archived'}
-                    onClick={() => {
-                      if (projectsView !== 'active') return;
-                      handleProjectSelection(project.id);
-                      // One URL write so project + tab don't overwrite each other.
-                      setSearchParams((prev) => writePmTab(writePmProject(prev, project.id), 'summary'));
-                      toast({ title: "Project Selected", description: `Now viewing: ${project.name}` });
-                    }}
-                    onEdit={handleEditProject}
-                    onShare={handleShareProject}
-                    onDelete={handleSoftDeleteProject}
-                    onArchive={handleArchiveProject}
-                    onUnarchive={handleUnarchiveProject}
-                    onRestore={handleRestoreProject}
-                    onPermanentDelete={handlePermanentDeleteProject}
-                  />
-                );
-              })}
-
-              {projectsView === 'active' && projects.length === 0 && (
-                <Card className="border-dashed border-2 border-gray-300">
-                  <CardContent className="p-6 text-center">
-                    <FolderOpen className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                    <h4 className="font-medium text-gray-900 mb-2">No projects yet</h4>
-                    <p className="text-sm text-gray-600 mb-4">Get started by creating your first project</p>
-                    <Button onClick={() => setShowCreateProject(true)}>
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create Project
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-
-              {projectsView === 'archived' && archivedProjects.length === 0 && (
-                <Card className="border-dashed border-2 border-gray-300 col-span-full">
-                  <CardContent className="p-6 text-center text-sm text-muted-foreground">
-                    No archived projects.
-                  </CardContent>
-                </Card>
-              )}
-
-              {projectsView === 'trash' && trashedProjects.length === 0 && (
-                <Card className="border-dashed border-2 border-gray-300 col-span-full">
-                  <CardContent className="p-6 text-center text-sm text-muted-foreground">
-                    Trash is empty.
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          </div>
+      </>
+      )}
 
       {/* Edit Project Dialog */}
       <EditProjectDialog

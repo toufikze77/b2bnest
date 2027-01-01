@@ -8,6 +8,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { TodoComments } from './TodoComments';
 import { TodoHistory } from './TodoHistory';
 import { EnhancedTodoView } from './EnhancedTodoView';
+import { ProjectChip } from '@/components/work/ProjectChip';
+import { taskSecondaryLine, templateNameOf } from '@/lib/taskDisplay';
 
 interface Todo {
   id: string;
@@ -23,6 +25,9 @@ interface Todo {
   updated_at: string;
   estimated_hours?: number;
   actual_hours?: number;
+  project_id?: string | null;
+  /** Joined from projects (TodoList selects it). */
+  projects?: { id: string; name: string; custom_fields?: unknown } | null;
 }
 
 interface TodoItemProps {
@@ -83,13 +88,17 @@ const TodoItem: React.FC<TodoItemProps> = ({ todo, onEdit, onDelete, onStatusCha
               </h3>
             </div>
 
-            {todo.description && (
-              <p className="text-sm text-gray-600 mb-2 ml-8">
-                {todo.description.length > 100 
-                  ? `${todo.description.substring(0, 100)}...` 
-                  : todo.description}
-              </p>
-            )}
+            <div className="mb-1 ml-8">
+              <ProjectChip projectId={todo.projects?.id ?? todo.project_id} name={todo.projects?.name} />
+            </div>
+            {(() => {
+              const line = taskSecondaryLine(todo.description, templateNameOf(todo.projects?.custom_fields));
+              return line ? (
+                <p className="text-sm text-gray-600 mb-2 ml-8">
+                  {line.length > 100 ? `${line.substring(0, 100)}...` : line}
+                </p>
+              ) : null;
+            })()}
 
             <div className="flex items-center gap-2 mb-2 ml-8 flex-wrap">
               <Badge variant="outline" className={getStatusColor(todo.status)}>

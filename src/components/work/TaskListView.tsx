@@ -5,6 +5,7 @@ import { PriorityBadge, StatusBadge } from '@/components/data/StatusBadge';
 import { NoResults } from '@/components/ui/states';
 import { formatDueDate } from '@/lib/dashboardData';
 import { toDay } from '@/lib/workFilters';
+import { ProjectChip } from '@/components/work/ProjectChip';
 
 export interface ListTask {
   id: string;
@@ -14,6 +15,7 @@ export interface ListTask {
   assignee?: string;
   dueDate: Date | null;
   project?: string;
+  projectId?: string | null;
 }
 
 interface Props<T extends ListTask> {
@@ -22,10 +24,12 @@ interface Props<T extends ListTask> {
   onArchive: (id: string) => void;
   onClearFilters?: () => void;
   filtered?: boolean;
+  /** Quieter project chip, for a view of one project. */
+  subtleProject?: boolean;
 }
 
 /** List view: one row per task, title opens the shared editor. */
-export function TaskListView<T extends ListTask>({ tasks, onEdit, onArchive, onClearFilters, filtered }: Props<T>) {
+export function TaskListView<T extends ListTask>({ tasks, onEdit, onArchive, onClearFilters, filtered, subtleProject }: Props<T>) {
   if (tasks.length === 0) {
     return filtered ? (
       <NoResults onClear={onClearFilters} />
@@ -45,6 +49,7 @@ export function TaskListView<T extends ListTask>({ tasks, onEdit, onArchive, onC
             <div className="min-w-0 space-y-1">
               <button type="button" onClick={() => onEdit(t)} className="rounded-sm text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t.title}</button>
               <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
+                <ProjectChip projectId={t.projectId} name={t.project} subtle={subtleProject} />
                 <StatusBadge value={t.status} prefix="Status" /><PriorityBadge value={t.priority} />
                 <span className={overdue ? 'font-medium text-destructive' : ''}>{day ? formatDueDate(day) : 'No due date'}</span>
               </div>
@@ -92,7 +97,7 @@ export function TaskListView<T extends ListTask>({ tasks, onEdit, onArchive, onC
                 <td className={`px-3 py-2.5 whitespace-nowrap ${overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                   {day ? formatDueDate(day) : '—'}{overdue && <span className="sr-only"> (overdue)</span>}
                 </td>
-                <td className="px-3 py-2.5 text-muted-foreground">{t.project || '—'}</td>
+                <td className="px-3 py-2.5"><ProjectChip projectId={t.projectId} name={t.project} subtle={subtleProject} /></td>
                 <td className="px-3 py-2.5">
                   <div className="flex justify-end gap-1">
                     <Button size="sm" variant="outline" onClick={() => onEdit(t)} aria-label={`Edit task ${t.title}`}>

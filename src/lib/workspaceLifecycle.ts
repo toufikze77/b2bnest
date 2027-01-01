@@ -12,6 +12,9 @@
  * Permissions stay in the database (RLS and the demo read-only guard). A row the database refuses is not an error
  * there, just not changed, so every write asks for the changed ids back and checks that all boards changed. If only
  * some did, the ones that changed are put back, so a workspace is never left half archived or half in Trash.
+ *
+ * A template that makes one board creates a plain project (no workspace id). The Workspaces page lists those too, as
+ * one-board entries (`single: true`), with the same actions applied to that one project.
  */
 import { supabase } from '@/integrations/supabase/client';
 import { DEMO_READONLY_MESSAGE, isDemoReadonlyError } from '@/lib/demoMode';
@@ -40,6 +43,8 @@ export interface WorkspaceRef {
   name: string;
   organizationId: string;
   boards: BoardRow[];
+  /** A one-board project made from a template: `id` is the project id and there is no workspace id. */
+  single?: boolean;
 }
 
 export interface ActionResult {
@@ -55,11 +60,26 @@ const NO_PERMISSION: Record<WorkspaceAction, string> = {
   delete: 'You do not have permission to delete every board in this workspace. Ask its creator or the company owner.',
 };
 
+const NO_PERMISSION_SINGLE: Record<WorkspaceAction, string> = {
+  archive: 'You do not have permission to archive this project. Ask its creator or a company admin.',
+  trash: 'You do not have permission to move this project to Trash. Ask its creator or a company admin.',
+  restore: 'You do not have permission to restore this project. Ask its creator or a company admin.',
+  delete: 'You do not have permission to delete this project. Ask its creator or the company owner.',
+};
+
 const boardWord = (n: number) => `${n} ${n === 1 ? 'board' : 'boards'}`;
 
 /** The confirmation shown before each action (null: no confirmation, as for Restore in the Projects list). */
-export function confirmText(action: WorkspaceAction, ws: Pick<WorkspaceRef, 'name' | 'boards'>): string | null {
+export function confirmText(action: WorkspaceAction, ws: Pick<WorkspaceRef, 'name' | 'boards' | 'single'>): string | null {
   const n = ws.boards.length;
+  if (ws.single) {
+    switch (action) {
+      case 'archive': return `Archive "${ws.name}"? It leaves your active lists. You can restore it later.`;
+      case 'trash': return `Move "${ws.name}" to Trash? It leaves your lists. You can restore it later.`;
+      case 'delete': return `Permanently delete "${ws.name}" and its tasks? This cannot be undone.`;
+      default: return null;
+    }
+  }
   switch (action) {
     case 'archive':
       return `Archive "${ws.name}"? Its ${boardWord(n)} leave your active lists. You can restore it later.`;
@@ -79,9 +99,16 @@ export const DONE_TEXT: Record<WorkspaceAction, string> = {
   delete: 'Workspace deleted permanently',
 };
 
-const failure = (action: WorkspaceAction, error: unknown): ActionResult => ({
+export const DONE_TEXT_SINGLE: Record<WorkspaceAction, string> = {
+  archive: 'Project archived',
+  trash: 'Moved to Trash',
+  restore: 'Project restored',
+  delete: 'Project deleted permanently',
+};
+
+const failure = (action: WorkspaceAction, error: unknown, single?: boolean): ActionResult => ({
   ok: false,
-  message: error ? (isDemoReadonlyError(error) ? DEMO_READONLY_MESSAGE : textOf(error)) : NO_PERMISSION[action],
+  message: error ? (isDemoReadonlyError(error) ? DEMO_READONLY_MESSAGE : textOf(error)) : (single ? NO_PERMISSION_SINGLE : NO_PERMISSION)[action],
 });
 
 function textOf(e: unknown): string {
@@ -93,13 +120,12 @@ type Patch = { archived_at?: string | null; deleted_at?: string | null };
 
 /** Update the given boards of this workspace only, and return the ids the database actually changed. */
 async function patchBoards(ws: WorkspaceRef, ids: string[], patch: Patch) {
-  const { data, error } = await supabase
+  const q = supabase
     .from('projects')
     .update(patch as never)
     .in('id', ids)
-    .eq('organization_id', ws.organizationId)
-    .eq('custom_fields->workspace->>id', ws.id)
-    .select('id');
+    .eq('organization_id', ws.organizationId);
+  const { data, error } = await (ws.single ? q : q.eq('custom_fields->workspace->>id', ws.id)).select('id');
   return { changed: ((data ?? []) as { id: string }[]).map((r) => r.id), error };
 }
 
@@ -129,24 +155,24 @@ export async function runWorkspaceAction(action: WorkspaceAction, ws: WorkspaceR
   if (!error && changed.length === p.ids.length) return { ok: true, message: null };
   // Keep the workspace together: put back any board that did change.
   if (changed.length > 0) await patchBoards(ws, changed, p.undo);
-  return failure(action, error);
+  return failure(action, error, ws.single);
 }
 
 /** Only boards already in Trash are deleted, with their tasks (tasks would otherwise be left without a board). */
 async function permanentlyDelete(ws: WorkspaceRef): Promise<ActionResult> {
   const ids = ws.boards.filter((b) => b.deleted_at).map((b) => b.id);
   if (ids.length === 0 || ids.length !== ws.boards.length) {
-    return { ok: false, message: 'Move the whole workspace to Trash before deleting it permanently.' };
+    return { ok: false, message: ws.single ? 'Move the project to Trash before deleting it permanently.' : 'Move the whole workspace to Trash before deleting it permanently.' };
   }
   // Task ids first: deleting a board sets its tasks' project_id to null, so they could not be found afterwards.
   const { data: taskRows, error: readError } = await supabase
     .from('todos').select('id, project_id').in('project_id', ids).eq('organization_id', ws.organizationId);
-  if (readError) return failure('delete', readError);
-  const { data, error } = await supabase
+  if (readError) return failure('delete', readError, ws.single);
+  const del = supabase
     .from('projects').delete()
     .in('id', ids)
-    .eq('organization_id', ws.organizationId)
-    .eq('custom_fields->workspace->>id', ws.id)
+    .eq('organization_id', ws.organizationId);
+  const { data, error } = await (ws.single ? del : del.eq('custom_fields->workspace->>id', ws.id))
     .not('deleted_at', 'is', null)
     .select('id');
   const deleted = new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
@@ -156,7 +182,7 @@ async function permanentlyDelete(ws: WorkspaceRef): Promise<ActionResult> {
   if (taskIds.length) {
     ({ error: taskError } = await supabase.from('todos').delete().in('id', taskIds).eq('organization_id', ws.organizationId));
   }
-  if (error || deleted.size !== ids.length) return failure('delete', error);
-  if (taskError) return { ok: false, message: `The boards were deleted, but some of their tasks were not: ${textOf(taskError)}` };
+  if (error || deleted.size !== ids.length) return failure('delete', error, ws.single);
+  if (taskError) return { ok: false, message: `${ws.single ? 'The project was' : 'The boards were'} deleted, but some of ${ws.single ? 'its' : 'their'} tasks were not: ${textOf(taskError)}` };
   return { ok: true, message: null };
 }
