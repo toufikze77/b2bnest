@@ -12,8 +12,12 @@ const db = supabase as unknown as { from: (t: string) => any; rpc: (fn: string, 
 
 export interface LinkCandidate { user_id: string; role: string; name: string | null; email: string | null; linked_employee_id: string | null; suggested_employee_id: string | null }
 
-export async function myEmployee(orgId: string, userId: string): Promise<Res<{ id: string; full_name: string }>> {
-  return await db.from('rota_employees').select('id,full_name').eq('organization_id', orgId).eq('user_id', userId).maybeSingle();
+// Security round 3: members cannot read rota_employees, so their own row comes from rota_my_employee (no pay columns).
+// userId is kept for callers; the server uses the signed-in user.
+export async function myEmployee(orgId: string, _userId: string): Promise<Res<{ id: string; full_name: string }>> {
+  const r = (await db.rpc('rota_my_employee', { p_org: orgId })) as Res<{ id: string; full_name: string }[]>;
+  const row = Array.isArray(r.data) && r.data[0] ? { id: r.data[0].id, full_name: r.data[0].full_name } : null;
+  return { data: row, error: r.error };
 }
 export async function listRequests(orgId: string): Promise<Res<LeaveRequest[]>> {
   return await db.from('rota_leave_requests').select('*').eq('company_id', orgId).order('start_date', { ascending: false }).limit(500);

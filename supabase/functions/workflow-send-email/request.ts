@@ -25,6 +25,14 @@ export interface Deps extends BaseDeps {
   companyOf?: (userId: string) => Promise<string | null>;
   /** The caller's name from their profile, for the footer. */
   senderName?: (userId: string) => Promise<string | null>;
+  /** The company's name, for the footer ("Sent by Sam of Acme Ltd using B2BNEST"). */
+  companyName?: (orgId: string) => Promise<string | null>;
+  /**
+   * docs/security-3 (C5): which of these addresses (lower case) the caller may email: their own address, an active
+   * member of their company, or a CRM contact saved by them or by an active member of their company. A throw refuses
+   * (nothing sent). The owner can lift this with the secret WORKFLOW_EMAIL_ANY_RECIPIENT=true.
+   */
+  allowedRecipients: (userId: string, orgId: string | null, emails: string[]) => Promise<Set<string>>;
   now?: () => number;
   /**
    * The caller's row of public._access_state_for(uid), read with the service role (Phase 19). Workflows are included
@@ -66,6 +74,9 @@ export const NOT_VERIFIED_MESSAGE =
   "Verify your account email address before sending workflow emails. Nothing was sent.";
 export const DAILY_LIMIT_MESSAGE =
   "You have reached today's limit for workflow emails. Nothing was sent. The limit resets over the next 24 hours.";
+export const RECIPIENT_NOT_ALLOWED_MESSAGE =
+  "Workflow emails can go only to you, people in your company, or contacts saved in your CRM. Add the address to your CRM contacts, then try again. Nothing was sent.";
+export const RECIPIENT_CHECK_FAILED_MESSAGE = "We couldn't check the recipients just now. Nothing was sent. Try again in a minute.";
 export const COMPANY_LIMIT_MESSAGE =
   "Your company has reached today's limit for workflow emails. Nothing was sent. The limit resets over the next 24 hours.";
 export type LimitTier = keyof typeof DAILY_LIMITS;
@@ -183,7 +194,9 @@ export function makeHandler(deps: Deps) {
       ? { subject: String(body.template.subject ?? ""), body: String(body.template.body ?? "") }
       : { subject, body: text };
     const values = body.values && typeof body.values === "object" && !Array.isArray(body.values) ? body.values as Record<string, string> : {};
-    const rendered = renderTemplate(tpl, values, { html: body.html === true });
+    // docs/security-3 (C5): workflow emails are plain text only. The Studio never asks for HTML; a request that does is
+    // sent as text, so no caller-written markup reaches a recipient.
+    const rendered = renderTemplate(tpl, values);
     summary = { ...summary, placeholders: rendered.used.length };
     if (!rendered.ok) {
       const errors = "errors" in rendered ? rendered.errors : [];
@@ -201,8 +214,23 @@ export function makeHandler(deps: Deps) {
     const replyTo = replyToAddress(user);
     if (!replyTo) return respond(403, { success: false, code: "email_not_verified", sent: "not_sent", error: NOT_VERIFIED_MESSAGE, replyNote: NO_REPLY_ADDRESS }, "skipped");
 
-    // Daily limits per person and per company, counted per recipient, kept in public.email_send_log.
     const orgId = deps.companyOf ? await deps.companyOf(user.id).catch(() => null) : null;
+
+    // Recipients: the caller, their company's people, or their company's CRM contacts (checked before any count).
+    if (String(deps.env("WORKFLOW_EMAIL_ANY_RECIPIENT") ?? "").trim() !== "true") {
+      const wanted = to.map((r) => r.toLowerCase());
+      let allowed: Set<string>;
+      try { allowed = await deps.allowedRecipients(user.id, orgId, wanted); } catch (e) {
+        console.error("workflow-send-email: recipient check failed", { error: sanitizeError(e) });
+        return respond(503, { success: false, code: "recipient_check_failed", sent: "not_sent", error: RECIPIENT_CHECK_FAILED_MESSAGE }, "skipped");
+      }
+      const blocked = wanted.filter((r) => !allowed.has(r));
+      if (blocked.length) {
+        return respond(403, { success: false, code: "recipient_not_allowed", sent: "not_sent", error: RECIPIENT_NOT_ALLOWED_MESSAGE, blocked: blocked.length }, "skipped");
+      }
+    }
+
+    // Daily limits per person and per company, counted per recipient, kept in public.email_send_log.
     const quota = await reserveSend({
       store: deps.quota, fallback: deps.quotaFallback, now: deps.now,
       rules: workflowRules(deps.env, limitTier(accessRow), user.id, orgId),
@@ -215,12 +243,11 @@ export function makeHandler(deps: Deps) {
     }
 
     // Every workflow email says who sent it, that B2BNEST sent it for them, and where to report abuse.
-    const name = plainLine(deps.senderName ? await deps.senderName(user.id).catch(() => null) : null, 80) || replyTo;
-    const footer = abuseFooter(name);
-    const result = await provider.send({
-      to, subject: rendered.subject, replyTo,
-      ...(body.html === true ? { html: rendered.body + footer.html } : { text: rendered.body + footer.text }),
-    });
+    // docs/security-3 (C5): the footer also names the sending company.
+    const person = plainLine(deps.senderName ? await deps.senderName(user.id).catch(() => null) : null, 60) || replyTo;
+    const company = orgId && deps.companyName ? plainLine(await deps.companyName(orgId).catch(() => null), 60) : "";
+    const footer = abuseFooter(company ? `${person} of ${company}` : person);
+    const result = await provider.send({ to, subject: rendered.subject, replyTo, text: rendered.body + footer.text });
 
     if (result.status !== "accepted") {
       const d = describeResult(result);

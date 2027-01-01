@@ -48,6 +48,32 @@ serve(makeHandler({
       .eq("user_id", userId).eq("is_active", true).order("joined_at", { ascending: true }).limit(1);
     return data?.[0]?.organization_id ?? null;
   },
+  companyName: async (orgId) => {
+    const { data } = await admin.from("organizations").select("name").eq("id", orgId).maybeSingle();
+    return data?.name ?? null;
+  },
+  // docs/security-3 (C5): the caller, active members of their company, and CRM contacts saved by any of them.
+  // Exact address match (lower-cased here and in the handler); an error throws, so the handler refuses.
+  allowedRecipients: async (userId, orgId, emails) => {
+    const allowed = new Set<string>();
+    const { data: me, error: meErr } = await admin.auth.admin.getUserById(userId);
+    if (meErr) throw new Error(`auth user: ${meErr.message}`);
+    if (me.user?.email) allowed.add(me.user.email.toLowerCase());
+    let people = [userId];
+    if (orgId) {
+      const { data, error } = await admin.from("organization_members").select("user_id").eq("organization_id", orgId).eq("is_active", true);
+      if (error) throw new Error(`members: ${error.message}`);
+      people = [...new Set([userId, ...(data ?? []).map((m) => m.user_id as string)])];
+      const { data: profiles, error: pErr } = await admin.from("profiles").select("email").in("id", people).not("email", "is", null);
+      if (pErr) throw new Error(`profiles: ${pErr.message}`);
+      for (const p of profiles ?? []) if (p.email) allowed.add(String(p.email).toLowerCase());
+    }
+    const variants = [...new Set(emails.flatMap((e) => [e, e.toLowerCase()]))];
+    const { data: contacts, error: cErr } = await admin.from("crm_contacts").select("email").in("user_id", people).in("email", variants);
+    if (cErr) throw new Error(`crm: ${cErr.message}`);
+    for (const c of contacts ?? []) if (c.email) allowed.add(String(c.email).toLowerCase());
+    return allowed;
+  },
   senderName: async (userId) => {
     const { data } = await admin.from("profiles").select("display_name, full_name").eq("id", userId).maybeSingle();
     return data?.display_name || data?.full_name || null;

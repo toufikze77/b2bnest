@@ -101,5 +101,12 @@ export async function loadRotaToday(orgId: string, today = isoDay(new Date())): 
   const ids = [...new Set(shifts.map((x) => x.employee_id))];
   if (ids.length === 0) return { shifts, employees: [] };
   const e = must<EmployeeRow[]>(await db.from('rota_employees').select('id,full_name').eq('organization_id', orgId).in('id', ids));
-  return { shifts, employees: e.data || [] };
+  const employees = e.data || [];
+  // A member cannot read the employee table (security round 3) and only sees their own shifts: name them from their own row.
+  if (employees.length < ids.length) {
+    const own = await db.rpc('rota_my_employee', { p_org: orgId });
+    const row = Array.isArray(own.data) ? (own.data[0] as EmployeeRow | undefined) : undefined;
+    if (row && ids.includes(row.id) && !employees.some((x) => x.id === row.id)) employees.push({ id: row.id, full_name: row.full_name });
+  }
+  return { shifts, employees };
 }

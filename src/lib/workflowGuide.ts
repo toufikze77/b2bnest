@@ -36,6 +36,8 @@ export const DAILY_LIMIT_TEXT = `${DAILY_LIMITS.trial} during the trial, ${DAILY
 
 export const LIMITS = [
   { what: 'Recipients in one email step', limit: `${MAX_RECIPIENTS} addresses, separated by commas` },
+  // docs/security-3 (C5), enforced in supabase/functions/workflow-send-email/request.ts.
+  { what: 'Who an email step can send to', limit: 'You, people in your company, or contacts saved in your CRM' },
   { what: 'Steps in one workflow', limit: `${MAX_STEPS}` },
   { what: 'Email steps you can send in a minute', limit: `${SENDS_PER_MINUTE}` },
   { what: 'Emails in 24 hours, for each person and for each company (counted per recipient)', limit: DAILY_LIMIT_TEXT },

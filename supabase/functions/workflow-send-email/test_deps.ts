@@ -12,7 +12,8 @@ import type { Deps } from "./request.ts";
 export interface FakeMail { from: string; to: string[]; subject: string; content?: string; html?: string; replyTo?: string; idempotencyKey?: string }
 export type FakeAnswer = { status: number; body?: unknown };
 
-export type TestDeps = Omit<Deps, "mail" | "quota" | "quotaFallback"> & Partial<Pick<Deps, "mail" | "quota" | "quotaFallback">> & {
+export type TestDeps = Omit<Deps, "mail" | "quota" | "quotaFallback" | "allowedRecipients">
+  & Partial<Pick<Deps, "mail" | "quota" | "quotaFallback" | "allowedRecipients">> & {
   send?: (cfg: unknown, mail: FakeMail) => Promise<void | FakeAnswer>;
 };
 
@@ -41,6 +42,8 @@ export function fakeResendFetch(send: TestDeps["send"]): typeof fetch {
 export function finish(t: TestDeps): Deps {
   const { send, ...rest } = t;
   return {
+    // Older tests predate the recipient rule (docs/security-3): every address counts as a CRM contact unless a test says otherwise.
+    allowedRecipients: async (_u, _o, emails) => new Set(emails),
     quota: memoryQuotaStore(),
     quotaFallback: memoryQuotaStore(),
     mail: () => providerFromEnv(t.env, { fetch: fakeResendFetch(send), timeoutMs: t.timeoutMs }),

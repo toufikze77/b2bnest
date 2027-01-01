@@ -13,10 +13,22 @@ export interface RotaEmployee {
   email: string | null;
   job_title: string | null;
   color: string | null;
+  /** Only owners, admins and managers can read pay and hours (row security); 0 for a member's own row. */
   pay_rate_pence: number;
   contracted_hours: number;
   is_active: boolean;
   created_at: string;
+}
+
+/** The columns public.rota_my_employee returns: a member's own row, without pay or hours. */
+type OwnEmployeeRow = Pick<RotaEmployee, 'id' | 'organization_id' | 'user_id' | 'full_name' | 'email' | 'job_title' | 'color' | 'is_active'>;
+
+/** A member's own employee row through the server function (they cannot read the table). */
+export async function fetchOwnEmployee(orgId: string): Promise<RotaEmployee | null> {
+  const rpc = supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: OwnEmployeeRow[] | null; error: unknown }>;
+  const { data, error } = await rpc('rota_my_employee', { p_org: orgId });
+  const row = !error && Array.isArray(data) ? data[0] : null;
+  return row ? { ...row, pay_rate_pence: 0, contracted_hours: 0, created_at: '' } : null;
 }
 
 export interface RotaShift {
@@ -45,6 +57,8 @@ export const useRota = () => {
   const isAdmin = isGlobalAdmin || role === 'super_admin' || ['owner', 'admin', 'manager'].includes(orgRole);
   // Phase 32: holiday decisions are for the company's owner and admins (the database checks the same).
   const isLeaveManager = ['owner', 'admin'].includes(orgRole);
+  // Security round 3: the server lets only the company's owner, admin or manager read the employee table.
+  const canReadTeam = ['owner', 'admin', 'manager'].includes(orgRole);
 
   const [employees, setEmployees] = useState<RotaEmployee[]>([]);
   const [shifts, setShifts] = useState<RotaShift[]>([]);
@@ -55,13 +69,18 @@ export const useRota = () => {
 
   const fetchEmployees = useCallback(async () => {
     if (!organizationId) return;
+    if (!canReadTeam) {
+      const mine = await fetchOwnEmployee(organizationId);
+      setEmployees(mine ? [mine] : []);
+      return;
+    }
     const { data, error } = await supabase
       .from('rota_employees')
       .select('*')
       .eq('organization_id', organizationId)
       .order('full_name');
     if (!error && data) setEmployees(data as RotaEmployee[]);
-  }, [organizationId]);
+  }, [organizationId, canReadTeam]);
 
   const fetchShifts = useCallback(async (weekStart: string, weekEnd: string) => {
     if (!organizationId) return;

@@ -52,9 +52,7 @@ const B2BForm: React.FC = () => {
 
       toast({
         title: 'Success!',
-        description: data.ai_score 
-          ? `Form submitted! AI Lead Score: ${data.ai_score}/100`
-          : 'Your B2B inquiry has been submitted successfully',
+        description: data?.success ? 'Your B2B inquiry has been submitted successfully' : 'Your B2B inquiry has been sent',
       });
 
       // Reset form
