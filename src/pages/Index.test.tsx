@@ -151,7 +151,7 @@ describe('homepage content', () => {
     expect(footer).toHaveTextContent('Registered office: 66 Paul Street, London, England, EC2A 4NA');
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
-    expect(screen.getByRole('button', { name: 'Business Resources' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Business Resources' })).toHaveAttribute('href', '/business-resources');
     expect(screen.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/company/b2bnest');
   });
 });

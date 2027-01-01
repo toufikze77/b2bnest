@@ -54,9 +54,9 @@ const Header = () => {
         <div className={HEADER_ROW_CLASS} data-testid="header-row">
           {/* Logo */}
           <Link to="/" aria-label="B2BNEST home" className="flex shrink-0 items-center rounded-control focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
-            {/* Owner's wordmark: color on white, reversed on the dark-mode header. */}
-            <img src="/brand/svg/b2bnest-wordmark-color.svg" alt="B2BNEST" width={213} height={32} className="h-7 w-auto dark:hidden sm:h-8" />
-            <img src="/brand/svg/b2bnest-wordmark-reversed.svg" alt="B2BNEST" width={213} height={32} className="hidden h-7 w-auto dark:block sm:h-8" />
+            {/* Owner's wordmark: color on white, reversed on the dark-mode header. 197x32 keeps its 3741:608 ratio. */}
+            <img src="/brand/svg/b2bnest-wordmark-color.svg" alt="B2BNEST" width={197} height={32} className="h-7 w-auto dark:hidden sm:h-8" />
+            <img src="/brand/svg/b2bnest-wordmark-reversed.svg" alt="B2BNEST" width={197} height={32} className="hidden h-7 w-auto dark:block sm:h-8" />
           </Link>
 
           {/* Desktop Navigation */}

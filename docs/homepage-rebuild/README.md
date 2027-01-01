@@ -124,10 +124,14 @@ sources and caption are unchanged.
 
 Published list prices before add-ons, checked December 2026, converted at `USD_PER_GBP = 1.27`:
 
-| Product | List price | Source |
+| Product | List price | Source (checked December 2026) |
 | --- | --- | --- |
 | Bonsai Essentials | $19 per user per month, billed annually | https://www.hellobonsai.com/blog/freelance-software-starting-prices |
-| Zoho One | $37 per user per month | https://dupple.com/learn/best-small-business-management-software |
+| Zoho One | $37 per user per month, billed annually (first-year rate) | https://dupple.com/learn/best-small-business-management-software |
+
+The sources are recorded here and in `src/lib/costComparison.ts` for re-verification only. The page names the products
+as plain text, with no links to competitors or third-party sources. The footnote says "Zoho One's $37 is its first-year
+rate.", because Zoho labels that price first year only.
 
 At 25 users: $475 and $925. At 50 users: $950 and $1,850. At 100 users: $1,900 and $3,700. Dollar figures appear only
 in this section (tested), and none is shown as a B2BNEST price. Print and share were removed: a link to a single

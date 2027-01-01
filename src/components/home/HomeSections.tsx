@@ -23,7 +23,11 @@ const WRAP = 'mx-auto max-w-[1200px]';
 const SECTION = 'px-4 py-20 sm:px-6 lg:px-8';
 const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 /** Build-time prerender only (no window): closed FAQ panels are kept in the HTML, hidden, so their answers are there. */
-const PRERENDER_CLOSED_PANEL = typeof window === 'undefined' ? ({ forceMount: true, hidden: true } as const) : {};
+const PRERENDER = typeof window === 'undefined';
+const PRERENDER_CLOSED_PANEL = PRERENDER ? ({ forceMount: true, hidden: true } as const) : {};
+/** Build-time prerender only: every feature tab panel is in the HTML, the inactive ones `hidden`, so crawlers get each
+ * heading, bullet list and image alt text. In the browser the props are the same as before (only the active one). */
+const prerenderTabPanel = (active: boolean) => (PRERENDER ? ({ forceMount: true, hidden: !active } as const) : {});
 const LINK = 'font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring';
 
 const SectionHead = ({ id, eyebrow, title, intro, center, light }: {
@@ -53,7 +57,7 @@ export const FeatureShowcase = ({ shots = PRODUCT_SHOTS }: { shots?: ProductShot
           // Two shots (quotes and invoices) get the full width: side by side on wide screens, stacked below that.
           const pair = real.length > 1;
           return (
-          <TabsContent key={t.id} value={t.id} className="mt-8">
+          <TabsContent key={t.id} value={t.id} {...prerenderTabPanel(t.id === FEATURE_TABS[0].id)} className="mt-8">
             <div className={cn('grid items-center gap-10', !pair && 'lg:grid-cols-12')}>
               <div className={cn(!pair && 'lg:col-span-5')}>
                 <h3 className="text-2xl font-semibold text-foreground">{t.heading}</h3>
