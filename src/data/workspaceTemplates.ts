@@ -163,9 +163,16 @@ interface Seed {
   featured?: boolean;
   created: string;
   boards: BoardSeed[];
+  /**
+   * Start every task with this status instead of by group position (STATUS_BY_GROUP). For plans the customer fills in
+   * from scratch, where a "done" group on day one would be wrong. Unset for other templates, so theirs are unchanged.
+   */
+  startStatus?: TaskStatusSeed;
 }
 
-const STATUS_BY_GROUP: TemplateBoard['groups'][number]['tasks'][number]['status'][] = [
+type TaskStatusSeed = TemplateBoard['groups'][number]['tasks'][number]['status'];
+
+const STATUS_BY_GROUP: TaskStatusSeed[] = [
   'todo',
   'todo',
   'in-progress',
@@ -187,7 +194,7 @@ const buildBoard = (seed: BoardSeed, index: number, template: Seed): TemplateBoa
       tasks: tasks.map((title, taskIndex) => ({
         title,
         description: `${groupName} · ${template.name}`,
-        status: STATUS_BY_GROUP[Math.min(groupIndex, STATUS_BY_GROUP.length - 1)],
+        status: template.startStatus ?? STATUS_BY_GROUP[Math.min(groupIndex, STATUS_BY_GROUP.length - 1)],
         priority: groupIndex === 0 ? 'high' : taskIndex === 0 ? 'medium' : 'low',
         dayOffset: groupIndex * 7 + (taskIndex + 1) * 2,
         estimatedHours: 2,
@@ -624,6 +631,8 @@ const SEEDS: Seed[] = [
     ai: ['AI draft of your one-line message', 'AI suggestions for first outreach messages'],
     featured: true,
     created: '2027-01-01',
+    // A blank plan: every task starts as to do (not "review"/"done" for the later groups).
+    startStatus: 'todo',
     boards: [
       [
         'Marketing Plan',

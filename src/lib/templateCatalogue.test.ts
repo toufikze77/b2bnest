@@ -92,6 +92,21 @@ describe('Marketing Plan template (added 1 January 2027)', () => {
     expect(board.groups[1].tasks[0].title).toBe('Direct outreach: list 100 firms and message 20 a week');
   });
 
+  it('starts every task as to do (its startStatus option), in every group', () => {
+    const statuses = t.boards.flatMap((b) => b.groups.flatMap((g) => g.tasks.map((k) => k.status)));
+    expect(statuses).toHaveLength(17);
+    expect(new Set(statuses)).toEqual(new Set(['todo']));
+  });
+
+  it('every other built-in still starts its tasks by group position (todo, todo, in-progress, review, done)', () => {
+    const byGroup = ['todo', 'todo', 'in-progress', 'review', 'done'];
+    const others = BUILT_IN_TEMPLATES.filter((x) => x.slug !== 'marketing-plan');
+    expect(others.length).toBeGreaterThan(0);
+    for (const o of others) for (const b of o.boards) b.groups.forEach((g, i) => {
+      for (const k of g.tasks) expect(k.status, `${o.slug} / ${g.name}`).toBe(byGroup[Math.min(i, byGroup.length - 1)]);
+    });
+  });
+
   it('makes no price or plan claims', () => {
     const text = [t.name, t.description, t.longDescription, ...t.tags, ...t.aiFeatures,
       ...t.boards.flatMap((b) => [b.name, ...b.columns, ...b.groups.flatMap((g) => [g.name, ...g.tasks.map((k) => k.title)])])].join(' ');
