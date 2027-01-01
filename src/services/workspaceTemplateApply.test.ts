@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe('applyWorkspaceTemplate: Marketing Plan (a real built-in)', () => {
-  it('creates one project board with all 17 starter tasks in the selected company', async () => {
+  it('creates one project board with all 17 starter tasks, all to do, in the selected company', async () => {
     const { BUILT_IN_TEMPLATES } = await import('@/data/workspaceTemplates');
     const plan = BUILT_IN_TEMPLATES.find((t) => t.slug === 'marketing-plan')!;
     responder = async (c) => (c.table === 'projects' ? { data: { id: 'p1', name: 'Marketing Plan' }, error: null } : { error: null });
@@ -49,7 +49,7 @@ describe('applyWorkspaceTemplate: Marketing Plan (a real built-in)', () => {
     });
     const tasks = valuesOf('todos') as Array<Record<string, unknown>>;
     expect(tasks).toHaveLength(17);
-    tasks.forEach((row) => expect(row).toMatchObject({ project_id: 'p1', organization_id: 'org-1' }));
+    tasks.forEach((row) => expect(row).toMatchObject({ project_id: 'p1', organization_id: 'org-1', status: 'todo' }));
   });
 });
 
