@@ -87,7 +87,7 @@ describe('Workspaces: Active / Archived / Trash', () => {
     fake.boardsOf('ws-a').forEach((b) => { b.archived_at = '2027-01-01T00:00:00Z'; });
     fake.boardsOf('ws-b').forEach((b) => { b.deleted_at = '2027-01-01T00:00:00Z'; });
     show();
-    await waitFor(() => expect(screen.getByText('No workspaces yet')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Nothing created from templates yet')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Archived (1)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Trash (1)' })).toBeInTheDocument();
   });
@@ -100,5 +100,70 @@ describe('Workspaces: Active / Archived / Trash', () => {
     await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ title: 'Not changed', description: DEMO_READONLY_MESSAGE, variant: 'destructive' })));
     expect(cards()).toHaveLength(2);
     expect(fake.boardsOf('ws-a').every((b) => !b.archived_at)).toBe(true);
+  });
+});
+
+describe('Workspaces: one-board projects made from templates', () => {
+  const project = () => fake.tables.projects.find((p) => p.id === 'proj-bp');
+
+  beforeEach(() => {
+    fake.addTemplateProject('proj-bp', 'Business Planning for B2BNEST 2027', 'Business Planning');
+    fake.addTemplateProject('proj-other', 'Other company plan', 'Business Planning', 'org-2');
+    // A project someone started themselves (no template) is not listed here.
+    fake.tables.projects.push({ id: 'proj-own', name: 'My own project', organization_id: 'org-1', created_at: '2027-01-06T00:00:00Z', archived_at: null, deleted_at: null, custom_fields: { workspace: null } });
+  });
+
+  it('lists them with a Project label and a link to open them in Projects, and says what the page holds', async () => {
+    show();
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    expect(screen.getByText('Everything you created from templates in Acme.')).toBeInTheDocument();
+    const card = cardNamed('Business Planning for B2BNEST 2027');
+    expect(card).toHaveTextContent('Project');
+    expect(card).toHaveTextContent('1 board · from Business Planning');
+    expect(within(card).getByRole('link', { name: 'Open in Projects' })).toHaveAttribute('href', '/project-management?project=proj-bp&view=kanban');
+    expect(within(cardNamed('Client Projects')).getByText('Workspace')).toBeInTheDocument();
+    expect(screen.queryByText('My own project')).toBeNull();
+    expect(screen.queryByText('Other company plan')).toBeNull();
+  });
+
+  it('archive, restore, trash and permanent delete work on that one project and its tasks only', async () => {
+    show();
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    const name = 'Business Planning for B2BNEST 2027';
+    fireEvent.click(within(cardNamed(name)).getByRole('button', { name: `Archive ${name}` }));
+    expect(confirmSpy).toHaveBeenLastCalledWith(`Archive "${name}"? It leaves your active lists. You can restore it later.`);
+    await waitFor(() => expect(project()?.archived_at).toBeTruthy());
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(fake.boardsOf('ws-a').every((b) => !b.archived_at)).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archived (1)' }));
+    fireEvent.click(within(cardNamed(name)).getByRole('button', { name: `Restore ${name}` }));
+    await waitFor(() => expect(project()?.archived_at).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Active' }));
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    fireEvent.click(within(cardNamed(name)).getByRole('button', { name: `Move ${name} to Trash` }));
+    await waitFor(() => expect(project()?.deleted_at).toBeTruthy());
+    fireEvent.click(await screen.findByRole('button', { name: 'Trash (1)' }));
+    fireEvent.click(within(cardNamed(name)).getByRole('button', { name: `Permanently delete ${name}` }));
+    expect(confirmSpy).toHaveBeenLastCalledWith(`Permanently delete "${name}" and its tasks? This cannot be undone.`);
+    await waitFor(() => expect(project()).toBeUndefined());
+    expect(fake.tables.todos.some((t) => t.id.startsWith('proj-bp-'))).toBe(false);
+    expect(fake.tables.projects.find((p) => p.id === 'proj-other')).toBeTruthy();
+    expect(fake.tables.todos.filter((t) => t.id.startsWith('proj-other-'))).toHaveLength(2);
+    expect(fake.boardsOf('ws-a')).toHaveLength(3);
+    expect(toastSpy).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Project deleted permanently' }));
+  });
+
+  it('a refused project says so plainly and stays', async () => {
+    fake.state.refused.add('proj-bp');
+    show();
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    const name = 'Business Planning for B2BNEST 2027';
+    fireEvent.click(within(cardNamed(name)).getByRole('button', { name: `Archive ${name}` }));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Not changed', description: 'You do not have permission to archive this project. Ask its creator or a company admin.',
+    })));
+    expect(project()?.archived_at).toBeNull();
   });
 });

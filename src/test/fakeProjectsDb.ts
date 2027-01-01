@@ -7,7 +7,7 @@
 export interface ProjectRow {
   id: string; name: string; organization_id: string; created_at: string;
   archived_at: string | null; deleted_at: string | null;
-  custom_fields: { workspace: { id: string; name: string; board_index: number; board_count: number } | null; source_template_name?: string };
+  custom_fields: { workspace: { id: string; name: string; board_index: number; board_count: number } | null; source_template_name?: string; source_template_slug?: string };
 }
 export interface TodoRow { id: string; project_id: string | null; organization_id: string; title: string }
 
@@ -39,6 +39,7 @@ export function createFakeDb() {
     let patch: Row = {};
     let returning = false;
     let order: { col: string; asc: boolean } | null = null;
+    let limit: number | null = null;
     const chain = {
       select: () => { if (op !== 'select') returning = true; return chain; },
       update: (p: Row) => { op = 'update'; patch = p; return chain; },
@@ -48,6 +49,7 @@ export function createFakeDb() {
       is: (c: string, v: null) => { filters.push((r) => get(r, c) === v); return chain; },
       not: (c: string, _op: 'is', v: null) => { filters.push((r) => get(r, c) !== v); return chain; },
       order: (c: string, o?: { ascending?: boolean }) => { order = { col: c, asc: o?.ascending !== false }; return chain; },
+      limit: (n: number) => { limit = n; return chain; },
       then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(run()).then(res, rej),
     };
     const run = () => {
@@ -56,7 +58,7 @@ export function createFakeDb() {
       if (op === 'select') {
         const data = [...match];
         if (order) { const { col, asc } = order; data.sort((a, b) => String(get(a, col)).localeCompare(String(get(b, col))) * (asc ? 1 : -1)); }
-        return { data: data.map((r) => ({ ...r })), error: null };
+        return { data: (limit === null ? data : data.slice(0, limit)).map((r) => ({ ...r })), error: null };
       }
       if (state.demo) return { data: null, error: { message: 'This is a demo account. It is view only.', code: '42501' } };
       const allowed = match.filter((r) => !state.refused.has(String(r.id)));
@@ -84,8 +86,17 @@ export function createFakeDb() {
     }
   };
 
+  /** Adds a one-board project made from a template (no workspace id), as a single-board template creates. */
+  const addTemplateProject = (id: string, name: string, template: string, organizationId = 'org-1', tasks = 2, createdAt = '2027-01-05T00:00:00Z') => {
+    tables.projects.push({
+      id, name, organization_id: organizationId, created_at: createdAt, archived_at: null, deleted_at: null,
+      custom_fields: { workspace: null, source_template_name: template, source_template_slug: template.toLowerCase().replace(/\W+/g, '-') },
+    });
+    for (let t = 0; t < tasks; t++) tables.todos.push({ id: `${id}-t${t + 1}`, project_id: id, organization_id: organizationId, title: `Task ${t + 1}` });
+  };
+
   const boardsOf = (wsId: string) => tables.projects.filter((p) => p.custom_fields.workspace?.id === wsId);
   const reset = () => { tables.projects = []; tables.todos = []; state.refused.clear(); state.demo = false; };
 
-  return { tables, state, client: { from }, addWorkspace, boardsOf, reset };
+  return { tables, state, client: { from }, addWorkspace, addTemplateProject, boardsOf, reset };
 }

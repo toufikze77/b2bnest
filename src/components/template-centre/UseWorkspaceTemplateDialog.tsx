@@ -20,6 +20,7 @@ import { applyWorkspaceTemplate, WorkspaceCreationIncompleteError, IncompleteCre
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveOrganization } from '@/contexts/OrganizationContext';
 import { getTemplateKind, getTemplateAvailability, TEMPLATE_KIND_LABELS } from '@/lib/templateKind';
+import { duplicateQuestion, findExistingTemplateCopy } from '@/lib/templateCopies';
 
 interface Props {
   template: WorkspaceTemplate | null;
@@ -35,10 +36,13 @@ const UseWorkspaceTemplateDialog = ({ template, isOpen, onClose }: Props) => {
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false); // guards ONE in-flight attempt in this dialog only
   const [incomplete, setIncomplete] = useState<IncompleteCreationInfo | null>(null);
+  // Set when this company already created this template: ask before making another copy (never blocked).
+  const [existingCopy, setExistingCopy] = useState<{ createdAt: string } | null>(null);
 
   useEffect(() => {
     setName(template?.name ?? '');
     setIncomplete(null);
+    setExistingCopy(null);
   }, [template]);
 
   if (!template) return null;
@@ -51,7 +55,7 @@ const UseWorkspaceTemplateDialog = ({ template, isOpen, onClose }: Props) => {
   const kind = getTemplateKind(template);
   const availability = getTemplateAvailability(template);
 
-  const handleApply = async () => {
+  const handleApply = async (anotherCopy = false) => {
     if (inFlight.current) return; // block repeated clicks
     if (!user) {
       toast({
@@ -65,6 +69,16 @@ const UseWorkspaceTemplateDialog = ({ template, isOpen, onClose }: Props) => {
 
     inFlight.current = true;
     setSaving(true);
+    if (!anotherCopy && organizationId) {
+      const existing = await findExistingTemplateCopy(organizationId, template.slug);
+      if (existing) {
+        setExistingCopy(existing);
+        inFlight.current = false;
+        setSaving(false);
+        return;
+      }
+    }
+    setExistingCopy(null);
     // Same key across tabs/retries for this company + template until it succeeds.
     const storageKey = `tpl-apply:${organizationId}:${template.slug}`;
     let idempotencyKey = localStorage.getItem(storageKey);
@@ -203,11 +217,22 @@ const UseWorkspaceTemplateDialog = ({ template, isOpen, onClose }: Props) => {
             </p>
           </div>
         )}
+        {existingCopy ? (
+          <div role="alert" className="space-y-3 rounded-md border border-border bg-muted/40 p-3 text-sm">
+            <p className="font-medium text-foreground">{duplicateQuestion(existingCopy.createdAt)}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={() => setExistingCopy(null)} disabled={saving}>Cancel</Button>
+              <Button onClick={() => handleApply(true)} disabled={saving}>
+                {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating…</> : 'Create another'}
+              </Button>
+            </div>
+          </div>
+        ) : (
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleApply} disabled={saving || !organizationId || !organization || !availability.available}>
+          <Button onClick={() => handleApply()} disabled={saving || !organizationId || !organization || !availability.available}>
             {saving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating…
@@ -217,6 +242,7 @@ const UseWorkspaceTemplateDialog = ({ template, isOpen, onClose }: Props) => {
             )}
           </Button>
         </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

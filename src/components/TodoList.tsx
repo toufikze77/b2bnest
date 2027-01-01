@@ -59,7 +59,7 @@ const TodoList = () => {
     
     setLoading(true);
     try {
-      let query = supabase.from('todos').select('*');
+      let query = supabase.from('todos').select('*, projects!left(id, name, custom_fields)');
       // Show the active company's tasks plus this owner's unresolved legacy
       // records until the explicit historical reconciliation is approved.
       query = organizationId
@@ -166,9 +166,11 @@ const TodoList = () => {
     if (!user) return;
 
     try {
+      // The joined project is for display only; never write it back.
+      const { projects: _project, ...columns } = updates as Partial<Todo> & { projects?: unknown };
       const { error } = await supabase
         .from('todos')
-        .update(updates)
+        .update(columns)
         .eq('id', id)
         .eq('user_id', user.id);
 

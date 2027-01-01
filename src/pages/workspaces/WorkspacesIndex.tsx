@@ -6,12 +6,14 @@ import { useActiveOrganization } from '@/contexts/OrganizationContext';
 import { PageContainer } from '@/components/ui/page-container';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
+import { projectHref } from '@/lib/pmView';
 import {
-  DONE_TEXT, confirmText, runWorkspaceAction, workspaceState,
+  DONE_TEXT, DONE_TEXT_SINGLE, confirmText, runWorkspaceAction, workspaceState,
   type BoardRow, type WorkspaceAction, type WorkspaceState,
 } from '@/lib/workspaceLifecycle';
 
-interface WorkspaceSummary { id: string; name: string; template: string; boards: BoardRow[]; state: WorkspaceState }
+/** A workspace (boards sharing a workspace id), or a one-board project made from a template (`single`). */
+interface WorkspaceSummary { id: string; name: string; template: string; boards: BoardRow[]; state: WorkspaceState; single?: boolean; createdAt: string }
 
 const VIEWS: { id: WorkspaceState; label: string }[] = [
   { id: 'active', label: 'Active' },
@@ -21,9 +23,12 @@ const VIEWS: { id: WorkspaceState; label: string }[] = [
 
 const EMPTY_TEXT: Record<WorkspaceState, string> = {
   active: '',
-  archived: 'No archived workspaces.',
+  archived: 'Nothing archived.',
   trash: 'Trash is empty.',
 };
+
+type Row = { id: string; name?: string | null; custom_fields: unknown; created_at: string; archived_at: string | null; deleted_at: string | null };
+type Cf = { workspace?: { id?: string; name?: string } | null; source_template_name?: string };
 
 export default function WorkspacesIndex() {
   const { organizationId, organization } = useActiveOrganization();
@@ -38,27 +43,45 @@ export default function WorkspacesIndex() {
     setItems(null);
     setError(null);
     if (!organizationId) { setItems([]); return; }
-    supabase
-      .from('projects')
-      .select('id, custom_fields, created_at, archived_at, deleted_at')
-      .eq('organization_id', organizationId)
-      .not('custom_fields->workspace->>id', 'is', null)
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) { setError(error.message); return; }
-        const map = new Map<string, Omit<WorkspaceSummary, 'state'>>();
-        for (const row of data ?? []) {
-          const cf = (row.custom_fields ?? {}) as { workspace?: { id?: string; name?: string }; source_template_name?: string };
-          const ws = cf.workspace;
-          if (!ws?.id) continue;
-          const board: BoardRow = { id: row.id, archived_at: row.archived_at, deleted_at: row.deleted_at };
-          const cur = map.get(ws.id);
-          if (cur) cur.boards.push(board);
-          else map.set(ws.id, { id: ws.id, name: ws.name ?? 'Workspace', boards: [board], template: cf.source_template_name ?? '' });
-        }
-        setItems([...map.values()].map((w) => ({ ...w, state: workspaceState(w.boards) })));
-      });
+    const columns = 'id, name, custom_fields, created_at, archived_at, deleted_at';
+    Promise.all([
+      // Boards of multi-board workspaces.
+      supabase.from('projects').select(columns)
+        .eq('organization_id', organizationId)
+        .not('custom_fields->workspace->>id', 'is', null)
+        .order('created_at', { ascending: false }),
+      // One-board projects made from a template (no workspace id).
+      supabase.from('projects').select(columns)
+        .eq('organization_id', organizationId)
+        .not('custom_fields->>source_template_slug', 'is', null)
+        .is('custom_fields->>workspace', null)
+        .order('created_at', { ascending: false }),
+    ]).then(([boards, singles]) => {
+      if (cancelled) return;
+      const err = boards.error ?? singles.error;
+      if (err) { setError(err.message); return; }
+      const map = new Map<string, Omit<WorkspaceSummary, 'state'>>();
+      for (const row of (boards.data ?? []) as Row[]) {
+        const cf = (row.custom_fields ?? {}) as Cf;
+        const ws = cf.workspace;
+        if (!ws?.id) continue;
+        const board: BoardRow = { id: row.id, archived_at: row.archived_at, deleted_at: row.deleted_at };
+        const cur = map.get(ws.id);
+        if (cur) cur.boards.push(board);
+        else map.set(ws.id, { id: ws.id, name: ws.name ?? 'Workspace', boards: [board], template: cf.source_template_name ?? '', createdAt: row.created_at });
+      }
+      const list: Omit<WorkspaceSummary, 'state'>[] = [...map.values()];
+      for (const row of (singles.data ?? []) as Row[]) {
+        const cf = (row.custom_fields ?? {}) as Cf;
+        if (cf.workspace?.id) continue;
+        list.push({
+          id: row.id, name: row.name || cf.source_template_name || 'Project', single: true, createdAt: row.created_at,
+          boards: [{ id: row.id, archived_at: row.archived_at, deleted_at: row.deleted_at }], template: cf.source_template_name ?? '',
+        });
+      }
+      list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      setItems(list.map((w) => ({ ...w, state: workspaceState(w.boards) })));
+    });
     return () => { cancelled = true; };
   }, [organizationId, nonce]);
 
@@ -67,13 +90,13 @@ export default function WorkspacesIndex() {
     const question = confirmText(action, w);
     if (question && !window.confirm(question)) return;
     setBusy(w.id);
-    const result = await runWorkspaceAction(action, { id: w.id, name: w.name, organizationId, boards: w.boards });
+    const result = await runWorkspaceAction(action, { id: w.id, name: w.name, organizationId, boards: w.boards, single: w.single });
     setBusy(null);
     if (!result.ok) {
       toast({ title: 'Not changed', description: result.message ?? undefined, variant: 'destructive' });
       return;
     }
-    toast({ title: DONE_TEXT[action], description: w.name });
+    toast({ title: (w.single ? DONE_TEXT_SINGLE : DONE_TEXT)[action], description: w.name });
     setNonce((n) => n + 1);
   }, [organizationId]);
 
@@ -86,7 +109,7 @@ export default function WorkspacesIndex() {
         <div>
           <h1 className="text-2xl font-semibold text-foreground">Workspaces</h1>
           <p className="text-sm text-muted-foreground">
-            Workspaces created from templates in {organization?.name ?? 'the selected company'}.
+            Everything you created from templates in {organization?.name ?? 'the selected company'}.
           </p>
         </div>
         <Button asChild><Link to="/template-center">Browse workspace templates</Link></Button>
@@ -112,8 +135,8 @@ export default function WorkspacesIndex() {
         view === 'active' ? (
           <div className="rounded-md border border-dashed border-border p-10 text-center">
             <LayoutGrid className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="font-medium text-foreground">No workspaces yet</p>
-            <p className="mt-1 text-sm text-muted-foreground">Use a workspace template to create one. Your existing projects stay in Projects &amp; tasks.</p>
+            <p className="font-medium text-foreground">Nothing created from templates yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">Use a template to create a workspace or a project. Projects you started yourself are in Projects &amp; tasks.</p>
           </div>
         ) : (
           <p className="rounded-md border border-dashed border-border p-6 text-sm text-muted-foreground">{EMPTY_TEXT[view]}</p>
@@ -122,12 +145,18 @@ export default function WorkspacesIndex() {
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((w) => (
             <li key={w.id} data-testid="workspace-card" className="flex flex-col rounded-lg border border-border bg-card p-4">
-              {view === 'active' ? (
-                <Link to={`/workspaces/${w.id}`} className="font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{w.name}</Link>
-              ) : (
-                <p className="font-semibold text-foreground">{w.name}</p>
-              )}
+              <div className="flex items-start justify-between gap-2">
+                {view === 'active' ? (
+                  <Link to={w.single ? projectHref(w.id) : `/workspaces/${w.id}`} className="font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{w.name}</Link>
+                ) : (
+                  <p className="font-semibold text-foreground">{w.name}</p>
+                )}
+                <span className="shrink-0 rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{w.single ? 'Project' : 'Workspace'}</span>
+              </div>
               <p className="mt-1 text-sm text-muted-foreground">{w.boards.length} {w.boards.length === 1 ? 'board' : 'boards'}{w.template ? ` · from ${w.template}` : ''}</p>
+              {w.single && (
+                <Link to={projectHref(w.id)} className="mt-1 text-sm text-primary hover:underline">Open in Projects</Link>
+              )}
               <div className="mt-4 flex flex-wrap gap-2">
                 {view === 'active' && (
                   <>

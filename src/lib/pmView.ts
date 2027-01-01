@@ -51,3 +51,43 @@ export function writePmProject(params: URLSearchParams, projectId: string): URLS
   else next.set('project', projectId);
   return next;
 }
+
+/**
+ * Which page the Projects & tasks route shows:
+ * - 'projects': the project list (the landing page, plain /project-management);
+ * - 'project': one project's board, list and calendar views (`?project=<id>`);
+ * - 'tasks': the all-projects task views ("All tasks"), reached with `?view=`, `?tab=` or `?task=`.
+ * Existing links such as `?view=list`, `?view=calendar`, `?tab=goals` and `?task=<id>` keep opening the task views.
+ */
+export type PmMode = 'projects' | 'project' | 'tasks';
+export function readPmMode(params: URLSearchParams): PmMode {
+  if (params.get('project')) return 'project';
+  if (params.has('view') || params.has('tab') || params.has('task')) return 'tasks';
+  return 'projects';
+}
+
+const PAGE_PARAMS = ['project', 'view', 'tab', 'task'];
+
+/** Back to the project list: drops the page params and keeps anything else (for example a one-shot `create`). */
+export function projectsHomeParams(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const k of PAGE_PARAMS) next.delete(k);
+  return next;
+}
+
+/** Opens one project on its board. */
+export function projectViewParams(params: URLSearchParams, projectId: string): URLSearchParams {
+  const next = projectsHomeParams(params);
+  next.set('project', projectId);
+  next.set('view', 'kanban');
+  return next;
+}
+
+/** The all-projects task board ("All tasks"). */
+export function allTasksParams(params: URLSearchParams): URLSearchParams {
+  const next = projectsHomeParams(params);
+  next.set('view', 'kanban');
+  return next;
+}
+
+export const projectHref = (projectId: string) => `/project-management?project=${encodeURIComponent(projectId)}&view=kanban`;
