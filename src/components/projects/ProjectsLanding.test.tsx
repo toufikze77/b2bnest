@@ -17,7 +17,7 @@ db.current = fake;
 const confirmSpy = vi.spyOn(window, 'confirm');
 
 const toLanding = (p: (typeof fake.tables.projects)[number]): LandingProject => ({
-  id: p.id, name: p.name, description: '', status: 'active', progress: 0, members: [], custom_fields: p.custom_fields,
+  id: p.id, name: p.name, description: '', status: 'active', progress: 0, members: [], custom_fields: p.custom_fields, created_at: p.created_at,
 });
 
 /** The landing page with lists read from the fake table, reloaded after each bulk action, as the Projects page does. */
@@ -154,5 +154,66 @@ describe('Projects list: bulk actions', () => {
       description: DEMO_READONLY_MESSAGE,
     })));
     expect(fake.tables.projects.every((p) => !p.archived_at)).toBe(true);
+  });
+});
+
+describe('Projects list: search, dates and telling duplicates apart', () => {
+  beforeEach(() => {
+    // "Business Operations Dashboard" created twice: two workspaces of 2 boards with the same board names.
+    fake.addWorkspace('ws-1', 'Business Operations Dashboard', 2);
+    fake.addWorkspace('ws-2', 'Business Operations Dashboard', 2);
+    fake.boardsOf('ws-1').forEach((b, i) => { b.name = i ? 'Operating Rhythm' : 'KPIs'; b.created_at = '2027-01-01T09:00:00Z'; });
+    fake.boardsOf('ws-2').forEach((b, i) => { b.name = i ? 'Operating Rhythm' : 'KPIs'; b.created_at = '2027-01-02T09:00:00Z'; });
+  });
+  const rhythm = () => cards().filter((c) => within(c).queryByText('Operating Rhythm'));
+
+  it('search filters by name and template name within the tab, with No matches and Clear', () => {
+    show();
+    const box = screen.getByRole('searchbox', { name: 'Search projects' });
+    fireEvent.change(box, { target: { value: 'sales' } });
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toHaveTextContent('Charlie');
+    fireEvent.change(box, { target: { value: 'rhythm' } });
+    expect(cards()).toHaveLength(2);
+    fireEvent.change(box, { target: { value: 'zzz' } });
+    expect(screen.getByRole('status')).toHaveTextContent('No matches for “zzz”.');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(cards()).toHaveLength(8);
+  });
+
+  it('every card shows its created date; boards of duplicate workspaces show a dated, clickable workspace badge', () => {
+    show();
+    const [a, b] = rhythm();
+    expect(a).toHaveTextContent(/Created \d{1,2} Jan 2027/);
+    const badges = rhythm().map((c) => within(c).getByTestId('workspace-badge'));
+    expect(badges.map((x) => x.textContent).sort()).toEqual([
+      'Workspace: Business Operations Dashboard (created 1 Jan 2027)',
+      'Workspace: Business Operations Dashboard (created 2 Jan 2027)',
+    ]);
+    expect(badges.map((x) => x.getAttribute('href')).sort()).toEqual(['/workspaces/ws-1', '/workspaces/ws-2']);
+    expect(within(b).getByTestId('duplicate-hint')).toHaveTextContent('Duplicate name');
+    // A single project has no workspace badge and no duplicate hint.
+    const alpha = cards().find((c) => within(c).queryByText('Alpha'))!;
+    expect(within(alpha).queryByTestId('workspace-badge')).toBeNull();
+    expect(within(alpha).queryByTestId('duplicate-hint')).toBeNull();
+  });
+
+  it('a workspace badge on a non-duplicate workspace has no date', () => {
+    fake.boardsOf('ws-2').forEach((b) => { b.custom_fields.workspace!.name = 'Other dashboard'; });
+    show();
+    const badge = within(rhythm()[0]).getByTestId('workspace-badge');
+    expect(badge.textContent).not.toMatch(/created/);
+  });
+
+  it('duplicates can be cleaned up in one go with the tick boxes; nothing is merged or deleted automatically', async () => {
+    show();
+    expect(fake.tables.projects).toHaveLength(8);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search projects' }), { target: { value: 'rhythm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByRole('toolbar', { name: 'Selected projects' })).toHaveTextContent('2 selected');
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Trash selected' }));
+    await waitFor(() => expect(toastSpy).toHaveBeenCalledWith({ title: '2 projects moved to Trash.' }));
+    expect(fake.tables.projects.filter((p) => p.deleted_at).map((p) => p.name)).toEqual(['Operating Rhythm', 'Operating Rhythm']);
+    expect(fake.tables.projects).toHaveLength(8);
   });
 });

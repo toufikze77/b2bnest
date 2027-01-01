@@ -783,6 +783,7 @@ const ProjectManagement = () => {
       estimated_hours: project.estimated_hours ?? undefined,
       actual_hours: project.actual_hours ?? undefined,
       custom_fields: project.custom_fields ?? undefined,
+      created_at: project.created_at ?? undefined,
     } as Record<string, unknown>),
     customColumns: Array.isArray(project.custom_columns) ? project.custom_columns as unknown as KanbanColumn[] : [
       { id: 'backlog', title: 'Backlog', color: 'bg-gray-100', order: 1 },
