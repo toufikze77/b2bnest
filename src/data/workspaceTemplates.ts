@@ -38,6 +38,7 @@ export const TEMPLATE_CATEGORIES: TemplateCategoryDef[] = [
       'Marketing Campaigns',
       'Content Calendar',
       'Social Media Planning',
+      'Marketing Plan',
       'Email Marketing',
       'Product Launch',
       'Marketing Analytics',
@@ -606,6 +607,66 @@ const SEEDS: Seed[] = [
           ['Plan', ['Set the monthly content pillars', 'Map posts to the calendar']],
           ['Create', ['Write post copy', 'Produce the visual', 'Get approval']],
           ['Publish & review', ['Schedule the posts', 'Log engagement weekly']],
+        ],
+      ],
+    ],
+  },
+  {
+    slug: 'marketing-plan',
+    name: 'Marketing Plan',
+    description: 'A simple 90-day marketing plan: who you sell to, four channels, a weekly routine and the numbers to watch.',
+    long:
+      'One board that turns a marketing plan into weekly actions. Set the goal and audience, pick a few channels, plan the week, and track the numbers that tell you what to repeat.',
+    category: 'marketing',
+    subcategory: 'Marketing Plan',
+    type: 'project',
+    tags: ['marketing plan', 'strategy', 'channels', 'outreach', 'budget', 'small business'],
+    ai: ['AI draft of your one-line message', 'AI suggestions for first outreach messages'],
+    featured: true,
+    created: '2027-01-01',
+    boards: [
+      [
+        'Marketing Plan',
+        ['Action', 'Channel', 'Owner', 'Status', 'Due date', 'Cost', 'Result'],
+        [
+          [
+            'Goal and audience',
+            [
+              'Write the 90-day goal as numbers (firms contacted, conversations, demos, customers)',
+              'Describe who you sell to: size, sector, who decides',
+              'Write the one message: what you do and why it costs less',
+            ],
+          ],
+          [
+            'Channels',
+            [
+              'Direct outreach: list 100 firms and message 20 a week',
+              'Partners: agree an offer for accountants or advisers',
+              'Social and communities: one useful post a week',
+              'Website and search: one new page a month',
+            ],
+          ],
+          [
+            'Weekly routine',
+            [
+              "Monday: pick this week's 20 names",
+              "Midweek: send messages and follow up last week's",
+              'Friday: log conversations, demos and results',
+            ],
+          ],
+          [
+            'Budget and numbers',
+            [
+              'Set the monthly marketing budget',
+              'Track cash cost to win a customer',
+              'Track trial to paid',
+              'Track cancellations per month',
+            ],
+          ],
+          [
+            'Review',
+            ['Every 4 weeks: what worked, what to stop', 'Decide what to repeat or change', 'Update the plan'],
+          ],
         ],
       ],
     ],
