@@ -86,7 +86,7 @@ describe('/business-resources (public)', () => {
     expect(read('public/llms.txt')).toContain('(/business-resources)');
     expect(read('src/App.tsx')).toContain('<Route path="/business-resources" element={<BusinessResourcesPage />} />');
     expect(read('src/components/Header.tsx').match(/to="\/business-resources"/g)).toHaveLength(2);
-    expect(read('src/components/Footer.tsx')).toContain("navigate('/business-resources')");
+    expect(read('src/components/Footer.tsx')).toContain('<Link to="/business-resources"');
     // The homepage block was removed in the marketing rebuild (docs/homepage-rebuild); the footer link stays.
   });
 });

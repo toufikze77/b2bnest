@@ -24,31 +24,23 @@ const Footer = () => {
             </p>
           </div>
           <div>
+            {/* Real links (not buttons), so crawlers, Google's verification check and "open in new tab" can follow them. */}
             <h2 className="text-base font-semibold mb-4">Pages</h2>
             <ul className="space-y-2 text-gray-400">
               <li>
-                <button 
-                  onClick={() => navigate('/business-tools')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/business-tools" className="hover:text-white transition-colors">
                   Business Tools
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/ai-studio')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/ai-studio" className="hover:text-white transition-colors">
                   AI Studio
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/pricing')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/pricing" className="hover:text-white transition-colors">
                   Pricing
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
@@ -56,28 +48,19 @@ const Footer = () => {
             <h2 className="text-base font-semibold mb-4">Support</h2>
             <ul className="space-y-2 text-gray-400">
               <li>
-                <button 
-                  onClick={() => navigate('/help')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/help" className="hover:text-white transition-colors">
                   Help Center
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/contact')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/contact" className="hover:text-white transition-colors">
                   Contact Us
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/knowledge-base')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/knowledge-base" className="hover:text-white transition-colors">
                   Knowledge Base
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
@@ -85,15 +68,11 @@ const Footer = () => {
             <h2 className="text-base font-semibold mb-4">Company</h2>
             <ul className="space-y-2 text-gray-400">
               <li>
-                <button 
-                  onClick={() => navigate('/about')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/about" className="hover:text-white transition-colors">
                   About Us
-                </button>
+                </Link>
               </li>
               <li>
-                {/* Real links (not buttons), so Google's verification check and crawlers can follow them. */}
                 <Link to="/privacy" className="hover:text-white transition-colors">
                   Privacy Policy
                 </Link>
@@ -104,20 +83,14 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/business-resources')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/business-resources" className="hover:text-white transition-colors">
                   Business Resources
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => navigate('/blog')}
-                  className="hover:text-white transition-colors"
-                >
+                <Link to="/blog" className="hover:text-white transition-colors">
                   Blog
-                </button>
+                </Link>
               </li>
               {canSeeMarketing && (
                 <li>

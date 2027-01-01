@@ -56,11 +56,18 @@ describe('cost comparison on the page', () => {
     expect(screen.getByTestId('cost-zoho-one-usd')).toHaveTextContent('$3,700 a month');
   });
 
-  it('links each vendor to its source and states the caption and rate', () => {
+  it('names each vendor as plain text (no links), keeps the sources in the data, and states the caption and rate', () => {
     const { container } = render(<LiveCostSavingsCalculator />);
-    expect(screen.getByRole('link', { name: 'Bonsai Essentials' })).toHaveAttribute('href', 'https://www.hellobonsai.com/blog/freelance-software-starting-prices');
-    expect(screen.getByRole('link', { name: 'Zoho One' })).toHaveAttribute('href', 'https://dupple.com/learn/best-small-business-management-software');
-    expect(container.textContent).toContain('Published list prices before add-ons, checked December 2026. A comparison of two products, not the whole market.');
+    expect(container.querySelectorAll('a')).toHaveLength(0);
+    expect(screen.getByTestId('cost-bonsai')).toHaveTextContent('Bonsai Essentials');
+    expect(screen.getByTestId('cost-bonsai')).toHaveTextContent('$19 per user per month, billed annually');
+    expect(screen.getByTestId('cost-zoho-one')).toHaveTextContent('Zoho One');
+    expect(screen.getByTestId('cost-zoho-one')).toHaveTextContent('$37 per user per month, billed annually');
+    expect(BENCHMARKS.map((b) => [b.id, b.source, b.checked])).toEqual([
+      ['bonsai', 'https://www.hellobonsai.com/blog/freelance-software-starting-prices', 'December 2026'],
+      ['zoho-one', 'https://dupple.com/learn/best-small-business-management-software', 'December 2026'],
+    ]);
+    expect(container.textContent).toContain("Published list prices before add-ons, checked December 2026. Zoho One's $37 is its first-year rate. A comparison of two products, not the whole market.");
     expect(container.textContent).toContain('converted at $1.27 to £1');
     expect(container.textContent).not.toMatch(/not verified/i);
   });

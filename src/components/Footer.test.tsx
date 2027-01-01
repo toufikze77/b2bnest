@@ -41,6 +41,19 @@ describe('Footer: Privacy Policy and Terms are real links (Google OAuth verifica
   });
 });
 
+describe('Footer: every page link is a real link to its route (crawlable, opens in a new tab)', () => {
+  it.each([
+    ['Business Tools', '/business-tools'], ['AI Studio', '/ai-studio'], ['Pricing', '/pricing'],
+    ['Help Center', '/help'], ['Contact Us', '/contact'], ['Knowledge Base', '/knowledge-base'],
+    ['About Us', '/about'], ['Business Resources', '/business-resources'], ['Blog', '/blog'],
+  ])('%s links to %s', (name, href) => {
+    access = { state: 'unknown', loading: false };
+    show();
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+});
+
 describe('Footer: social links (moved from the homepage hero)', () => {
   it('links to LinkedIn and X in a new tab', () => {
     access = { state: 'unknown', loading: false };

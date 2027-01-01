@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import {
-  BENCHMARK_DATE, BENCHMARKS, MAX_TEAM, MIN_TEAM, USD_PER_GBP, benchmarkUsd, planForTeam, usdToGbp,
+  BENCHMARK_DATE, BENCHMARKS, MAX_TEAM, MIN_TEAM, USD_PER_GBP, ZOHO_FIRST_YEAR_NOTE, benchmarkUsd, planForTeam, usdToGbp,
 } from '@/lib/costComparison';
 import { cn } from '@/lib/utils';
 
-// Cost comparison on the homepage; figures, sources and maths are in src/lib/costComparison.ts. Dollar amounts appear
+// Cost comparison on the homepage; figures, sources and maths are in src/lib/costComparison.ts. Vendor names are plain
+// text: no links to competitors or third-party sources from the homepage. Dollar amounts appear
 // only here, as other vendors' list prices (src/pages/Index.test.tsx checks that).
 const usd = (n: number) => `$${n.toLocaleString('en-GB')}`;
 const gbp = (n: number) => `£${n.toLocaleString('en-GB')}`;
@@ -51,10 +52,7 @@ const LiveCostSavingsCalculator = () => {
               const total = benchmarkUsd(b, users);
               return (
                 <li key={b.id} data-testid={`cost-${b.id}`} className="rounded-xl border border-border bg-background p-5">
-                  <a href={b.source} target="_blank" rel="noopener noreferrer"
-                    className="font-semibold text-foreground underline underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
-                    {b.name}
-                  </a>
+                  <p className="font-semibold text-foreground">{b.name}</p>
                   <p className="mt-3 text-3xl font-bold tabular-nums text-foreground" data-testid={`cost-${b.id}-usd`}>{usd(total)}<span className="text-base font-medium text-muted-foreground"> a month</span></p>
                   <p className="mt-1 text-sm text-muted-foreground">about {gbp(usdToGbp(total))} · {usd(b.usdPerUser)} {b.terms}</p>
                 </li>
@@ -70,8 +68,8 @@ const LiveCostSavingsCalculator = () => {
           </ul>
 
           <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-            Published list prices before add-ons, checked {BENCHMARK_DATE}. A comparison of two products, not the whole
-            market. Dollar prices converted at ${USD_PER_GBP.toFixed(2)} to £1.
+            Published list prices before add-ons, checked {BENCHMARK_DATE}. {ZOHO_FIRST_YEAR_NOTE} A comparison of two
+            products, not the whole market. Dollar prices converted at ${USD_PER_GBP.toFixed(2)} to £1.
           </p>
         </div>
       </div>

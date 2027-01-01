@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PLANS } from '@/lib/plans';
-import { HERO_H1, HOME_FAQ } from '@/lib/homepage';
+import { FEATURE_TABS, HERO_H1, HOME_FAQ } from '@/lib/homepage';
+import { PRODUCT_SHOTS, tabShots } from '@/lib/productShots';
 import { HOME_SEO, PRICING_SEO } from '@/lib/pageSeo';
 import { seoTags } from '@/lib/seoTags';
 import { execFile } from 'node:child_process';
@@ -37,8 +38,8 @@ beforeAll(async () => {
     import { readFileSync } from 'node:fs';
     import { renderPages } from './scripts/prerender-lib.mjs';
     const pages = await renderPages(readFileSync('index.html', 'utf8'), { cacheDir: 'node_modules/.cache/b2bnest-prerender-test' });
-    process.stdout.write(JSON.stringify(pages));
-    process.exit(0);`;
+    // Exit only once stdout has flushed: a pipe is asynchronous, and exiting earlier cuts the output short.
+    process.stdout.write(JSON.stringify(pages), () => process.exit(0));`;
   const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], { cwd: root, maxBuffer: 64 * 1024 * 1024, env: process.env });
   pages = JSON.parse(stdout);
 }, 120_000);
@@ -123,6 +124,41 @@ describe('prerendered pages', () => {
     const panels = [...html.matchAll(/<div ([^>]*)><div[^>]*><p data-testid="faq-answer">([\s\S]*?)<\/p>/g)];
     expect(panels.map((m) => decode(m[2]))).toEqual(HOME_FAQ.map((f) => f.a));
     for (const m of panels) expect(m[1]).toMatch(/data-state="closed"[^>]* hidden=""/);
+  });
+
+  it('/: every feature tab panel is in the HTML with its heading, bullets and image alt text; only the first is visible', () => {
+    const root = rootOf(page('/').html);
+    const starts = [...root.matchAll(/<div data-state="(active|inactive)"[^>]*role="tabpanel"[^>]*>/g)];
+    expect(starts).toHaveLength(FEATURE_TABS.length);
+    starts.forEach((m, i) => {
+      const t = FEATURE_TABS[i];
+      const panel = decode(root.slice(m.index!, starts[i + 1]?.index ?? root.indexOf('</section>', m.index!)));
+      expect(m[1]).toBe(i === 0 ? 'active' : 'inactive');
+      if (i === 0) expect(m[0]).not.toContain('hidden=""');
+      else expect(m[0]).toContain('hidden=""');
+      expect(panel).toContain(`>${t.heading}</h3>`);
+      for (const b of t.bullets) expect(panel).toContain(b);
+      for (const shot of tabShots(t.id, PRODUCT_SHOTS)) expect(panel).toContain(`alt="${shot.alt}"`);
+    });
+  });
+
+  it('/: the footer page links are real links, and there are no links to competitors or third-party sources', () => {
+    const root = rootOf(page('/').html);
+    const footer = root.slice(root.indexOf('<footer'));
+    for (const [name, href] of [
+      ['Business Tools', '/business-tools'], ['AI Studio', '/ai-studio'], ['Pricing', '/pricing'],
+      ['Help Center', '/help'], ['Contact Us', '/contact'], ['Knowledge Base', '/knowledge-base'],
+      ['About Us', '/about'], ['Business Resources', '/business-resources'], ['Blog', '/blog'],
+    ]) expect(footer).toMatch(new RegExp(`<a [^>]*href="${href}"[^>]*>${name}</a>`));
+    const external = [...root.matchAll(/href="(https?:\/\/[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
+    expect([...new Set(external)].sort()).toEqual(['twitter.com', 'www.linkedin.com']);
+    expect(visibleText(page('/').html)).toContain("Zoho One's $37 is its first-year rate.");
+  });
+
+  it('/: the wordmark images are 197x32 (the 3741:608 ratio)', () => {
+    const imgs = [...rootOf(page('/').html).matchAll(/<img src="\/brand\/svg\/b2bnest-wordmark-[a-z]+\.svg"[^>]*>/g)].map((m) => m[0]);
+    expect(imgs).toHaveLength(2);
+    for (const img of imgs) expect(img).toMatch(/width="197" height="32"/);
   });
 
   it('only the root page carries the route guard (it is also the fallback for every other route)', () => {
