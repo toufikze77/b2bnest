@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CalendarIcon, User, Users, Edit, MoreHorizontal, Trash2, Share2, RotateCcw, XCircle, Archive, ArchiveRestore } from 'lucide-react';
 import { format } from 'date-fns';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Link } from 'react-router-dom';
 
 interface ProjectCardProps {
   project: {
@@ -21,6 +22,12 @@ interface ProjectCardProps {
   };
   /** The template this project was created from, shown as a small badge. */
   templateName?: string | null;
+  /** "Created 1 Jan 2027", to tell near-identical cards apart. */
+  createdText?: string | null;
+  /** The multi-board workspace this board belongs to; `dateText` is set when another workspace has the same name. */
+  workspace?: { id: string; name: string; dateText?: string | null } | null;
+  /** Another card in this list has the same name. */
+  duplicateName?: boolean;
   /** When set, the card shows a tick box for bulk actions. */
   selected?: boolean;
   onSelectChange?: (selected: boolean) => void;
@@ -36,7 +43,7 @@ interface ProjectCardProps {
   onUnarchive?: (project: any) => void;
 }
 
-export default function ProjectCard({ project, templateName, selected, onSelectChange, isTrashed, isArchived, onEdit, onClick, onDelete, onShare, onRestore, onPermanentDelete, onArchive, onUnarchive }: ProjectCardProps) {
+export default function ProjectCard({ project, templateName, createdText, workspace, duplicateName, selected, onSelectChange, isTrashed, isArchived, onEdit, onClick, onDelete, onShare, onRestore, onPermanentDelete, onArchive, onUnarchive }: ProjectCardProps) {
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'active': return 'bg-green-100 text-green-800 border-green-200';
@@ -70,6 +77,22 @@ export default function ProjectCard({ project, templateName, selected, onSelectC
                 <span data-testid="template-badge" className="mt-0.5 inline-block rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                   From template: {templateName}
                 </span>
+              )}
+              {workspace && (
+                <Link
+                  to={`/workspaces/${workspace.id}`}
+                  onClick={stop}
+                  data-testid="workspace-badge"
+                  className="ml-1 mt-0.5 inline-block rounded-md border border-border px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Workspace: {workspace.name}{workspace.dateText ? ` (${workspace.dateText})` : ''}
+                </Link>
+              )}
+              {(createdText || duplicateName) && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {createdText}
+                  {duplicateName && <span data-testid="duplicate-hint" className="ml-2 rounded border border-border px-1 py-px">Duplicate name</span>}
+                </p>
               )}
               <p className="text-sm text-muted-foreground">{project.description}</p>
             </div>

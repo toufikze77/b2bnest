@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { FolderOpen, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { FolderOpen, Plus, Search } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { createdText, duplicateNames, formatShortDate, isDuplicate } from '@/lib/workspaceEntries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from '@/components/ui/use-toast';
@@ -20,7 +22,13 @@ export interface LandingProject {
   members: string[];
   color?: string;
   custom_fields?: unknown;
+  created_at?: string;
 }
+
+const workspaceOf = (p: LandingProject): { id: string; name: string } | null => {
+  const ws = (p.custom_fields as { workspace?: { id?: unknown; name?: unknown } | null } | null | undefined)?.workspace;
+  return ws && typeof ws.id === 'string' ? { id: ws.id, name: typeof ws.name === 'string' && ws.name ? ws.name : 'Workspace' } : null;
+};
 
 type Handler = (project: LandingProject) => void;
 
@@ -75,9 +83,37 @@ export default function ProjectsLanding(props: Props) {
   const { view, onViewChange, active, archived, trash } = props;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
   useEffect(() => { setSelected(new Set()); }, [view]);
 
-  const list = view === 'trash' ? trash : view === 'archived' ? archived : active;
+  const inTab = view === 'trash' ? trash : view === 'archived' ? archived : active;
+  // Search by project name and template name, within the current tab.
+  const q = query.trim().toLowerCase();
+  const list = q
+    ? inTab.filter((p) => [p.name, templateNameOf(p.custom_fields) ?? ''].some((t) => t.toLowerCase().includes(q)))
+    : inTab;
+  const dupes = useMemo(() => duplicateNames(inTab), [inTab]);
+  // Workspaces by id across all tabs: their earliest board date, and which names are used by two or more workspaces.
+  const workspaceInfo = useMemo(() => {
+    const firstDate = new Map<string, string>();
+    const names = new Map<string, Set<string>>();
+    for (const p of [...active, ...archived, ...trash]) {
+      const ws = workspaceOf(p);
+      if (!ws) continue;
+      const at = p.created_at ?? '';
+      if (at && (!firstDate.has(ws.id) || at < firstDate.get(ws.id)!)) firstDate.set(ws.id, at);
+      const key = ws.name.trim().toLowerCase();
+      names.set(key, (names.get(key) ?? new Set()).add(ws.id));
+    }
+    return { firstDate, names };
+  }, [active, archived, trash]);
+  const workspaceBadge = (p: LandingProject) => {
+    const ws = workspaceOf(p);
+    if (!ws) return null;
+    const twin = (workspaceInfo.names.get(ws.name.trim().toLowerCase())?.size ?? 0) > 1;
+    const at = workspaceInfo.firstDate.get(ws.id);
+    return { ...ws, dateText: twin && at ? `created ${formatShortDate(at)}` : null };
+  };
   const count: Record<ProjectsView, number> = { active: active.length, archived: archived.length, trash: trash.length };
   // Drop selections that are no longer in this list (after a reload).
   const chosen = list.filter((p) => selected.has(p.id)).map((p) => p.id);
@@ -121,6 +157,27 @@ export default function ProjectsLanding(props: Props) {
         </div>
       </div>
 
+      {inTab.length > 0 && (
+        <div className="relative max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by name or template"
+            aria-label="Search projects"
+            className="pl-8"
+          />
+        </div>
+      )}
+
+      {q && list.length === 0 && (
+        <p role="status" className="rounded-md border border-dashed border-border p-6 text-sm text-muted-foreground">
+          No matches for “{query.trim()}”.{' '}
+          <button type="button" className="text-primary hover:underline" onClick={() => setQuery('')}>Clear</button>
+        </p>
+      )}
+
       {list.length > 0 && (
         <div role="toolbar" aria-label="Selected projects" className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           <span className="text-muted-foreground" aria-live="polite">{chosen.length ? `${chosen.length} selected` : 'Tick projects to act on several at once.'}</span>
@@ -153,6 +210,9 @@ export default function ProjectsLanding(props: Props) {
             key={project.id}
             project={{ ...project, team_members: project.members, deadline: project.deadline ? project.deadline.toISOString().split('T')[0] : undefined }}
             templateName={templateNameOf(project.custom_fields)}
+            createdText={project.created_at ? createdText(project.created_at) : null}
+            workspace={workspaceBadge(project)}
+            duplicateName={isDuplicate(dupes, project.name)}
             selected={selected.has(project.id)}
             onSelectChange={(on) => toggle(project.id, on)}
             isTrashed={view === 'trash'}

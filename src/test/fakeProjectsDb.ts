@@ -25,6 +25,18 @@ const get = (r: Row, col: string): unknown => {
   return r[col] ?? null;
 };
 
+/** Applies a select list such as 'id, name, workspace:custom_fields->workspace', as PostgREST does. */
+const project = (r: Row, cols: string): Row => {
+  if (cols.trim() === '*') return JSON.parse(JSON.stringify(r)) as Row;
+  const out: Row = {};
+  for (const part of cols.split(',').map((c) => c.trim()).filter(Boolean)) {
+    const [alias, path] = part.includes(':') ? part.split(':') : [part.split(/->>?/).pop()!, part];
+    const v = get(r, path);
+    out[alias] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+  }
+  return out;
+};
+
 export function createFakeDb() {
   const tables: { projects: ProjectRow[]; todos: TodoRow[] } = { projects: [], todos: [] };
   const state = {
@@ -40,8 +52,9 @@ export function createFakeDb() {
     let returning = false;
     let order: { col: string; asc: boolean } | null = null;
     let limit: number | null = null;
+    let columns = '*';
     const chain = {
-      select: () => { if (op !== 'select') returning = true; return chain; },
+      select: (cols?: string) => { if (op !== 'select') returning = true; else columns = cols ?? '*'; return chain; },
       update: (p: Row) => { op = 'update'; patch = p; return chain; },
       delete: () => { op = 'delete'; return chain; },
       eq: (c: string, v: unknown) => { filters.push((r) => get(r, c) === v); return chain; },
@@ -58,7 +71,7 @@ export function createFakeDb() {
       if (op === 'select') {
         const data = [...match];
         if (order) { const { col, asc } = order; data.sort((a, b) => String(get(a, col)).localeCompare(String(get(b, col))) * (asc ? 1 : -1)); }
-        return { data: (limit === null ? data : data.slice(0, limit)).map((r) => ({ ...r })), error: null };
+        return { data: (limit === null ? data : data.slice(0, limit)).map((r) => project(r, columns)), error: null };
       }
       if (state.demo) return { data: null, error: { message: 'This is a demo account. It is view only.', code: '42501' } };
       const allowed = match.filter((r) => !state.refused.has(String(r.id)));
