@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  AI_DAILY_CAP_DEFAULT, ColumnMissing, firstForwardedIp, IP_DAILY_LIMIT, makeFormHandler, MIN_ELAPSED_MS, RATE_LIMITED_MESSAGE,
+  AI_DAILY_CAP_DEFAULT, ColumnMissing, clientIp, IP_DAILY_LIMIT, makeFormHandler, MIN_ELAPSED_MS, RATE_LIMITED_MESSAGE, SUCCESS_MESSAGE,
   type FormDeps,
 } from '../../supabase/functions/b2b-form-submit/handler';
 
@@ -12,7 +12,7 @@ const lead = {
   website: '', elapsed_ms: 20_000,
 };
 const req = (body: unknown, ip = '203.0.113.7, 10.0.0.1') =>
-  new Request('http://x', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify(body) });
+  new Request('http://x', { method: 'POST', headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify(body) });
 
 function setup(o: { env?: Record<string, string>; ipColumn?: boolean; ipCountFails?: boolean; aiCountFails?: boolean } = {}) {
   const rows: Record<string, unknown>[] = [];
@@ -53,17 +53,47 @@ describe('lead form: bot friction', () => {
     expect(s.rows).toHaveLength(0);
   });
 
-  it('a real visitor is stored with an AI score', async () => {
+  it('a real visitor is stored with an AI score, and gets back only success (no id, score or analysis)', async () => {
     const s = setup();
     const b = await (await s.h(req(lead))).json();
-    expect(b).toMatchObject({ success: true, id: 'id-1', ai_score: 80 });
+    expect(b).toEqual({ success: true, message: SUCCESS_MESSAGE });
     expect(s.rows).toHaveLength(1);
+    expect(s.rows[0]).toMatchObject({ ai_score: 80 });
+  });
+
+  it('the quiet bot answer is exactly the same as a real success', async () => {
+    const s = setup();
+    const bot = await (await s.h(req({ ...lead, website: 'http://spam.example' }))).json();
+    const real = await (await s.h(req(lead, '198.51.100.20'))).json();
+    expect(bot).toEqual(real);
   });
 });
 
 describe('lead form: 10 per IP per day', () => {
-  it('uses the first x-forwarded-for address', () => {
-    expect(firstForwardedIp(new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }))).toBe('203.0.113.7');
+  it('uses the platform-set address: cf-connecting-ip, then x-real-ip', () => {
+    expect(clientIp(new Headers({ 'cf-connecting-ip': '203.0.113.7', 'x-real-ip': '198.51.100.1' }))).toBe('203.0.113.7');
+    expect(clientIp(new Headers({ 'x-real-ip': '198.51.100.1' }))).toBe('198.51.100.1');
+    expect(clientIp(new Headers({ 'cf-connecting-ip': 'not an ip', 'x-real-ip': '2001:DB8::1' }))).toBe('2001:db8::1');
+  });
+
+  it('never reads x-forwarded-for, so a caller cannot pick their own address', () => {
+    expect(clientIp(new Headers({ 'x-forwarded-for': '203.0.113.99' }))).toBe('unknown');
+    expect(clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4', 'cf-connecting-ip': '203.0.113.7' }))).toBe('203.0.113.7');
+  });
+
+  it('changing x-forwarded-for does not reset the daily limit', async () => {
+    const s = setup({ env: { B2B_FORM_AI_DAILY_CAP: '0' } });
+    const spoof = (n: number) => new Request('http://x', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.50', 'x-forwarded-for': `10.0.0.${n}` }, body: JSON.stringify(lead) });
+    for (let i = 0; i < IP_DAILY_LIMIT; i++) expect((await s.h(spoof(i))).status).toBe(200);
+    expect((await s.h(spoof(99))).status).toBe(429);
+  });
+
+  it('with no platform header, requests share one bucket (fails safe, not open)', async () => {
+    const s = setup({ env: { B2B_FORM_AI_DAILY_CAP: '0' } });
+    const bare = () => new Request('http://x', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lead) });
+    for (let i = 0; i < IP_DAILY_LIMIT; i++) expect((await s.h(bare())).status).toBe(200);
+    expect((await s.h(bare())).status).toBe(429);
   });
 
   it('the 11th from the same IP is 429; another IP still works', async () => {

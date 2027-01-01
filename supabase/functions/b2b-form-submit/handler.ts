@@ -4,9 +4,13 @@
 // - Bot friction without a new service: a hidden honeypot field ("website") and a minimum time on the page
 //   ("elapsed_ms", measured by the page itself, so the visitor's clock does not matter). Either one rejects QUIETLY:
 //   the answer looks like a success, nothing is stored and no AI is called.
-// - 10 submissions per IP address per day, the IP being the FIRST address in x-forwarded-for, stored only as a keyed
-//   hash (ip_hash, docs/security-2/proposal-b2b-form-ip.sql). Before that column exists, a per-instance count in memory
-//   stands in, and the logs say so.
+// - 10 submissions per IP address per day, stored only as a keyed hash (ip_hash, docs/security-2/proposal-b2b-form-ip.sql).
+//   Before that column exists, a per-instance count in memory stands in, and the logs say so.
+//   The address is the one the platform sets (docs/security-3, D1): cf-connecting-ip, written by Cloudflare in front of
+//   Supabase Edge (it replaces any value the caller sends), then x-real-ip. x-forwarded-for is never read: the caller can
+//   put anything first in it. With neither header, every such request shares the one "unknown" bucket (fails safe).
+// - The visitor gets back only { success, message }: no id, no AI score, no analysis (docs/security-3, D1). The quiet
+//   bot rejection answers the same, so the two cannot be told apart.
 // - The paid AI score is capped per day (B2B_FORM_AI_DAILY_CAP, default 100), counted from the stored submissions that
 //   have an AI analysis. Over the cap, or if any count fails, the lead is STILL stored, without an AI score (fail closed
 //   on the paid part only).
@@ -51,9 +55,14 @@ export function memoryIpCounter(now: () => number = () => Date.now()) {
   };
 }
 
-export const firstForwardedIp = (headers: Headers): string => {
-  const ip = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  return /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip.toLowerCase() : "unknown";
+/** Platform-set client address headers, most trusted first. Never x-forwarded-for. */
+export const CLIENT_IP_HEADERS = ["cf-connecting-ip", "x-real-ip"] as const;
+export const clientIp = (headers: Headers): string => {
+  for (const name of CLIENT_IP_HEADERS) {
+    const ip = (headers.get(name) ?? "").trim();
+    if (/^[0-9a-fA-F:.]{2,45}$/.test(ip)) return ip.toLowerCase();
+  }
+  return "unknown";
 };
 
 export const startOfUtcDay = (t: number) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); return d; };
@@ -113,7 +122,7 @@ export function makeFormHandler(deps: FormDeps, corsHeaders: Record<string, stri
     const bot = botReason(data);
     if (bot) {
       log("b2b-form-submit: quietly rejected", { reason: bot });
-      return json(200, { success: true, ai_score: null, message: SUCCESS_MESSAGE });
+      return json(200, { success: true, message: SUCCESS_MESSAGE });
     }
 
     const validation = validateInput(data);
@@ -121,7 +130,7 @@ export function makeFormHandler(deps: FormDeps, corsHeaders: Record<string, stri
 
     const now = (deps.now ?? Date.now)();
     const since = startOfUtcDay(now);
-    const ipHash = await deps.hashIp(firstForwardedIp(req.headers));
+    const ipHash = await deps.hashIp(clientIp(req.headers));
 
     // 10 per IP per day. A failed count still stores the lead but skips the paid AI.
     let limiterOk = true;
@@ -170,14 +179,13 @@ export function makeFormHandler(deps: FormDeps, corsHeaders: Record<string, stri
       if (r) { analysis = r.analysis; score = r.score; }
     }
 
-    let id: string;
     try {
-      id = await deps.insert({ ...lead, ai_analysis: analysis, ai_score: score, ...(ipColumn ? { ip_hash: ipHash } : {}) });
+      await deps.insert({ ...lead, ai_analysis: analysis, ai_score: score, ...(ipColumn ? { ip_hash: ipHash } : {}) });
     } catch {
       return json(500, { error: "Failed to submit form" });
     }
     if (!ipColumn) ipFallback.add(ipHash);
-    return json(200, { success: true, id, ai_score: score, message: SUCCESS_MESSAGE });
+    return json(200, { success: true, message: SUCCESS_MESSAGE });
   };
 }
 

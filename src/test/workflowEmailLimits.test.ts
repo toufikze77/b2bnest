@@ -79,14 +79,16 @@ describe('workflow emails: recipients, lengths, verified sender', () => {
     expect([r.status, (await r.json()).code, mails.length]).toEqual([403, 'email_not_verified', 0]);
   });
 
-  it('every email has the footer and the abuse line (plain text and HTML)', async () => {
+  it('every email has the footer and the abuse line; a request for HTML is sent as plain text (docs/security-3)', async () => {
     const { h, mails } = setup();
     await h(req(one));
     await h(req({ ...one, html: true, body: '<p>Hi</p>' }));
     expect(mails[0].content).toContain('Sent by Sam Owner using B2BNEST.');
     expect(mails[0].content).toContain(ABUSE_ADDRESS);
-    expect(mails[1].html).toContain('B2BNEST sent this email on their behalf.');
-    expect(mails[1].html).toContain(ABUSE_ADDRESS);
+    expect(mails[1].html).toBeUndefined();
+    expect(mails[1].content).toContain('<p>Hi</p>');
+    expect(mails[1].content).toContain('B2BNEST sent this email on their behalf.');
+    expect(mails[1].content).toContain(ABUSE_ADDRESS);
   });
 });
 

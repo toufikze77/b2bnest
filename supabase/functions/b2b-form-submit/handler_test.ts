@@ -3,7 +3,7 @@ import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
 import { makeFormHandler, type FormDeps } from "./handler.ts";
 
 const lead = { company_name: "Acme", contact_name: "Sam", email: "sam@acme.example", message: "Hello", website: "", elapsed_ms: 9000 };
-const req = (b: unknown) => new Request("http://x", { method: "POST", headers: { "x-forwarded-for": "203.0.113.7" }, body: JSON.stringify(b) });
+const req = (b: unknown) => new Request("http://x", { method: "POST", headers: { "cf-connecting-ip": "203.0.113.7" }, body: JSON.stringify(b) });
 function setup(cap: string) {
   const rows: Record<string, unknown>[] = []; let ai = 0;
   const deps: FormDeps = {

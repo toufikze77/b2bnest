@@ -75,3 +75,14 @@ describe('workflows guide facts come from the code (Phase 17)', () => {
     expect(WORKING_TEMPLATES.some((t) => t.steps.some((s) => /reply to this email/i.test(s.body)))).toBe(true);
   });
 });
+
+describe('security round 3: the recipient rule shown matches the server', () => {
+  it('lists who an email step can send to, and the server has that rule', async () => {
+    const { readFileSync } = await import('node:fs');
+    const row = LIMITS.find((l) => l.what === 'Who an email step can send to');
+    expect(row?.limit).toBe('You, people in your company, or contacts saved in your CRM');
+    const server = readFileSync('supabase/functions/workflow-send-email/request.ts', 'utf8');
+    expect(server).toContain('recipient_not_allowed');
+    expect(server).toContain('WORKFLOW_EMAIL_ANY_RECIPIENT');
+  });
+});

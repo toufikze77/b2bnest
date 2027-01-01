@@ -195,7 +195,7 @@ export function personalMessage(v: unknown, max = 500): string | null {
 }
 
 export function abuseFooter(senderName: string): { text: string; html: string } {
-  const name = plainLine(senderName, 80) || "A B2BNEST user";
+  const name = plainLine(senderName, 130) || "A B2BNEST user";
   const lines = [
     `Sent by ${name} using B2BNEST.`,
     "B2BNEST sent this email on their behalf.",
