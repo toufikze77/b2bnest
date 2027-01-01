@@ -32,6 +32,27 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
+describe('applyWorkspaceTemplate: Marketing Plan (a real built-in)', () => {
+  it('creates one project board with all 17 starter tasks in the selected company', async () => {
+    const { BUILT_IN_TEMPLATES } = await import('@/data/workspaceTemplates');
+    const plan = BUILT_IN_TEMPLATES.find((t) => t.slug === 'marketing-plan')!;
+    responder = async (c) => (c.table === 'projects' ? { data: { id: 'p1', name: 'Marketing Plan' }, error: null } : { error: null });
+    const r = await applyWorkspaceTemplate(plan, { organizationId: 'org-1' });
+    expect(r).toMatchObject({ kind: 'project', workspaceId: null, primaryProjectId: 'p1', totalTasks: 17 });
+    const valuesOf = (table: string) => calls.find((c) => c.table === table && c.op === 'insert')!.filters.find((f) => f[0] === 'values')![1];
+    const project = valuesOf('projects') as { name: string; organization_id: string; custom_fields: Record<string, unknown> };
+    expect(project).toMatchObject({ name: 'Marketing Plan', organization_id: 'org-1' });
+    expect(project.custom_fields).toMatchObject({
+      source_template_slug: 'marketing-plan', template_kind: 'project',
+      board_columns: ['Action', 'Channel', 'Owner', 'Status', 'Due date', 'Cost', 'Result'],
+      board_groups: ['Goal and audience', 'Channels', 'Weekly routine', 'Budget and numbers', 'Review'],
+    });
+    const tasks = valuesOf('todos') as Array<Record<string, unknown>>;
+    expect(tasks).toHaveLength(17);
+    tasks.forEach((row) => expect(row).toMatchObject({ project_id: 'p1', organization_id: 'org-1' }));
+  });
+});
+
 describe('applyWorkspaceTemplate cleanup', () => {
   it('stamps every row with the selected company and a shared workspace id', async () => {
     responder = async (c) => (c.table === 'projects' ? { data: { id: `p${++projectN}`, name: 'x' }, error: null } : { error: null });

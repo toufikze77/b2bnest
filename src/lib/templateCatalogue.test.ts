@@ -47,3 +47,54 @@ describe('customer template catalogue', () => {
     expect(BUILT_IN_TEMPLATES).toEqual(expect.arrayContaining(unavailable));
   });
 });
+
+describe('Marketing Plan template (added 1 January 2027)', () => {
+  const t = BUILT_IN_TEMPLATES.find((x) => x.slug === 'marketing-plan')!;
+
+  it('is one built-in with a unique slug and id, and every built-in slug is still unique', () => {
+    expect(BUILT_IN_TEMPLATES.filter((x) => x.slug === 'marketing-plan')).toHaveLength(1);
+    expect(new Set(BUILT_IN_TEMPLATES.map((x) => x.slug)).size).toBe(BUILT_IN_TEMPLATES.length);
+    expect(new Set(BUILT_IN_TEMPLATES.map((x) => x.id)).size).toBe(BUILT_IN_TEMPLATES.length);
+    expect(t).toMatchObject({
+      id: 'marketing-plan', name: 'Marketing Plan', category: 'marketing', subcategory: 'Marketing Plan',
+      templateType: 'project', featured: true, createdAt: '2027-01-01',
+      tags: ['marketing plan', 'strategy', 'channels', 'outreach', 'budget', 'small business'],
+      aiFeatures: ['AI draft of your one-line message', 'AI suggestions for first outreach messages'],
+    });
+  });
+
+  it('is a subcategory of Marketing, after Social Media Planning', () => {
+    const subs = TEMPLATE_CATEGORIES.find((c) => c.id === 'marketing')!.subcategories;
+    expect(subs.filter((s) => s === 'Marketing Plan')).toHaveLength(1);
+    expect(subs.indexOf('Marketing Plan')).toBe(subs.indexOf('Social Media Planning') + 1);
+  });
+
+  it('is usable, counted, and listed under Marketing > Marketing Plan', () => {
+    expect(getTemplateAvailability(t).available).toBe(true);
+    const usable = customerTemplates(BUILT_IN_TEMPLATES);
+    expect(usable).toContain(t);
+    const nav = buildCatalogueNav(usable);
+    const marketing = nav.categories.find((c) => c.id === 'marketing')!;
+    expect(marketing.count).toBe(usable.filter((x) => x.category === 'marketing').length);
+    expect(marketing.subcategories.find((s) => s.name === 'Marketing Plan')?.count).toBe(1);
+    const without = buildCatalogueNav(usable.filter((x) => x !== t));
+    expect(nav.total).toBe(without.total + 1);
+  });
+
+  it('has one "Marketing Plan" board with the agreed columns, groups and starter tasks', () => {
+    expect(t.boards).toHaveLength(1);
+    const [board] = t.boards;
+    expect(board.name).toBe('Marketing Plan');
+    expect(board.columns).toEqual(['Action', 'Channel', 'Owner', 'Status', 'Due date', 'Cost', 'Result']);
+    expect(board.groups.map((g) => [g.name, g.tasks.length])).toEqual([
+      ['Goal and audience', 3], ['Channels', 4], ['Weekly routine', 3], ['Budget and numbers', 4], ['Review', 3],
+    ]);
+    expect(board.groups[1].tasks[0].title).toBe('Direct outreach: list 100 firms and message 20 a week');
+  });
+
+  it('makes no price or plan claims', () => {
+    const text = [t.name, t.description, t.longDescription, ...t.tags, ...t.aiFeatures,
+      ...t.boards.flatMap((b) => [b.name, ...b.columns, ...b.groups.flatMap((g) => [g.name, ...g.tasks.map((k) => k.title)])])].join(' ');
+    expect(text).not.toMatch(/[£$€]\s?\d|\b(B2BNEST|Solo|Business plan|Scale plan|Premium|free trial|subscription)\b/i);
+  });
+});

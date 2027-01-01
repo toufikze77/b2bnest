@@ -1,6 +1,6 @@
 // Phase 24: the Template Centre stays a public showcase. Signed out, "Preview" works; "Use template" and "Create with AI"
 // go to sign-in with the return path and say why. Signed in, they open the dialogs as before.
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BUILT_IN_TEMPLATES } from '@/data/workspaceTemplates';
@@ -68,6 +68,38 @@ describe('Template Centre, signed out', () => {
     fireEvent.click(ai);
     expect(screen.getByTestId('auth-page')).toBeInTheDocument();
     expect(screen.queryByTestId('ai-dialog')).toBeNull();
+  });
+});
+
+describe('Template Centre: the Marketing Plan template works like the other built-ins', () => {
+  // ?category=marketing is applied after the templates load, so wait until the list shows only Marketing templates.
+  const marketingCard = async () => {
+    await waitFor(() => {
+      const cards = screen.getAllByRole('article');
+      expect(cards.length).toBeGreaterThan(0);
+      for (const c of cards) expect(c).toHaveTextContent(/Marketing|Campaign|Content|Social|Email|Launch|Event/);
+      expect(cards.some((c) => within(c).queryByRole('heading', { name: 'Marketing Plan' }) || c.textContent?.includes('A simple 90-day marketing plan'))).toBe(true);
+    });
+    return screen.getAllByRole('article').find((c) => c.textContent?.includes('A simple 90-day marketing plan'))!;
+  };
+
+  it('signed out: its card is listed under Marketing and "Use template" goes to sign-in', async () => {
+    auth.user = null;
+    open('/template-center?category=marketing');
+    const card = await marketingCard();
+    expect(within(card).getByText('A simple 90-day marketing plan: who you sell to, four channels, a weekly routine and the numbers to watch.')).toBeInTheDocument();
+    const link = within(card).getByRole('link', { name: 'Sign in to use Marketing Plan' });
+    expect(link.getAttribute('href')).toMatch(/^\/auth\?next=%2Ftemplate-center/);
+    fireEvent.click(link);
+    expect(screen.getByTestId('auth-page').textContent).toMatch(/^\/auth\?next=%2Ftemplate-center/);
+  });
+
+  it('signed in: "Use template" opens the same dialog', async () => {
+    auth.user = { id: 'u1' };
+    open('/template-center?category=marketing');
+    const card = await marketingCard();
+    fireEvent.click(within(card).getByRole('button', { name: 'Use Marketing Plan' }));
+    expect(screen.getByTestId('use-dialog')).toBeInTheDocument();
   });
 });
 
