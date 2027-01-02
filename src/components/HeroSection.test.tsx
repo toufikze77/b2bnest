@@ -35,14 +35,13 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(accent.className).toMatch(/text-primary/);
   });
 
-  it('shows the two chips (no UK-only wording) and the sample-data panel with CRM, Invoices and Projects tabs', () => {
+  it('shows the two chips (no UK-only wording) and the panel with the four steps from first contact to paid', () => {
     show();
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
-    const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
-    expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
-    expect(within(preview).getByText('Sample data')).toBeInTheDocument();
-    expect(within(preview).getByText('AI Business Advisor')).toBeInTheDocument();
+    const preview = screen.getByRole('group', { name: 'From first contact to paid, in one workspace' });
+    expect(within(preview).getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Win the lead', 'Send the quote', 'Run the project', 'Get paid']);
+    expect(within(preview).queryByText(/sample/i)).toBeNull();
     expect(within(preview).queryByRole('img')).toBeNull();
   });
 

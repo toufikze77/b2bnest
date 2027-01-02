@@ -168,41 +168,12 @@ slider value adds nothing.
 | `projects.png` | Projects and tasks | No |
 | `team.png` | None | Yes, the only gallery shot |
 
-The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel** below).
-
-- **Tabs:** a tab with no real shot keeps its sample preview. A real shot never carries the "Sample data" label.
-- **Gallery:** it renders nothing when every shot is already used in a tab.
-
-**How to add one:**
-1. Put the PNG in `public/screenshots/` under the name above.
-2. **Privacy gate.** Open every image. Don't publish one that shows any of these:
-   - a real customer's or person's name or email;
-   - a password, token or API key;
-   - a card or bank number;
-   - a browser address bar or bookmarks;
-   - an account banner such as the two-step sign-in reminder.
-
-   "B2BNEST Demo Ltd" and clearly made-up client names are fine. Never edit the pixels: retake the shot instead.
-3. Convert it with `python3 scripts/screenshots-to-webp.py`.
-   - It writes a WebP at quality 85 and drops metadata.
-   - It removes each PNG whose WebP is smaller, so the PNG isn't shipped.
-   - It prints the real width and height, and lists the missing files.
-4. Paste the printed entry into `PRODUCT_SHOTS`, add `readableWidth` (800 for a desktop capture at 2x), then write the alt text (what the screen shows, never "screenshot") and a short caption. A test checks that each registered file exists, is a WebP, has its size, and has a specific alt text.
-
-**Display:**
-- Shots sit in a plain browser-style frame (`RealShot.tsx`): a border, a soft shadow and three window dots, with no fake address.
-- Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
-- In the tabs and the gallery, on phones and tablets a shot never shrinks below its `readableWidth` (800px for these full-screen desktop captures). The frame scrolls sideways instead, so the text stays readable. From the `lg` breakpoint up, it fits its column.
-- Every real shot (feature tabs, gallery) is a button. Click or Enter opens the whole screen at its natural width in a scrollable dialog with its caption; Escape or the close button closes it, and focus returns to the shot. An "Enlarge" hint shows on hover and keyboard focus. The dialog only exists while open, so it is never in the server HTML.
-
-**Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
-
-**Hero panel** (`src/components/home/HeroPanel.tsx`, sample data in `src/lib/heroPanel.ts`, chosen from four design options):
-- One card with CRM, Invoices and Projects tabs (a figure, a small bar chart and four rows with the app's status badges), labelled "Sample data", and an AI Business Advisor card beside it. The sample names are made up; each total is the sum of its four rows, and a test checks it.
-- The advisor card is honest about the real product. B2BNEST's AI is the AI Business Advisor in AI Studio (`src/components/ai/AIBusinessAdvisor.tsx`): general advice for the person's industry and business stage. It does not read their own data. So each tab shows one of the advisor's quick questions ("How can I improve customer retention?", "How can I reduce operational costs?", "What growth strategies should I consider?") and a two-sentence general answer. The card is labelled "Sample question and answer" and says "General advice for your industry and stage. It does not read your own data." An answer never mentions the sample rows, never claims to know the person's numbers and never offers to do anything; a test checks this.
-- In the browser, when motion is allowed, it plays by itself: every 5.5 seconds the next tab opens, a thin line fills under the current tab, and the advisor's answer is typed out (screen readers get the whole answer at once). It pauses on hover and keyboard focus. Choosing a tab stops it.
-- On the server and under reduced motion it is still: the CRM tab and the whole question and answer. The prerender test checks this.
-- The tabs are real buttons: arrow keys, Home and End move between them, with a visible focus ring.
+The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel** (`src/components/home/HeroPanel.tsx`, steps in `src/lib/heroPanel.ts`, option A of four design options):
+- One board, "From first contact to paid", with the four real steps in the same words as How it works (`HOW_IT_WORKS`): Win the lead, Send the quote, Run the project and Get paid, and where each happens (CRM, Quotes, Projects, Invoices), with the app's status badges.
+- No sample records: no names, amounts, dates, avatars or pictures, so it carries no "Sample data" label. The pop-up lines say only what the product does: "Deal moved to Won", "Quote sent as a PDF", "Tasks shared with the team", "Invoice marked paid".
+- In the browser, when motion is allowed, it plays by itself: each step goes To do, Working, Done in turn (1.4 seconds working, 0.9 seconds done) while a line fills under it. From the `lg` breakpoint a pop-up over the row's right edge says what was done there. When all four are done it holds for 2.6 seconds, then starts again. It pauses on hover. The pop-up is hidden from screen readers, because the row already says the same.
+- On the server and under reduced motion it is still: all four steps done and the last pop-up showing. The prerender test checks this.
+- Dark mode uses theme tokens only: the board sits on `secondary` with a primary border and ring, so it stands out from the page.
 - The headline uses the same font as every other heading (Figtree, bold): 36px on phones and 44px (2.75rem) from 640px up, line height 1.25, so "Run your whole business from" fits one line on desktop. No extra font is loaded for it.
 
 ## Wide screens and the 404 page (feat/homepage-screenshots)
