@@ -17,7 +17,10 @@ const SOLO = planOf('starter');
 const BUSINESS = planOf('professional');
 const SCALE = planOf('enterprise');
 
-export const HERO_H1 = 'Run your whole business from one workspace.';
+/** The headline in two parts: the hero sets the second on its own line, in italic and the brand blue. */
+export const HERO_H1_LEAD = 'Run your whole business from';
+export const HERO_H1_ACCENT = 'one workspace.';
+export const HERO_H1 = `${HERO_H1_LEAD} ${HERO_H1_ACCENT}`;
 // No promise about what the AI does or doesn't change: it writes its own rows (conversation history and business
 // insights), so "never changes your records" is not provably true (docs/homepage-rebuild/README.md).
 export const HERO_SUB =

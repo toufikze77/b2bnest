@@ -34,8 +34,8 @@ beforeEach(() => {
   document.head.querySelectorAll('script[data-seo-schema]').forEach((s) => s.remove());
 });
 
-/** The feature tabs' visible panel (the hero's screenshot tabs have their own, #hero-shot-panel). */
-const featurePanel = () => screen.getAllByRole('tabpanel').find((p) => p.id !== 'hero-shot-panel')!;
+/** The feature tabs' visible panel (the hero's product panel has its own, #hero-panel). */
+const featurePanel = () => screen.getAllByRole('tabpanel').find((p) => p.id !== 'hero-panel')!;
 
 describe('homepage content', () => {
   it('has one H1 and the sections in order, ending with the final CTA', async () => {
@@ -124,11 +124,11 @@ describe('homepage content', () => {
 
   it('real screens are never labelled sample data; every drawn preview is', async () => {
     await show();
-    const hero = screen.getByRole('group', { name: 'Product preview' });
-    // One large shot (CRM) with a tab per screen; the Invoices and Projects shots load when chosen.
-    expect(within(hero).getAllByRole('img')).toHaveLength(1);
+    // The hero's product panel is drawn (no screenshot), so it carries the label.
+    const hero = screen.getByRole('group', { name: 'Product preview with sample data' });
+    expect(within(hero).queryByRole('img')).toBeNull();
     expect(within(hero).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
-    expect(within(hero).queryByText('Sample data')).toBeNull();
+    expect(within(hero).getByText('Sample data')).toBeInTheDocument();
     // CRM tab (open first): the real pipeline screen, no label.
     expect(within(featurePanel()).getByRole('img', { name: /CRM, Sales Pipeline/ })).toBeInTheDocument();
     expect(within(featurePanel()).queryByText('Sample data')).toBeNull();
