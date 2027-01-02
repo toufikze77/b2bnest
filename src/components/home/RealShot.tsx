@@ -25,14 +25,10 @@ const cropVars = (shot: ProductShot, c: ShotCrop, key: 'n' | 'w') => ({
   [`--${key}y`]: `${(-c.y / ((c.w * 3) / 4)) * 100}%`,
 });
 
-export const RealShot = ({ shot, priority = false, scroll = false, crop = false, pan, className, showCaption = false, onOpenChange }: {
+export const RealShot = ({ shot, priority = false, scroll = false, crop = false, className, showCaption = false }: {
   shot: ProductShot; priority?: boolean; scroll?: boolean; crop?: boolean; className?: string; showCaption?: boolean;
-  /** The hero's slow pan across a cropped shot: 'running' or 'paused'; omit for none. Only under motion-safe. */
-  pan?: 'running' | 'paused';
-  onOpenChange?: (open: boolean) => void;
 }) => {
-  const [open, setOpenState] = useState(false);
-  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
+  const [open, setOpen] = useState(false);
   const cropped = crop && !!shot.hero;
   const label = shot.caption ?? 'Product screen';
 
@@ -51,11 +47,10 @@ export const RealShot = ({ shot, priority = false, scroll = false, crop = false,
           ? 'absolute left-[var(--nx)] top-[var(--ny)] w-[var(--nw)] sm:left-[var(--wx)] sm:top-[var(--wy)] sm:w-[var(--ww)]'
           : 'w-full',
         scroll && !cropped && 'min-w-[var(--readable)] lg:min-w-0',
-        cropped && pan && 'motion-safe:animate-hero-pan',
       )}
       style={
         cropped
-          ? ({ ...cropVars(shot, shot.hero!.narrow, 'n'), ...cropVars(shot, shot.hero!.wide, 'w'), ...(pan ? { animationPlayState: pan } : {}) } as CSSProperties)
+          ? ({ ...cropVars(shot, shot.hero!.narrow, 'n'), ...cropVars(shot, shot.hero!.wide, 'w') } as CSSProperties)
           : scroll ? ({ '--readable': `${shot.readableWidth}px` } as CSSProperties) : undefined
       }
     />
