@@ -6,7 +6,8 @@
  *
  * Where a shot shows up:
  * - Feature tabs: a tab with a real shot shows it instead of the sample-data preview (TAB_SHOTS).
- * - Hero: the layered stack uses the CRM and invoice shots only when both exist (heroShots).
+ * - Hero: one large shot with CRM, Invoices and Projects tabs (heroTabShots), cropped to the readable part (hero).
+ * - Everywhere a real shot shows, it opens full size in a dialog on click or Enter (RealShot).
  * - "See it" gallery: only shots no tab uses (galleryShots); nothing at all when every shot is in a tab.
  * While this list is empty the homepage looks exactly as before: sample-data previews, each labelled "Sample data".
  * Retake a shot whenever the screen it shows changes.
@@ -28,7 +29,17 @@ export interface ProductShot {
    * and tablets, the frame scrolls sideways instead of shrinking the shot further. Desktop captures at 2x need ~800.
    */
   readableWidth: number;
+  /**
+   * The hero crop, in the image's own pixels: the left edge (x), top edge (y) and width (w) of the part shown; the
+   * height is always w * 3 / 4 (the hero frame is 4:3). `wide` is used from the sm breakpoint up (a frame at least
+   * ~576 CSS px wide), `narrow` on phones. Pick w so the table text (about 20 px in a 2000 px capture) lands at 11 px
+   * or more: w <= frame width / 0.55 (about 1,040 on desktop, 650 on a phone). Without it the hero shows the whole shot.
+   */
+  hero?: { wide: ShotCrop; narrow: ShotCrop };
 }
+
+/** Part of a shot, in the image's own pixels. The height is w * 3 / 4. */
+export interface ShotCrop { x: number; y: number; w: number }
 
 /** Expected source files, in the order the gallery shows them. */
 export const SHOT_FILES: Record<ShotId, string> = {
@@ -47,11 +58,15 @@ export const PRODUCT_SHOTS: ProductShot[] = [
     id: 'crm', file: 'crm.webp', width: 2000, height: 1667, readableWidth: 800,
     alt: 'B2BNEST CRM, Sales Pipeline tab: open pipeline and weighted forecast totals above a table of deals with stage, value, probability and close date',
     caption: 'CRM sales pipeline, in the demo company',
+    // Pipeline totals and the deal table (deal, stage, value), without the sidebar.
+    hero: { wide: { x: 405, y: 650, w: 920 }, narrow: { x: 405, y: 940, w: 650 } },
   },
   {
     id: 'projects', file: 'projects.webp', width: 2000, height: 1667, readableWidth: 800,
     alt: 'B2BNEST Projects and tasks board: task cards in Backlog, To Do, In Progress, Review and Done columns, each with a priority badge',
     caption: 'Projects and tasks board, in the demo company',
+    // The Backlog, To Do and In Progress columns with their priority badges.
+    hero: { wide: { x: 385, y: 940, w: 960 }, narrow: { x: 390, y: 990, w: 650 } },
   },
   {
     id: 'quotes', file: 'quotes.webp', width: 2000, height: 1667, readableWidth: 800,
@@ -62,6 +77,8 @@ export const PRODUCT_SHOTS: ProductShot[] = [
     id: 'invoices', file: 'invoices.webp', width: 2000, height: 1667, readableWidth: 800,
     alt: 'B2BNEST Invoices list: invoices with client, status (draft, sent, overdue or paid), amount, date and due date',
     caption: 'Invoices, in the demo company',
+    // Status filters and the invoice table up to the amount column.
+    hero: { wide: { x: 405, y: 590, w: 1020 }, narrow: { x: 410, y: 740, w: 650 } },
   },
 ];
 
@@ -78,12 +95,23 @@ export const shotSrc = (s: ProductShot) => `/screenshots/${s.file}`;
 export const tabShots = (tabId: string, shots: ProductShot[] = PRODUCT_SHOTS): ProductShot[] =>
   (TAB_SHOTS[tabId] ?? []).map((id) => shots.find((s) => s.id === id)).filter((s): s is ProductShot => !!s);
 
-/** The hero uses real shots only when both the CRM and the invoice shots exist; the project card is real if it exists. */
-export const heroShots = (shots: ProductShot[] = PRODUCT_SHOTS) => {
-  const crm = shots.find((s) => s.id === 'crm');
-  const invoices = shots.find((s) => s.id === 'invoices');
-  if (!crm || !invoices) return null;
-  return { crm, invoices, projects: shots.find((s) => s.id === 'projects') ?? null };
+/** The hero tabs, in order. The first is the one in the prerendered HTML. */
+export const HERO_TABS: { id: ShotId; label: string }[] = [
+  { id: 'crm', label: 'CRM' },
+  { id: 'invoices', label: 'Invoices' },
+  { id: 'projects', label: 'Projects' },
+];
+
+/**
+ * The hero's tabs with their real shots (those that exist, in HERO_TABS order). Empty, so the hero keeps its
+ * sample-data preview, unless the CRM shot exists: the first tab is the one every visitor and the prerender see.
+ */
+export const heroTabShots = (shots: ProductShot[] = PRODUCT_SHOTS) => {
+  const tabs = HERO_TABS.flatMap((t) => {
+    const shot = shots.find((s) => s.id === t.id);
+    return shot ? [{ ...t, shot }] : [];
+  });
+  return tabs[0]?.id === 'crm' ? tabs : [];
 };
 
 /** Shots no feature tab uses (the "See it" gallery). */

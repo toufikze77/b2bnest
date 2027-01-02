@@ -21,14 +21,14 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing');
   });
 
-  it('shows the two chips (no UK-only wording) and the real CRM, invoice and project screens, never labelled sample data', () => {
+  it('shows the two chips (no UK-only wording) and the real CRM screen with Invoices and Projects tabs, never labelled sample data', () => {
     show();
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
-    // crm, invoices and projects are all in PRODUCT_SHOTS (src/lib/productShots.ts).
+    // crm, invoices and projects are all in PRODUCT_SHOTS (src/lib/productShots.ts): one large shot with a tab each.
     const preview = screen.getByRole('group', { name: 'Product preview' });
-    expect(within(preview).getAllByRole('img').map((i) => i.getAttribute('src')))
-      .toEqual(['/screenshots/crm.webp', '/screenshots/invoices.webp', '/screenshots/projects.webp']);
+    expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
+    expect(within(preview).getAllByRole('img').map((i) => i.getAttribute('src'))).toEqual(['/screenshots/crm.webp']);
     expect(within(preview).queryByText('Sample data')).toBeNull();
   });
 

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PLANS } from '@/lib/plans';
 import { FEATURE_TABS, HERO_H1, HOME_FAQ } from '@/lib/homepage';
-import { PRODUCT_SHOTS, tabShots } from '@/lib/productShots';
+import { heroTabShots, PRODUCT_SHOTS, tabShots } from '@/lib/productShots';
 import { HOME_SEO, PRICING_SEO } from '@/lib/pageSeo';
 import { seoTags } from '@/lib/seoTags';
 import { execFile } from 'node:child_process';
@@ -65,6 +65,26 @@ describe('prerendered pages', () => {
       expect(text).toContain(p.name);
       expect(text).toContain(`£${p.monthly}`);
     }
+  });
+
+  it('/: the hero has its headline, the first screenshot (eager, high priority, with its alt) and the tab labels, and no dialog', () => {
+    const html = rootOf(page('/').html);
+    const hero = html.slice(html.indexOf('aria-labelledby="home-hero"'), html.indexOf('</section>', html.indexOf('aria-labelledby="home-hero"')));
+    expect(decode(hero)).toContain(HERO_H1);
+    const [first, ...rest] = heroTabShots(PRODUCT_SHOTS);
+    expect(first.id).toBe('crm');
+    const img = hero.match(/<img [^>]*src="\/screenshots\/crm\.webp"[^>]*>/)?.[0] ?? '';
+    expect(img).toMatch(/loading="eager"/);
+    expect(img).toMatch(/fetchpriority="high"/);
+    expect(img).toMatch(/width="\d+"/);
+    expect(img).toMatch(/height="\d+"/);
+    expect(decode(img)).toContain(`alt="${first.shot.alt}"`);
+    for (const t of [first, ...rest]) expect(hero).toMatch(new RegExp(`role="tab"[^>]*>${t.label}</button>`));
+    // Only the first tab's shot is in the HTML; the others load when chosen.
+    for (const t of rest) expect(hero).not.toContain(`/screenshots/${t.shot.file}`);
+    // The enlarge dialog only exists once opened: none of it is in the server HTML.
+    expect(html).not.toMatch(/role="dialog"/);
+    expect(hero).not.toMatch(/-bottom-\[/);
   });
 
   it('/pricing: the H1, every plan with its monthly price in pounds, and the switch on £ GBP (a signed-out visitor in pounds)', () => {

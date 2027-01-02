@@ -3,15 +3,15 @@ import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InvoicePreview, PipelinePreview, ProjectCardPreview } from '@/components/home/Previews';
-import { RealShot } from '@/components/home/RealShot';
+import HeroShots from '@/components/home/HeroShots';
 import { HERO_H1, HERO_SUB, SIGN_UP_PATH, TRIAL_CTA, TRUST_CHIPS } from '@/lib/homepage';
-import { heroShots, PRODUCT_SHOTS, type ProductShot } from '@/lib/productShots';
+import { heroTabShots, PRODUCT_SHOTS, type ProductShot } from '@/lib/productShots';
 
 // The homepage hero: one promise, one action. Privacy and Terms links live in the footer (real links, reachable without
 // signing in); the tool search lives on /business-tools. The ref lets the page show the mobile CTA bar once the hero
 // has scrolled out of view.
 const HeroSection = forwardRef<HTMLElement, { shots?: ProductShot[] }>(({ shots = PRODUCT_SHOTS }, ref) => {
-  const real = heroShots(shots);
+  const tabs = heroTabShots(shots);
   return (
   <section ref={ref} aria-labelledby="home-hero" className="relative overflow-hidden px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
@@ -38,20 +38,10 @@ const HeroSection = forwardRef<HTMLElement, { shots?: ProductShot[] }>(({ shots 
         </ul>
       </div>
 
-      {real ? (
-        // Real CRM and invoice screens (both exist). The project card is real too if projects.png exists, otherwise it
-        // stays a separate sample-data card with its own label: a real shot never carries that label.
-        // Full app screens are nearly square, so the two smaller ones overlap the lower part of the CRM screen rather
-        // than stack below it (stacked, the hero grew about three screens tall and pushed the headline down).
-        <div className="relative pb-[22%] lg:col-span-6" aria-label="Product preview" role="group">
-          <RealShot shot={real.crm} priority className="relative z-0 ml-auto w-[92%]" />
-          <div className="absolute bottom-0 left-0 z-10 w-[56%]">
-            <RealShot shot={real.invoices} />
-          </div>
-          <div className="absolute -bottom-[4%] right-0 z-20 hidden w-[44%] sm:block">
-            {real.projects ? <RealShot shot={real.projects} /> : <ProjectCardPreview />}
-          </div>
-        </div>
+      {tabs.length > 0 ? (
+        // One large real shot, cropped to its readable part, with a tab per screen. It stays inside its column: no
+        // overlapping or offset shots, so nothing hangs past the hero. Click or Enter opens the whole screen.
+        <HeroShots tabs={tabs} className="min-w-0 lg:col-span-6" />
       ) : (
         // Layered sample-data preview. Fixed heights keep the layout stable while it loads.
         <div className="relative lg:col-span-6" aria-label="Product preview with sample data" role="group">
