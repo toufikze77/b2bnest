@@ -1,147 +1,100 @@
-// The homepage hero's product panel (option B): tabs with sample data, an AI Business Advisor card, and motion only in the browser
-// when the visitor allows it.
+// The homepage hero's product panel (option A): the four steps from first contact to paid, with no sample records, and
+// motion only in the browser when the visitor allows it.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HeroPanel from './HeroPanel';
-import { HERO_TABS } from '@/lib/heroPanel';
+import { HERO_DONE_MS, HERO_HOLD_MS, HERO_STEPS, HERO_WORK_MS } from '@/lib/heroPanel';
+import { HOW_IT_WORKS } from '@/lib/homepage';
 
 const realMatchMedia = window.matchMedia;
-/** Pretend the visitor asked for reduced motion (the test setup matches no media query). */
 const reduceMotion = () => {
   window.matchMedia = ((q: string) => ({ ...realMatchMedia(q), matches: q.includes('prefers-reduced-motion: reduce') })) as typeof window.matchMedia;
 };
 afterEach(() => { window.matchMedia = realMatchMedia; vi.useRealTimers(); });
 
-const tab = (name: string) => within(screen.getByRole('tablist', { name: 'Product screens' })).getByRole('tab', { name });
-const panel = () => screen.getByRole('tabpanel');
-const bar = () => screen.queryByTestId('hero-progress');
-const advisor = () => screen.getByTestId('hero-advisor');
-const typed = () => screen.getByTestId('hero-advisor-typed');
-/** The progress line finished. jsdom has no AnimationEvent, so React listens for the prefixed event name there. */
-const fill = () => fireEvent(bar()!, new Event('webkitAnimationEnd', { bubbles: true }));
+const board = () => screen.getByRole('group', { name: 'From first contact to paid, in one workspace' });
+const statuses = () => screen.getAllByTestId('hero-step').map((li) => li.getAttribute('data-status'));
+const badges = () => screen.getAllByTestId('hero-step').map((li) => li.querySelectorAll('span.rounded-full.border')[0]?.textContent);
+const pop = () => screen.getByTestId('hero-pop');
+const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 
 describe('HeroPanel', () => {
-  it('starts on CRM with its figure, four rows with status badges, the sample-data label and the AI Business Advisor', () => {
+  it('lists the four real steps, in the same words as How it works, and where each happens', () => {
+    reduceMotion();
     render(<HeroPanel />);
-    const group = screen.getByRole('group', { name: 'Product preview with sample data' });
-    expect(within(group).getByText('Sample data')).toBeInTheDocument();
-    expect(within(group).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
-    expect(tab('CRM')).toHaveAttribute('aria-selected', 'true');
-    expect(panel()).toHaveAttribute('aria-labelledby', 'hero-tab-crm');
-    expect(within(panel()).getByText('Open pipeline')).toBeInTheDocument();
-    expect(within(panel()).getByText('£16,250')).toBeInTheDocument();
-    expect(within(panel()).getAllByRole('listitem')).toHaveLength(4);
-    expect(within(advisor()).getByText('AI Business Advisor')).toBeInTheDocument();
-    expect(within(advisor()).getByText('Sample question and answer')).toBeInTheDocument();
-    expect(within(advisor()).getByText('General advice for your industry and stage. It does not read your own data.')).toBeInTheDocument();
-    expect(within(advisor()).getByText('How can I improve customer retention?')).toBeInTheDocument();
-    expect(within(group).queryByRole('img')).toBeNull(); // drawn, not a screenshot
+    const items = within(board()).getAllByRole('listitem');
+    expect(items.map((li) => li.querySelector('p')?.textContent)).toEqual(HOW_IT_WORKS.map((s) => s.title));
+    expect(HERO_STEPS.map((s) => s.where)).toEqual(['CRM', 'Quotes', 'Projects', 'Invoices']);
+    for (const s of HERO_STEPS) expect(within(board()).getAllByText(s.where).length).toBeGreaterThan(0);
+    expect(within(board()).getByText('From first contact to paid')).toBeInTheDocument();
   });
 
-  it("clicking a tab swaps the figures and the advisor's question and answer, and moves aria-selected", () => {
-    render(<HeroPanel />);
-    fireEvent.click(tab('Invoices'));
-    expect(tab('Invoices')).toHaveAttribute('aria-selected', 'true');
-    expect(tab('CRM')).toHaveAttribute('aria-selected', 'false');
-    expect(within(panel()).getByText('£5,890')).toBeInTheDocument();
-    expect(within(panel()).getByText('Overdue')).toBeInTheDocument();
-    expect(advisor()).toHaveTextContent('How can I reduce operational costs?');
-    expect(advisor()).toHaveTextContent(HERO_TABS[1].advisor.answer);
-    fireEvent.click(tab('Projects'));
-    expect(within(panel()).getByText('34 tasks')).toBeInTheDocument();
+  it('shows no sample labels, records, amounts, avatars or pictures', () => {
+    reduceMotion();
+    const { container } = render(<HeroPanel />);
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/sample/i);
+    expect(text).not.toMatch(/[£$€]\s?\d|\d{2,}/);
+    expect(container.querySelector('img, svg[role="img"]')).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 
-  it('arrow keys, Home and End move between tabs with focus; only the selected tab is in the Tab order; focus rings show', () => {
-    render(<HeroPanel />);
-    expect(tab('CRM')).toHaveAttribute('tabindex', '0');
-    expect(tab('Invoices')).toHaveAttribute('tabindex', '-1');
-    act(() => tab('CRM').focus());
-    fireEvent.keyDown(tab('CRM'), { key: 'ArrowRight' });
-    expect(tab('Invoices')).toHaveFocus();
-    expect(tab('Invoices')).toHaveAttribute('aria-selected', 'true');
-    fireEvent.keyDown(tab('Invoices'), { key: 'End' });
-    expect(tab('Projects')).toHaveFocus();
-    fireEvent.keyDown(tab('Projects'), { key: 'ArrowRight' }); // wraps round
-    expect(tab('CRM')).toHaveFocus();
-    fireEvent.keyDown(tab('CRM'), { key: 'ArrowLeft' });
-    expect(tab('Projects')).toHaveFocus();
-    fireEvent.keyDown(tab('Projects'), { key: 'Home' });
-    expect(tab('CRM')).toHaveAttribute('aria-selected', 'true');
-    for (const name of ['CRM', 'Invoices', 'Projects']) {
-      expect(tab(name)).toHaveAttribute('type', 'button');
-      expect(tab(name).className).toMatch(/focus-visible:ring-2/);
-    }
-  });
-
-  it('plays by itself: a line fills under the current tab and the next tab opens when it is full, round and round', () => {
-    render(<HeroPanel />);
-    expect(tab('CRM')).toContainElement(bar());
-    expect(bar()).toHaveStyle({ animationPlayState: 'running' });
-    fill();
-    expect(tab('Invoices')).toHaveAttribute('aria-selected', 'true');
-    fill();
-    fill();
-    expect(tab('CRM')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('the answer is typed out while playing, and screen readers get the whole answer at once', () => {
-    vi.useFakeTimers();
-    render(<HeroPanel />);
-    const line = HERO_TABS[0].advisor.answer;
-    expect(advisor().querySelector('.sr-only')).toHaveTextContent(line);
-    expect(typed().textContent).not.toContain(line);
-    act(() => { vi.advanceTimersByTime(line.length * 40); });
-    expect(typed()).toHaveTextContent(line);
-  });
-
-  it('pauses while hovered or focused, and carries on after', () => {
-    render(<HeroPanel />);
-    const group = screen.getByRole('group', { name: 'Product preview with sample data' });
-    fireEvent.mouseEnter(group);
-    expect(bar()).toHaveStyle({ animationPlayState: 'paused' });
-    fireEvent.mouseLeave(group);
-    expect(bar()).toHaveStyle({ animationPlayState: 'running' });
-    act(() => tab('CRM').focus());
-    expect(bar()).toHaveStyle({ animationPlayState: 'paused' });
-    act(() => tab('CRM').blur());
-    expect(bar()).toHaveStyle({ animationPlayState: 'running' });
-  });
-
-  it('choosing a tab stops it for good, with the whole answer shown', () => {
-    render(<HeroPanel />);
-    fireEvent.click(tab('Projects'));
-    expect(bar()).toBeNull();
-    expect(typed()).toHaveTextContent(HERO_TABS[2].advisor.answer);
-  });
-
-  it('with reduced motion it is still: CRM, no progress line, the whole answer, no float', () => {
+  it('under reduced motion it is still: every step done, the last pop-up showing, nothing changes over time', () => {
     vi.useFakeTimers();
     reduceMotion();
     render(<HeroPanel />);
-    act(() => { vi.advanceTimersByTime(20000); });
-    expect(bar()).toBeNull();
-    expect(tab('CRM')).toHaveAttribute('aria-selected', 'true');
-    expect(typed()).toHaveTextContent(HERO_TABS[0].advisor.answer);
-    expect(advisor().className).toMatch(/motion-safe:lg:animate-hero-float/); // the float only runs when motion is allowed
+    expect(statuses()).toEqual(['done', 'done', 'done', 'done']);
+    expect(badges()).toEqual(['Done', 'Done', 'Done', 'Done']);
+    expect(pop()).toHaveTextContent('Invoices');
+    expect(pop()).toHaveTextContent('Invoice marked paid');
+    wait(20000);
+    expect(statuses()).toEqual(['done', 'done', 'done', 'done']);
   });
 
-  it('the sample figures add up', () => {
-    const num = (s: string) => Number(s.replace(/[^\d.]/g, ''));
-    for (const t of HERO_TABS) expect(t.rows.reduce((sum, r) => sum + num(r.meta), 0), t.id).toBe(num(t.value));
+  it('plays by itself: each step goes To do, Working, Done in turn, with its pop-up, then holds and starts again', () => {
+    vi.useFakeTimers();
+    render(<HeroPanel />);
+    expect(statuses()).toEqual(['working', 'todo', 'todo', 'todo']);
+    expect(badges()).toEqual(['Working', 'To do', 'To do', 'To do']);
+    expect(pop()).toHaveTextContent('Deal moved to Won');
+    wait(HERO_WORK_MS);
+    expect(statuses()).toEqual(['done', 'todo', 'todo', 'todo']);
+    wait(HERO_DONE_MS);
+    expect(statuses()).toEqual(['done', 'working', 'todo', 'todo']);
+    expect(pop()).toHaveTextContent('Quote sent as a PDF');
+    wait(HERO_WORK_MS); wait(HERO_DONE_MS);
+    expect(pop()).toHaveTextContent('Tasks shared with the team');
+    wait(HERO_WORK_MS); wait(HERO_DONE_MS); wait(HERO_WORK_MS);
+    expect(statuses()).toEqual(['done', 'done', 'done', 'done']);
+    expect(pop()).toHaveTextContent('Invoice marked paid');
+    wait(HERO_HOLD_MS - 1);
+    expect(statuses()).toEqual(['done', 'done', 'done', 'done']);
+    wait(1);
+    expect(statuses()).toEqual(['working', 'todo', 'todo', 'todo']);
   });
 
-  it("uses the advisor's real quick questions, and the answers are general: two sentences, no mention of the sample rows, no claim to read data or act", () => {
-    expect(HERO_TABS.map((t) => t.advisor.question)).toEqual([
-      'How can I improve customer retention?',
-      'How can I reduce operational costs?',
-      'What growth strategies should I consider?',
-    ]);
-    const sampleWords = HERO_TABS.flatMap((t) => t.rows.map((r) => r.name));
-    for (const t of HERO_TABS) {
-      const a = t.advisor.answer;
-      expect(a.match(/[.!?](\s|$)/g), t.id).toHaveLength(2);
-      expect(a, t.id).not.toMatch(/\bI\b|\bI'|\bwe\b|want me|draft|noticed|your data|your numbers|overdue|INV-|£|\d/i);
-      for (const w of sampleWords) expect(a, t.id).not.toContain(w);
-    }
+  it('pauses while hovered and carries on when the pointer leaves', () => {
+    vi.useFakeTimers();
+    render(<HeroPanel />);
+    fireEvent.mouseEnter(board());
+    wait(10000);
+    expect(statuses()).toEqual(['working', 'todo', 'todo', 'todo']);
+    fireEvent.mouseLeave(board());
+    wait(HERO_WORK_MS);
+    expect(statuses()).toEqual(['done', 'todo', 'todo', 'todo']);
+  });
+
+  it('the pop-up only shows from the lg breakpoint, is hidden from screen readers, and the two layers use inverted theme tokens', () => {
+    reduceMotion();
+    render(<HeroPanel />);
+    expect(pop()).toHaveAttribute('aria-hidden', 'true');
+    expect(pop().className).toMatch(/\bhidden\b.*\blg:flex\b|\blg:flex\b.*\bhidden\b/);
+    const card = board().firstElementChild as HTMLElement;
+    // Board on foreground (dark in light mode, light in dark mode); pop-up on card (the opposite), so each stands out.
+    expect(card.className).toMatch(/\bbg-foreground\b/);
+    expect(card.className).toMatch(/\btext-background\b/);
+    expect(pop().className).toMatch(/\bbg-card\b/);
+    expect(pop().className).toMatch(/\btext-foreground\b|\bborder-primary\b/);
+    expect(card.className).not.toMatch(/#[0-9a-f]{3,6}/i);
   });
 });
