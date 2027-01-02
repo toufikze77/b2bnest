@@ -21,14 +21,17 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing');
   });
 
-  it('sets the headline in the serif display face, with its last words on their own line in italic blue', () => {
+  it("sets the headline in the site's heading style (Figtree, bold, no larger than 2.75rem), its last words on their own line in blue", () => {
     show();
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1.className).toMatch(/font-display/);
+    expect(h1.className).toMatch(/\bfont-sans\b/);
+    expect(h1.className).toMatch(/\bfont-bold\b/);
+    expect(h1.className).toMatch(/\bsm:text-\[2\.75rem\]/);
+    expect(h1.className).not.toMatch(/font-display|text-\[(3\.[1-9]|[4-9])|text-6xl|text-7xl/);
     const accent = within(h1).getByText(HERO_H1_ACCENT);
     expect(accent.tagName).toBe('SPAN');
     expect(accent.className).toMatch(/\bblock\b/);
-    expect(accent.className).toMatch(/\bitalic\b/);
+    expect(accent.className).not.toMatch(/\bitalic\b/);
     expect(accent.className).toMatch(/text-primary/);
   });
 
@@ -39,7 +42,7 @@ describe('HeroSection (homepage, signed out)', () => {
     const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
     expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
     expect(within(preview).getByText('Sample data')).toBeInTheDocument();
-    expect(within(preview).getByText('Nest AI')).toBeInTheDocument();
+    expect(within(preview).getByText('AI Business Advisor')).toBeInTheDocument();
     expect(within(preview).queryByRole('img')).toBeNull();
   });
 

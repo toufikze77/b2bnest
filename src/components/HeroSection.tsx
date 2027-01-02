@@ -7,17 +7,17 @@ import { HERO_H1_ACCENT, HERO_H1_LEAD, HERO_SUB, SIGN_UP_PATH, TRIAL_CTA, TRUST_
 
 // The homepage hero: one promise, one action. Privacy and Terms links live in the footer (real links, reachable without
 // signing in); the tool search lives on /business-tools. The ref lets the page show the mobile CTA bar once the hero
-// has scrolled out of view. The headline is set in a serif display face with its last words on their own line, in
-// italic and the brand blue; its text is still exactly HERO_H1. The right side is a sample-data product panel that
+// has scrolled out of view. The headline uses the site's own heading style (Figtree, bold), sized in line with the
+// page titles, with its last words on their own line in the brand blue; its text is still exactly HERO_H1. The right side is a sample-data product panel that
 // plays by itself in the browser (HeroPanel). Real screenshots live further down the page (feature tabs, gallery).
 const HeroSection = forwardRef<HTMLElement>((_props, ref) => (
   <section ref={ref} aria-labelledby="home-hero" className="relative overflow-hidden px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
     <div className="mx-auto grid max-w-[1200px] items-center gap-12 lg:grid-cols-12">
       <div className="lg:col-span-6">
-        <h1 id="home-hero" className="font-display text-[2.75rem] font-normal leading-[1.05] text-foreground sm:text-[3.5rem] lg:text-[4rem] lg:leading-[1.02]">
+        <h1 id="home-hero" className="font-sans text-4xl font-bold leading-tight tracking-tight text-foreground sm:text-[2.75rem]">
           {HERO_H1_LEAD}{' '}
-          <span className="block italic text-primary">{HERO_H1_ACCENT}</span>
+          <span className="block text-primary">{HERO_H1_ACCENT}</span>
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl">{HERO_SUB}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
