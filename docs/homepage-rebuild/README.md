@@ -173,7 +173,7 @@ The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel*
 - No sample records: no names, amounts, dates, avatars or pictures, so it carries no "Sample data" label. The pop-up lines say only what the product does: "Deal moved to Won", "Quote sent as a PDF", "Tasks shared with the team", "Invoice marked paid".
 - In the browser, when motion is allowed, it plays by itself: each step goes To do, Working, Done in turn (1.4 seconds working, 0.9 seconds done) while a line fills under it. From the `lg` breakpoint a pop-up over the row's right edge says what was done there. When all four are done it holds for 2.6 seconds, then starts again. It pauses on hover. The pop-up is hidden from screen readers, because the row already says the same.
 - On the server and under reduced motion it is still: all four steps done and the last pop-up showing. The prerender test checks this.
-- Dark mode uses theme tokens only: the board sits on `secondary` with a primary border and ring, so it stands out from the page.
+- Colours are inverted so the two layers stand apart in both themes, using theme tokens only. The board uses `foreground` as its background: dark navy in light mode, near white in dark mode. The pop-up uses `card`, the opposite: white in light mode, dark in dark mode. Measured contrast: board against the page 13.1:1 (light) and 17.2:1 (dark), pop-up against the board 14.4:1 and 16.3:1; all text and badges are 4.5:1 or more.
 - The headline uses the same font as every other heading (Figtree, bold): 36px on phones and 44px (2.75rem) from 640px up, line height 1.25, so "Run your whole business from" fits one line on desktop. No extra font is loaded for it.
 
 ## Wide screens and the 404 page (feat/homepage-screenshots)

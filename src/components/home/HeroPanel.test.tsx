@@ -84,14 +84,17 @@ describe('HeroPanel', () => {
     expect(statuses()).toEqual(['done', 'todo', 'todo', 'todo']);
   });
 
-  it('the pop-up only shows from the lg breakpoint, is hidden from screen readers, and uses theme tokens in dark mode', () => {
+  it('the pop-up only shows from the lg breakpoint, is hidden from screen readers, and the two layers use inverted theme tokens', () => {
     reduceMotion();
     render(<HeroPanel />);
     expect(pop()).toHaveAttribute('aria-hidden', 'true');
     expect(pop().className).toMatch(/\bhidden\b.*\blg:flex\b|\blg:flex\b.*\bhidden\b/);
     const card = board().firstElementChild as HTMLElement;
-    expect(card.className).toMatch(/dark:bg-secondary/);
-    expect(card.className).toMatch(/dark:border-primary\/40/);
+    // Board on foreground (dark in light mode, light in dark mode); pop-up on card (the opposite), so each stands out.
+    expect(card.className).toMatch(/\bbg-foreground\b/);
+    expect(card.className).toMatch(/\btext-background\b/);
+    expect(pop().className).toMatch(/\bbg-card\b/);
+    expect(pop().className).toMatch(/\btext-foreground\b|\bborder-primary\b/);
     expect(card.className).not.toMatch(/#[0-9a-f]{3,6}/i);
   });
 });

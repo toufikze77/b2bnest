@@ -14,7 +14,10 @@ const LAST = HERO_STEPS.length - 1;
  *
  * In the browser, when motion is allowed, it plays by itself: each step goes from "To do" to "Working" to "Done" in
  * turn, a line fills under it, and from the `lg` breakpoint a pop-up beside the row says what was done there. When all
- * four are done it holds, then starts again. It pauses while hovered. On the server, and for visitors who ask for
+ * four are done it holds, then starts again. It pauses while hovered.
+ *
+ * Colours are inverted so the two layers stand apart in both themes: the board uses `foreground` as its background
+ * (dark in light mode, light in dark mode) and the pop-up uses `card` (light in light mode, dark in dark mode). On the server, and for visitors who ask for
  * reduced motion, it is still: every step done and the last pop-up showing, so the prerendered HTML is complete.
  */
 const HeroPanel = ({ className }: { className?: string }) => {
@@ -59,32 +62,32 @@ const HeroPanel = ({ className }: { className?: string }) => {
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
     >
-      <Card className="rounded-2xl border-border bg-card shadow-xl shadow-primary/5 dark:border-primary/40 dark:bg-secondary dark:shadow-black/50 dark:ring-1 dark:ring-primary/15 lg:mr-16">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4 dark:border-foreground/20">
+      <Card className="rounded-2xl border-foreground bg-foreground text-background shadow-xl shadow-primary/10 dark:shadow-black/50 lg:mr-16">
+        <div className="flex items-center justify-between gap-3 border-b border-background/20 px-5 py-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground dark:text-foreground/75">Workspace</p>
-            <p className="text-lg font-extrabold leading-snug text-foreground">From first contact to paid</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-background/75">Workspace</p>
+            <p className="text-lg font-extrabold leading-snug text-background">From first contact to paid</p>
           </div>
-          <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">One workspace</span>
+          <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">One workspace</span>
         </div>
         <ol aria-label="Steps">
           {HERO_STEPS.map((s, i) => {
             const status = statusOf(i);
             const pop = i === step;
             return (
-              <li key={s.where} data-testid="hero-step" data-status={status} className="relative flex items-center gap-3 border-t border-border px-5 py-3.5 first:border-t-0 dark:border-foreground/20">
+              <li key={s.where} data-testid="hero-step" data-status={status} className="relative flex items-center gap-3 border-t border-background/20 px-5 py-3.5 first:border-t-0">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-foreground">{s.title}</p>
-                  <span aria-hidden="true" className="mt-1.5 block h-1 overflow-hidden rounded-full bg-muted dark:bg-background/60">
+                  <p className="truncate text-sm font-bold text-background">{s.title}</p>
+                  <span aria-hidden="true" className="mt-1.5 block h-1 overflow-hidden rounded-full bg-background/20">
                     <span
                       className={cn('block h-1 rounded-full bg-primary', status === 'todo' ? 'w-0' : 'w-full', motion && status === 'working' && 'motion-safe:transition-[width] motion-safe:ease-linear')}
                       style={motion && status === 'working' ? { transitionDuration: `${HERO_WORK_MS}ms` } : undefined}
                     />
                   </span>
                 </div>
-                <span className="w-16 text-sm font-medium text-muted-foreground dark:text-foreground/75 sm:w-20">{s.where}</span>
+                <span className="w-16 text-sm font-medium text-background/75 sm:w-20">{s.where}</span>
                 <span className="flex w-[5.5rem] justify-end">
-                  <StatusBadge value={status === 'working' ? 'Working' : status} tone={status === 'working' ? 'info' : undefined} />
+                  <StatusBadge value={status === 'working' ? 'Working' : status} tone={status === 'working' ? 'accent' : undefined} />
                 </span>
                 {pop && (
                   <span
