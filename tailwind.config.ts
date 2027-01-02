@@ -141,12 +141,20 @@ export default {
 					}
 				},
 				// Homepage hero panel (src/components/home/HeroPanel.tsx). Used only under motion-safe.
-				'hero-pop': { from: { opacity: '0', transform: 'translate(12px, -50%)' }, to: { opacity: '1', transform: 'translate(0, -50%)' } }
+				'hero-progress': { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
+				'hero-float': { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
+				'hero-caret': { '50%': { opacity: '0' } },
+				'hero-drift': { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-4px)' } },
+				'hero-chip': { from: { opacity: '0', transform: 'translateY(6px)' }, to: { opacity: '1', transform: 'translateY(0)' } }
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
-				'hero-pop': 'hero-pop 0.35s ease-out'
+				'hero-progress': 'hero-progress 5.5s linear forwards',
+				'hero-float': 'hero-float 6s ease-in-out infinite',
+				'hero-caret': 'hero-caret 1s steps(1) infinite',
+				'hero-drift': 'hero-drift 9s ease-in-out infinite',
+				'hero-chip': 'hero-chip 0.4s ease-out'
 			}
 		}
 	},
