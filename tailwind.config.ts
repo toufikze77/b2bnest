@@ -83,13 +83,18 @@ export default {
 				},
 				surface: {
 					DEFAULT: 'hsl(var(--surface))',
-					subtle: 'hsl(var(--surface-subtle))',
-					elevated: 'hsl(var(--surface-elevated))',
-					row: 'hsl(var(--surface-row))'
+					subtle: 'hsl(var(--surface-subtle))'
 				},
-				'border-strong': 'hsl(var(--border-strong))',
+				board: {
+					DEFAULT: 'hsl(var(--board))',
+					row: 'hsl(var(--board-row))',
+					foreground: 'hsl(var(--board-foreground))',
+					muted: 'hsl(var(--board-muted))',
+					border: 'hsl(var(--board-border))',
+					accent: 'hsl(var(--board-accent))',
+					success: 'hsl(var(--board-success))'
+				},
 				success: 'hsl(var(--success))',
-				'success-text': 'hsl(var(--success-text))',
 				warning: 'hsl(var(--warning))',
 				info: 'hsl(var(--info))',
 				priority: {
