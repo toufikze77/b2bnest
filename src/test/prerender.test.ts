@@ -68,7 +68,7 @@ describe('prerendered pages', () => {
     }
   });
 
-  it('/: the hero has its headline in the site font, the still CRM panel with its tabs, the whole AI Business Advisor question and answer, and no motion or dialog', () => {
+  it('/: the hero has its headline in the site font, the still CRM panel with its tabs, the whole AI Studio question and answer, and no motion or dialog', () => {
     const html = rootOf(page('/').html);
     const hero = html.slice(html.indexOf('aria-labelledby="home-hero"'), html.indexOf('</section>', html.indexOf('aria-labelledby="home-hero"')));
     expect(hero).toMatch(/<h1 id="home-hero" class="[^"]*font-sans/);
@@ -78,11 +78,12 @@ describe('prerendered pages', () => {
     const text = decode(hero.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
     expect(text).toContain(HERO_TABS[0].value);
     for (const r of HERO_TABS[0].rows) expect(text).toContain(r.name);
-    expect(text).toContain('AI Business Advisor');
+    expect(text).toContain('AI Studio');
+    expect(text).toContain('Business Advisor');
     expect(text).toContain('Sample question and answer');
     expect(decode(hero)).toContain(HERO_TABS[0].advisor.question);
     expect(decode(hero)).toContain(HERO_TABS[0].advisor.answer); // the whole answer, not the first letters of the typing
-    expect(text).toContain('General advice for your industry and stage. It does not read your own data.');
+    expect(text).toContain('General advice. Does not read your data.');
     expect(text).toContain('Sample data');
     // Still on the server: no progress line, no screenshot, no dialog.
     expect(hero).not.toMatch(/data-testid="hero-progress"/);

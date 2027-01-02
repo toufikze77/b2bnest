@@ -42,7 +42,8 @@ describe('HeroSection (homepage, signed out)', () => {
     const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
     expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
     expect(within(preview).getByText('Sample data')).toBeInTheDocument();
-    expect(within(preview).getByText('AI Business Advisor')).toBeInTheDocument();
+    expect(within(preview).getByText('AI Studio')).toBeInTheDocument();
+    expect(within(preview).getByText('Business Advisor')).toBeInTheDocument();
     expect(within(preview).queryByRole('img')).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-// The homepage hero's product panel (option B): tabs with sample data, an AI Business Advisor card, and motion only in the browser
+// The homepage hero's product panel (option B): tabs with sample data, a small AI Studio card, and motion only in the browser
 // when the visitor allows it.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,13 +15,13 @@ afterEach(() => { window.matchMedia = realMatchMedia; vi.useRealTimers(); });
 const tab = (name: string) => within(screen.getByRole('tablist', { name: 'Product screens' })).getByRole('tab', { name });
 const panel = () => screen.getByRole('tabpanel');
 const bar = () => screen.queryByTestId('hero-progress');
-const advisor = () => screen.getByTestId('hero-advisor');
-const typed = () => screen.getByTestId('hero-advisor-typed');
+const studio = () => screen.getByTestId('hero-ai-studio');
+const typed = () => screen.getByTestId('hero-ai-studio-typed');
 /** The progress line finished. jsdom has no AnimationEvent, so React listens for the prefixed event name there. */
 const fill = () => fireEvent(bar()!, new Event('webkitAnimationEnd', { bubbles: true }));
 
 describe('HeroPanel', () => {
-  it('starts on CRM with its figure, four rows with status badges, the sample-data label and the AI Business Advisor', () => {
+  it('starts on CRM with its figure, four rows with status badges, the sample-data label and the AI Studio card', () => {
     render(<HeroPanel />);
     const group = screen.getByRole('group', { name: 'Product preview with sample data' });
     expect(within(group).getByText('Sample data')).toBeInTheDocument();
@@ -31,10 +31,11 @@ describe('HeroPanel', () => {
     expect(within(panel()).getByText('Open pipeline')).toBeInTheDocument();
     expect(within(panel()).getByText('£16,250')).toBeInTheDocument();
     expect(within(panel()).getAllByRole('listitem')).toHaveLength(4);
-    expect(within(advisor()).getByText('AI Business Advisor')).toBeInTheDocument();
-    expect(within(advisor()).getByText('Sample question and answer')).toBeInTheDocument();
-    expect(within(advisor()).getByText('General advice for your industry and stage. It does not read your own data.')).toBeInTheDocument();
-    expect(within(advisor()).getByText('How can I improve customer retention?')).toBeInTheDocument();
+    expect(within(studio()).getByText('AI Studio')).toBeInTheDocument();
+    expect(within(studio()).getByText('Business Advisor')).toBeInTheDocument();
+    expect(within(studio()).getByText('Sample question and answer')).toBeInTheDocument();
+    expect(within(studio()).getByText('General advice. Does not read your data.')).toBeInTheDocument();
+    expect(within(studio()).getByText('How can I improve customer retention?')).toBeInTheDocument();
     expect(within(group).queryByRole('img')).toBeNull(); // drawn, not a screenshot
   });
 
@@ -45,8 +46,8 @@ describe('HeroPanel', () => {
     expect(tab('CRM')).toHaveAttribute('aria-selected', 'false');
     expect(within(panel()).getByText('£5,890')).toBeInTheDocument();
     expect(within(panel()).getByText('Overdue')).toBeInTheDocument();
-    expect(advisor()).toHaveTextContent('How can I reduce operational costs?');
-    expect(advisor()).toHaveTextContent(HERO_TABS[1].advisor.answer);
+    expect(studio()).toHaveTextContent('How can I reduce operational costs?');
+    expect(studio()).toHaveTextContent(HERO_TABS[1].advisor.answer);
     fireEvent.click(tab('Projects'));
     expect(within(panel()).getByText('34 tasks')).toBeInTheDocument();
   });
@@ -88,7 +89,7 @@ describe('HeroPanel', () => {
     vi.useFakeTimers();
     render(<HeroPanel />);
     const line = HERO_TABS[0].advisor.answer;
-    expect(advisor().querySelector('.sr-only')).toHaveTextContent(line);
+    expect(studio().querySelector('.sr-only')).toHaveTextContent(line);
     expect(typed().textContent).not.toContain(line);
     act(() => { vi.advanceTimersByTime(line.length * 40); });
     expect(typed()).toHaveTextContent(line);
@@ -122,7 +123,7 @@ describe('HeroPanel', () => {
     expect(bar()).toBeNull();
     expect(tab('CRM')).toHaveAttribute('aria-selected', 'true');
     expect(typed()).toHaveTextContent(HERO_TABS[0].advisor.answer);
-    expect(advisor().className).toMatch(/motion-safe:lg:animate-hero-float/); // the float only runs when motion is allowed
+    expect(studio().className).toMatch(/motion-safe:lg:animate-hero-float/); // the float only runs when motion is allowed
   });
 
   it('the sample figures add up', () => {
@@ -130,7 +131,7 @@ describe('HeroPanel', () => {
     for (const t of HERO_TABS) expect(t.rows.reduce((sum, r) => sum + num(r.meta), 0), t.id).toBe(num(t.value));
   });
 
-  it("uses the advisor's real quick questions, and the answers are general: two sentences, no mention of the sample rows, no claim to read data or act", () => {
+  it("uses the advisor's real quick questions, and the answers are general: one short sentence, no mention of the sample rows, no claim to read data or act", () => {
     expect(HERO_TABS.map((t) => t.advisor.question)).toEqual([
       'How can I improve customer retention?',
       'How can I reduce operational costs?',
@@ -139,9 +140,28 @@ describe('HeroPanel', () => {
     const sampleWords = HERO_TABS.flatMap((t) => t.rows.map((r) => r.name));
     for (const t of HERO_TABS) {
       const a = t.advisor.answer;
-      expect(a.match(/[.!?](\s|$)/g), t.id).toHaveLength(2);
+      expect(a.match(/[.!?](\s|$)/g), t.id).toHaveLength(1);
+      expect(a.length, t.id).toBeLessThanOrEqual(90);
       expect(a, t.id).not.toMatch(/\bI\b|\bI'|\bwe\b|want me|draft|noticed|your data|your numbers|overdue|INV-|£|\d/i);
       for (const w of sampleWords) expect(a, t.id).not.toContain(w);
     }
+  });
+
+  it('the AI Studio card is compact (272px on desktop, one-line footer) and overlaps the panel only at the bottom', () => {
+    render(<HeroPanel />);
+    expect(studio().className).toMatch(/lg:w-\[272px\]/);
+    expect(studio().className).toMatch(/\bp-3\b/);
+    expect(studio().className).toMatch(/lg:-mt-6/); // less than the panel's lg:pb-10, so it never reaches the rows
+    expect(screen.getByTestId('hero-ai-studio-note').className).toMatch(/whitespace-nowrap/);
+  });
+
+  it('dark mode uses theme tokens only: a raised, bordered panel and a deep-blue AI Studio card, never a white block', () => {
+    render(<HeroPanel />);
+    const card = screen.getByRole('tabpanel').closest('.rounded-xl') as HTMLElement;
+    expect(card.className).toMatch(/dark:border-primary\/45/);
+    expect(card.className).toMatch(/dark:bg-secondary\b/);
+    expect(studio().className).toMatch(/dark:bg-\[color-mix\(in_hsl,hsl\(var\(--background\)\),hsl\(var\(--primary\)\)/);
+    expect(studio().className).toMatch(/dark:text-foreground/);
+    for (const el of [card, studio()]) expect(el.className).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 });

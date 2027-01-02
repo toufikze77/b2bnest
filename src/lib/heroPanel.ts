@@ -1,4 +1,4 @@
-// Sample data for the homepage hero panel (src/components/home/HeroPanel.tsx): the tabs and the AI Business Advisor card.
+// Sample data for the homepage hero panel (src/components/home/HeroPanel.tsx): the tabs and the AI Studio (Business Advisor) card.
 
 export type HeroTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger';
 export interface HeroTab {
@@ -10,9 +10,10 @@ export interface HeroTab {
   bars: number[];
   rows: { name: string; meta: string; status: string; tone: HeroTone }[];
   /**
-   * A sample question for the AI Business Advisor and a short, general answer. The advisor gives general advice for
-   * the person's industry and business stage: it does not read their own data. So the answer never mentions the
-   * sample rows on screen, never claims to know the person's numbers, and never offers to do anything.
+   * A sample question for the Business Advisor in AI Studio and a one-sentence general answer (at most about 90
+   * characters). The advisor gives general advice for the person's industry and business stage: it does not read
+   * their own data. So the answer never mentions the sample rows on screen, never claims to know the person's
+   * numbers, and never offers to do anything.
    */
   advisor: { question: string; answer: string };
 }
@@ -32,7 +33,7 @@ export const HERO_TABS: HeroTab[] = [
     ],
     advisor: {
       question: 'How can I improve customer retention?',
-      answer: 'Keep in touch after each sale with a short check-in and an easy way to ask for help. Customers tend to stay when replies are quick and the service is consistent.',
+      answer: 'Follow up after each sale and reply quickly: steady service keeps customers coming back.',
     },
   },
   {
@@ -45,7 +46,7 @@ export const HERO_TABS: HeroTab[] = [
     ],
     advisor: {
       question: 'How can I reduce operational costs?',
-      answer: 'List your regular costs and cancel the subscriptions nobody uses. Then review your largest suppliers once a year and ask for better terms.',
+      answer: 'Review regular costs every quarter and cancel the subscriptions nobody uses.',
     },
   },
   {
@@ -58,7 +59,7 @@ export const HERO_TABS: HeroTab[] = [
     ],
     advisor: {
       question: 'What growth strategies should I consider?',
-      answer: 'Selling more to the customers you already have is usually cheaper than finding new ones. Test one new service or market on a small scale, then grow what works.',
+      answer: 'Sell more to existing customers first, then test one new service on a small scale.',
     },
   },
 ];
