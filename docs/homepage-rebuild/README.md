@@ -168,12 +168,16 @@ slider value adds nothing.
 | `projects.png` | Projects and tasks | No |
 | `team.png` | None | Yes, the only gallery shot |
 
-The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel** (`src/components/home/HeroPanel.tsx`, steps in `src/lib/heroPanel.ts`, option A of four design options):
-- One board, "From first contact to paid", with the four real steps in the same words as How it works (`HOW_IT_WORKS`): Win the lead, Send the quote, Run the project and Get paid, and where each happens (CRM, Quotes, Projects, Invoices), with the app's status badges.
-- No sample records: no names, amounts, dates, avatars or pictures, so it carries no "Sample data" label. The pop-up lines say only what the product does: "Deal moved to Won", "Quote sent as a PDF", "Tasks shared with the team", "Invoice marked paid".
-- In the browser, when motion is allowed, it plays by itself: each step goes To do, Working, Done in turn (1.4 seconds working, 0.9 seconds done) while a line fills under it. From the `lg` breakpoint a pop-up over the row's right edge says what was done there. When all four are done it holds for 2.6 seconds, then starts again. It pauses on hover. The pop-up is hidden from screen readers, because the row already says the same.
-- On the server and under reduced motion it is still: all four steps done and the last pop-up showing. The prerender test checks this.
-- Colours are inverted so the two layers stand apart in both themes, using theme tokens only. The board uses `foreground` as its background: dark navy in light mode, near white in dark mode. The pop-up uses `card`, the opposite: white in light mode, dark in dark mode. Measured contrast: board against the page 13.1:1 (light) and 17.2:1 (dark), pop-up against the board 14.4:1 and 16.3:1; all text and badges are 4.5:1 or more.
+The hero uses no screenshots. It is one drawn board, **Hero panel** (`src/components/home/HeroPanel.tsx`, steps in `src/lib/heroPanel.ts`, the owner's final choice: "Option 1: four-step board"):
+- One card, "From first contact to paid" (16px, medium weight), at most 430px wide, on the right from `lg` and full width below the buttons on phones. Nothing sits on top of it: no pop-up, layers, tilt, floating chips or AI card.
+- Four rows, 8px apart, in the same words as How it works (`HOW_IT_WORKS`): Win the lead, Send the quote, Run the project and Get paid. Each row has a 34px icon tile (Users, FileText, Kanban, ReceiptText; the plain Receipt icon shows a dollar sign, so it is not used), the step title (15px) with "in CRM", "in Quotes", "in Projects" or "in Invoices" under it (13px, muted), and a status pill (12px): Done, Working or To do.
+- The working row has a 2px accent outline (`ring-2 ring-primary`, no layout change) and a solid accent icon tile.
+- No sample records: no names, amounts, dates, avatars or pictures, so it carries no "Sample data" label.
+- In the browser, when motion is allowed, it plays by itself from the still frame: each step goes To do, Working, Done (2 seconds working, 0.8 seconds done, so 2.8 seconds a step). When all four are done it holds for 3 seconds, then starts again. It pauses on hover and while it has keyboard focus (the board is focusable, with a focus ring).
+- On the server and under reduced motion it is a still frame: the first two done, the third working, the last to do. The prerender test checks this.
+- Theme tokens only (added in `src/index.css`): `--surface-elevated` for the card (white in light mode, 15% lightness in dark mode, 7 points lighter than the 8% page), `--surface-row` for the rows (one step off the card), `--border-strong` for the card border, and `--success-text` for the Done pill's text in light mode.
+- Measured contrast (light / dark): card against page 1.10 / 1.17 with its border against the page 1.52 / 2.35; row against card 1.07 / 1.18; title 14.44 / 14.68; step title against row 13.44 / 12.43; muted line against row 6.73 / 6.19; pills: Done 5.51 / 8.63, Working 4.66 / 8.97, To do 6.55 / 7.20.
+- Hero height at 1280px and 1440px: 484px before and after, in both themes.
 - The headline uses the same font as every other heading (Figtree, bold): 36px on phones and 44px (2.75rem) from 640px up, line height 1.25, so "Run your whole business from" fits one line on desktop. No extra font is loaded for it.
 
 ## Wide screens and the 404 page (feat/homepage-screenshots)

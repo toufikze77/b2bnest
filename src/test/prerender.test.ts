@@ -68,7 +68,7 @@ describe('prerendered pages', () => {
     }
   });
 
-  it('/: the hero has its headline in the site font and the still, finished board of the four steps, with no sample label, motion or dialog', () => {
+  it('/: the hero has its headline in the site font and the still frame of the four-step board, with no sample label, AI card or dialog', () => {
     const html = rootOf(page('/').html);
     const hero = html.slice(html.indexOf('aria-labelledby="home-hero"'), html.indexOf('</section>', html.indexOf('aria-labelledby="home-hero"')));
     expect(hero).toMatch(/<h1 id="home-hero" class="[^"]*font-sans/);
@@ -76,10 +76,11 @@ describe('prerendered pages', () => {
     const text = decode(hero.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
     expect(text).toContain('From first contact to paid');
     for (const s of HERO_STEPS) { expect(text).toContain(s.title); expect(text).toContain(s.where); }
-    // Still on the server: every step done and the last pop-up showing.
-    expect(hero.match(/data-status="done"/g)).toHaveLength(HERO_STEPS.length);
-    expect(hero).not.toMatch(/data-status="(working|todo)"/);
-    expect(text).toContain('Invoice marked paid');
+    // Still on the server: two steps done, the third working, the last to do. No pop-up.
+    expect(hero.match(/data-status="done"/g)).toHaveLength(2);
+    expect(hero.match(/data-status="working"/g)).toHaveLength(1);
+    expect(hero.match(/data-status="todo"/g)).toHaveLength(1);
+    expect(hero).not.toMatch(/data-testid="hero-pop"/);
     expect(text).not.toMatch(/Sample data|AI Business Advisor/);
     expect(hero).not.toMatch(/<img /);
     expect(html).not.toMatch(/role="dialog"/);

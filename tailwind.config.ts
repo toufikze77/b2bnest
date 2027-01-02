@@ -83,9 +83,13 @@ export default {
 				},
 				surface: {
 					DEFAULT: 'hsl(var(--surface))',
-					subtle: 'hsl(var(--surface-subtle))'
+					subtle: 'hsl(var(--surface-subtle))',
+					elevated: 'hsl(var(--surface-elevated))',
+					row: 'hsl(var(--surface-row))'
 				},
+				'border-strong': 'hsl(var(--border-strong))',
 				success: 'hsl(var(--success))',
+				'success-text': 'hsl(var(--success-text))',
 				warning: 'hsl(var(--warning))',
 				info: 'hsl(var(--info))',
 				priority: {
@@ -139,14 +143,11 @@ export default {
 					to: {
 						height: '0'
 					}
-				},
-				// Homepage hero panel (src/components/home/HeroPanel.tsx). Used only under motion-safe.
-				'hero-pop': { from: { opacity: '0', transform: 'translate(12px, -50%)' }, to: { opacity: '1', transform: 'translate(0, -50%)' } }
+				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
-				'accordion-up': 'accordion-up 0.2s ease-out',
-				'hero-pop': 'hero-pop 0.35s ease-out'
+				'accordion-up': 'accordion-up 0.2s ease-out'
 			}
 		}
 	},

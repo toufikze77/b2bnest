@@ -1,4 +1,4 @@
-// The homepage hero: one H1, one action, a sample-data product panel, and no search, social or legal links (those live in
+// The homepage hero: one H1, one action, the four-step board, and no search, social or legal links (those live in
 // the footer, which keeps real /privacy and /terms links for Google's verification check).
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -40,7 +40,7 @@ describe('HeroSection (homepage, signed out)', () => {
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
     const preview = screen.getByRole('group', { name: 'From first contact to paid, in one workspace' });
-    expect(within(preview).getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Win the lead', 'Send the quote', 'Run the project', 'Get paid']);
+    expect(within(preview).getAllByRole('listitem').map((li) => li.querySelector('[data-testid="hero-step-title"]')?.textContent)).toEqual(['Win the lead', 'Send the quote', 'Run the project', 'Get paid']);
     expect(within(preview).queryByText(/sample/i)).toBeNull();
     expect(within(preview).queryByRole('img')).toBeNull();
   });

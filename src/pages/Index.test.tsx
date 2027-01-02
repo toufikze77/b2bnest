@@ -128,6 +128,7 @@ describe('homepage content', () => {
     const hero = screen.getByRole('group', { name: 'From first contact to paid, in one workspace' });
     expect(within(hero).queryByRole('img')).toBeNull();
     expect(within(hero).queryByText('Sample data')).toBeNull();
+    expect(within(hero).getAllByTestId('hero-step')).toHaveLength(4);
     // CRM tab (open first): the real pipeline screen, no label.
     expect(within(featurePanel()).getByRole('img', { name: /CRM, Sales Pipeline/ })).toBeInTheDocument();
     expect(within(featurePanel()).queryByText('Sample data')).toBeNull();
