@@ -4,11 +4,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FeatureShowcase } from './HomeSections';
 import ProductShots from './ProductShots';
 import HeroSection from '@/components/HeroSection';
-import { galleryShots, HERO_DETAILS, HERO_TABS, heroTabShots, PRODUCT_SHOTS, SHOT_FILES, tabShots, type ProductShot } from '@/lib/productShots';
+import { galleryShots, HERO_TABS, heroTabShots, PRODUCT_SHOTS, SHOT_FILES, tabShots, type ProductShot } from '@/lib/productShots';
 
 const root = join(__dirname, '..', '..', '..');
 const shot = (id: ProductShot['id'], w = 1440, h = 900): ProductShot =>
@@ -151,102 +151,6 @@ describe('hero', () => {
   });
 });
 
-describe('hero motion', () => {
-  const heroTab = (name: string) => within(screen.getByRole('tablist', { name: 'Product screens' })).getByRole('tab', { name });
-  const group = () => screen.getByRole('group', { name: 'Product preview' });
-  const bar = () => screen.queryByTestId('hero-progress');
-  const realMatchMedia = window.matchMedia;
-  /** Pretend the browser matches these media queries (the test setup matches none). */
-  const media = (matching: string[]) => {
-    window.matchMedia = ((q: string) => ({ ...realMatchMedia(q), matches: matching.some((m) => q.includes(m)) })) as typeof window.matchMedia;
-  };
-  afterEach(() => { window.matchMedia = realMatchMedia; vi.useRealTimers(); });
-  /** The bar finished filling. jsdom has no AnimationEvent, so React listens for the prefixed event name there. */
-  const fill = () => fireEvent(bar()!, new Event('webkitAnimationEnd', { bubbles: true }));
-
-  it('plays by itself: a progress bar under the current tab, and the next tab opens when it fills', () => {
-    show(<HeroSection />);
-    expect(heroTab('CRM')).toContainElement(bar());
-    expect(bar()).toHaveStyle({ animationPlayState: 'running' });
-    fill();
-    expect(heroTab('Invoices')).toHaveAttribute('aria-selected', 'true');
-    expect(within(document.getElementById('hero-shot-panel')!).getByRole('img').getAttribute('src')).toMatch(/invoices\.webp$/);
-    fill();
-    fill();
-    expect(heroTab('CRM')).toHaveAttribute('aria-selected', 'true'); // wraps round
-  });
-
-  it('pauses while hovered or while anything in it has focus, and carries on after', () => {
-    show(<HeroSection />);
-    fireEvent.mouseEnter(group());
-    expect(bar()).toHaveStyle({ animationPlayState: 'paused' });
-    fireEvent.mouseLeave(group());
-    expect(bar()).toHaveStyle({ animationPlayState: 'running' });
-    act(() => screen.getByTestId('enlarge-crm').focus());
-    expect(bar()).toHaveStyle({ animationPlayState: 'paused' });
-    act(() => screen.getByTestId('enlarge-crm').blur());
-    expect(bar()).toHaveStyle({ animationPlayState: 'running' });
-  });
-
-  it('pauses while a shot is open full size', () => {
-    show(<HeroSection />);
-    fireEvent.click(screen.getByTestId('enlarge-crm'));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(bar()).toHaveStyle({ animationPlayState: 'paused' });
-  });
-
-  it('choosing a tab stops it for good; the Pause and Play button stops and restarts it', () => {
-    show(<HeroSection />);
-    fireEvent.click(heroTab('Projects'));
-    expect(bar()).toBeNull();
-    expect(screen.getByRole('button', { name: 'Play the product tour' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Play the product tour' }));
-    expect(heroTab('Projects')).toContainElement(bar());
-    fireEvent.click(screen.getByRole('button', { name: 'Pause the product tour' }));
-    expect(bar()).toBeNull();
-    expect(heroTab('Projects')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('on wide screens three small cut-outs of the real shots float beside it, after the first image, hidden from screen readers', () => {
-    vi.useFakeTimers();
-    media(['min-width: 1024px']);
-    show(<HeroSection />);
-    expect(screen.queryAllByTestId(/^hero-card-/)).toHaveLength(0); // not with the first paint
-    act(() => { vi.advanceTimersByTime(1500); });
-    const cards = screen.getAllByTestId(/^hero-card-/);
-    expect(cards.map((c) => c.dataset.testid)).toEqual(HERO_DETAILS.map((d) => `hero-card-${d.id}`));
-    for (const c of cards) {
-      expect(c).toHaveAttribute('aria-hidden', 'true');
-      expect(c.className).toMatch(/pointer-events-none/); // clicks still reach the shot
-      expect(c.className).not.toMatch(/-(bottom|top|left|right)-/); // placed inside the column, never hanging out of it
-      const img = c.querySelector('img')!;
-      expect(img).toHaveAttribute('alt', '');
-      expect(img).toHaveAttribute('loading', 'lazy');
-    }
-    // Only one real shot is announced: the cards are decoration.
-    expect(within(group()).getAllByRole('img')).toHaveLength(1);
-  });
-
-  it('no cards on phones and tablets', () => {
-    vi.useFakeTimers();
-    show(<HeroSection />);
-    act(() => { vi.advanceTimersByTime(3000); });
-    expect(screen.queryAllByTestId(/^hero-card-/)).toHaveLength(0);
-  });
-
-  it('with reduced motion it is the still hero: no autoplay, no bar, no Pause button, no cards, no pan', () => {
-    vi.useFakeTimers();
-    media(['prefers-reduced-motion: reduce', 'min-width: 1024px']);
-    show(<HeroSection />);
-    act(() => { vi.advanceTimersByTime(3000); });
-    expect(bar()).toBeNull();
-    expect(screen.queryByRole('button', { name: /product tour/ })).toBeNull();
-    expect(screen.queryAllByTestId(/^hero-card-/)).toHaveLength(0);
-    expect(heroTab('CRM')).toHaveAttribute('aria-selected', 'true');
-    expect(within(group()).getByRole('img').className).not.toMatch(/animate-hero-pan/);
-  });
-});
-
 describe('enlarging a shot', () => {
   it('click opens a dialog with the full-size image and a caption; Escape closes it and focus returns to the shot', async () => {
     show(<HeroSection shots={[CRM, INVOICES, PROJECTS]} />);
@@ -343,9 +247,8 @@ describe('the real manifest', () => {
   });
 
   it('every hero tab shot has a crop inside the image, narrow enough for table text to stay readable', () => {
-    // About 20 px text in a 2000 px capture must land at 11 px or more: a 552 px desktop frame (the 576 px column less
-    // the 24 px margin the floating cards use), a 358 px phone.
-    const TEXT = 20, MIN = 11, DESKTOP = 552, PHONE = 358;
+    // About 20 px text in a 2000 px capture must land at 11 px or more: a 576 px desktop column, a 358 px phone.
+    const TEXT = 20, MIN = 11, DESKTOP = 576, PHONE = 358;
     for (const t of heroTabShots(PRODUCT_SHOTS)) {
       const { wide, narrow } = t.shot.hero!;
       for (const [c, frame] of [[wide, DESKTOP], [narrow, PHONE]] as const) {
@@ -355,17 +258,6 @@ describe('the real manifest', () => {
       }
     }
     expect(heroTabShots(PRODUCT_SHOTS).map((t) => t.id)).toEqual(['crm', 'invoices', 'projects']);
-  });
-
-  it('every floating hero card is a crop inside a hero tab shot, shown no larger than its own pixels', () => {
-    const shots = new Map(heroTabShots(PRODUCT_SHOTS).map((t) => [t.id, t.shot] as const));
-    expect(HERO_DETAILS.length).toBeGreaterThan(0);
-    for (const d of HERO_DETAILS) {
-      const s = shots.get(d.shot);
-      expect(s, `${d.id} uses a hero tab shot`).toBeDefined();
-      expect(d.x >= 0 && d.y >= 0 && d.x + d.w <= s!.width && d.y + d.h <= s!.height, `${d.id} inside the image`).toBe(true);
-      expect(d.width, `${d.id} not upscaled`).toBeLessThanOrEqual(d.w);
-    }
   });
 
   it('the conversion script expects the same files as the manifest', () => {

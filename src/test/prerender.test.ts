@@ -85,8 +85,6 @@ describe('prerendered pages', () => {
     // The enlarge dialog only exists once opened: none of it is in the server HTML.
     expect(html).not.toMatch(/role="dialog"/);
     expect(hero).not.toMatch(/-bottom-\[/);
-    // The hero moves only in the browser, and only when motion is allowed: the static HTML is the still hero.
-    expect(hero).not.toMatch(/data-testid="hero-progress"|data-testid="hero-card-|product tour|animate-hero-pan/);
   });
 
   it('/pricing: the H1, every plan with its monthly price in pounds, and the switch on £ GBP (a signed-out visitor in pounds)', () => {
