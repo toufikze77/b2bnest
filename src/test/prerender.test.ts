@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PLANS } from '@/lib/plans';
 import { FEATURE_TABS, HERO_H1, HOME_FAQ } from '@/lib/homepage';
 import { PRODUCT_SHOTS, tabShots } from '@/lib/productShots';
-import { HERO_TABS } from '@/lib/heroPanel';
+import { HERO_STEPS } from '@/lib/heroPanel';
 import { HOME_SEO, PRICING_SEO } from '@/lib/pageSeo';
 import { seoTags } from '@/lib/seoTags';
 import { execFile } from 'node:child_process';
@@ -68,31 +68,20 @@ describe('prerendered pages', () => {
     }
   });
 
-  it('/: the hero has its headline in the site font, the still CRM panel with its tabs, the whole AI Studio question and answer, and no motion or dialog', () => {
+  it('/: the hero has its headline in the site font and the still frame of the four-step board, with no sample label, AI card or dialog', () => {
     const html = rootOf(page('/').html);
     const hero = html.slice(html.indexOf('aria-labelledby="home-hero"'), html.indexOf('</section>', html.indexOf('aria-labelledby="home-hero"')));
     expect(hero).toMatch(/<h1 id="home-hero" class="[^"]*font-sans/);
     expect(html).not.toMatch(/font-display|DM Serif/);
-    for (const t of HERO_TABS) expect(hero).toMatch(new RegExp(`role="tab"[^>]*>${t.label}</button>`));
-    expect(hero).toMatch(/id="hero-tab-crm"[^>]*aria-selected="true"|aria-selected="true"[^>]*id="hero-tab-crm"/);
     const text = decode(hero.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
-    expect(text).toContain(HERO_TABS[0].value);
-    for (const r of HERO_TABS[0].rows) expect(text).toContain(r.name);
-    expect(text).toContain('AI Studio');
-    expect(text).toContain('Business Advisor');
-    expect(text).toContain('Sample question and answer');
-    expect(decode(hero)).toContain(HERO_TABS[0].advisor.question);
-    expect(decode(hero)).toContain(HERO_TABS[0].advisor.answer); // the whole answer, not the first letters of the typing
-    expect(text).toContain('General advice. Does not read your data.');
-    expect(text).toContain('Sample data');
-    // Still on the server: no progress line, no screenshot, no dialog.
-    expect(hero).not.toMatch(/data-testid="hero-progress"/);
-    // Decorative layers may be in the HTML but are aria-hidden, and their text matches the panel's sample data.
-    for (const id of ['hero-backdrop', 'hero-chip-layer', 'hero-satellite-invoice', 'hero-satellite-projects']) {
-      expect(hero).toMatch(new RegExp(`aria-hidden="true"[^>]*data-testid="${id}"|data-testid="${id}"[^>]*aria-hidden="true"`));
-    }
-    expect(text).toContain('Quote sent'); // the CRM tab's chip, still on the server
-    expect(text).not.toMatch(/Nest AI/);
+    expect(text).toContain('From first contact to paid');
+    for (const s of HERO_STEPS) { expect(text).toContain(s.title); expect(text).toContain(s.where); }
+    // Still on the server: two steps done, the third working, the last to do. No pop-up.
+    expect(hero.match(/data-status="done"/g)).toHaveLength(2);
+    expect(hero.match(/data-status="working"/g)).toHaveLength(1);
+    expect(hero.match(/data-status="todo"/g)).toHaveLength(1);
+    expect(hero).not.toMatch(/data-testid="hero-pop"/);
+    expect(text).not.toMatch(/Sample data|AI Business Advisor/);
     expect(hero).not.toMatch(/<img /);
     expect(html).not.toMatch(/role="dialog"/);
   });

@@ -12,7 +12,7 @@ No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Goo
 
 | # | Section | Notes |
 | --- | --- | --- |
-| 1 | Hero (`HeroSection.tsx`) | H1 (the site's heading style: Figtree bold, "one workspace." on its own line in blue), sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", trust chips. The right side is a sample-data product panel with CRM, Invoices and Projects tabs and a small AI Studio card with a sample Business Advisor question and answer (`HeroPanel.tsx`). |
+| 1 | Hero (`HeroSection.tsx`) | H1 (the site's heading style: Figtree bold, "one workspace." on its own line in blue), sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", trust chips. The right side is a sample-data product panel with CRM, Invoices and Projects tabs and an AI Business Advisor card with a sample question and answer (`HeroPanel.tsx`). |
 | 2 | Replace strip | "Stop paying per user for five separate tools." and five category chips. |
 | 3 | Feature showcase | Radix tabs (arrow keys, Home and End) with six tabs. Each tab has a heading, three confirmed bullets and a sample-data preview. |
 | 4 | How it works | Four steps: lead, quote, project, paid invoice. |
@@ -168,47 +168,16 @@ slider value adds nothing.
 | `projects.png` | Projects and tasks | No |
 | `team.png` | None | Yes, the only gallery shot |
 
-The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel** below).
-
-- **Tabs:** a tab with no real shot keeps its sample preview. A real shot never carries the "Sample data" label.
-- **Gallery:** it renders nothing when every shot is already used in a tab.
-
-**How to add one:**
-1. Put the PNG in `public/screenshots/` under the name above.
-2. **Privacy gate.** Open every image. Don't publish one that shows any of these:
-   - a real customer's or person's name or email;
-   - a password, token or API key;
-   - a card or bank number;
-   - a browser address bar or bookmarks;
-   - an account banner such as the two-step sign-in reminder.
-
-   "B2BNEST Demo Ltd" and clearly made-up client names are fine. Never edit the pixels: retake the shot instead.
-3. Convert it with `python3 scripts/screenshots-to-webp.py`.
-   - It writes a WebP at quality 85 and drops metadata.
-   - It removes each PNG whose WebP is smaller, so the PNG isn't shipped.
-   - It prints the real width and height, and lists the missing files.
-4. Paste the printed entry into `PRODUCT_SHOTS`, add `readableWidth` (800 for a desktop capture at 2x), then write the alt text (what the screen shows, never "screenshot") and a short caption. A test checks that each registered file exists, is a WebP, has its size, and has a specific alt text.
-
-**Display:**
-- Shots sit in a plain browser-style frame (`RealShot.tsx`): a border, a soft shadow and three window dots, with no fake address.
-- Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
-- In the tabs and the gallery, on phones and tablets a shot never shrinks below its `readableWidth` (800px for these full-screen desktop captures). The frame scrolls sideways instead, so the text stays readable. From the `lg` breakpoint up, it fits its column.
-- Every real shot (feature tabs, gallery) is a button. Click or Enter opens the whole screen at its natural width in a scrollable dialog with its caption; Escape or the close button closes it, and focus returns to the shot. An "Enlarge" hint shows on hover and keyboard focus. The dialog only exists while open, so it is never in the server HTML.
-
-**Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
-
-**Hero panel** (`src/components/home/HeroPanel.tsx`, sample data in `src/lib/heroPanel.ts`, chosen from four design options):
-- One card with CRM, Invoices and Projects tabs (a figure, a small bar chart and four rows with the app's status badges), labelled "Sample data", and a small AI Studio card overlapping its bottom-left corner. The sample names are made up; each total is the sum of its four rows, and a test checks it.
-- The AI Studio card is honest about the real product. B2BNEST's AI is AI Studio, whose first tool is the Business Advisor (`src/components/ai/AIBusinessAdvisor.tsx`): general advice for the person's industry and business stage. It does not read their own data. The card is titled "AI Studio" with a "Business Advisor" label. Each tab shows one of the advisor's quick questions ("How can I improve customer retention?", "How can I reduce operational costs?", "What growth strategies should I consider?") and a one-sentence general answer of at most 90 characters, under "Sample question and answer", with the footer "General advice. Does not read your data." An answer never mentions the sample rows, never claims to know the person's numbers and never offers to do anything; a test checks this.
-- The card is compact: 272px wide on desktop, 13px text, overlapping the panel's bottom padding by 24px (less than the padding, so it never covers a row). On phones it sits under the panel at full width.
-- Dark mode uses theme tokens only: the panel uses the secondary colour (a step lighter than the page) with a primary border at 45%, a soft primary ring and a dark shadow, so it stands out from the page; unselected tabs are inset and row dividers are lighter. The AI Studio card is the page colour with 40% primary mixed in, with light text and a primary border: deep blue, never a white block.
-- In the browser, when motion is allowed, it plays by itself: every 5.5 seconds the next tab opens, a thin line fills under the current tab, and the advisor's answer is typed out (screen readers get the whole answer at once). It pauses on hover and keyboard focus. Choosing a tab stops it.
-- On the server and under reduced motion it is still: the CRM tab and the whole question and answer. The prerender test checks this.
-- The tabs are real buttons: arrow keys, Home and End move between them, with a visible focus ring.
-- **Layered layout (from `lg` up):** a faint primary-tinted rounded backdrop behind everything, offset to the right; the panel tilted a few degrees in 3D (`rotateY(-5deg) rotateX(2deg)`, with perspective); a small invoice card over its top-right corner; a small projects card over its bottom-left corner; the AI Studio card over the bottom right; and a chip near the top that changes with the tab ("Quote sent", "Invoice paid", "Task done"). The chips are illustrations of sample product events, never AI actions.
-- The backdrop, satellites and chip are decoration: `aria-hidden`, `pointer-events-none`, nothing focusable, drawn in CSS only (no images). Their figures come from the panel's own sample data in `src/lib/heroPanel.ts`: the invoice card is the first Sent invoice on the Invoices tab, and the projects card shows the first two on-track projects with a share of tasks done. A test checks both.
-- The tilt and the slow float (9 seconds, 4px) run only under `motion-safe`, with no scroll parallax. Transforms do not change layout, so nothing shifts while loading. Below `lg` the layers are not drawn and the panel is flat, with the AI Studio card under it.
-- Hero height at 1280px and 1440px: 725px (light) / 727px (dark) with the #176 panel, 765px / 767px with the layered layout (the live site with the steps board from #177 was 484px).
+The hero uses no screenshots. It is one drawn board, **Hero panel** (`src/components/home/HeroPanel.tsx`, steps in `src/lib/heroPanel.ts`, the owner's final choice: "Option 1: four-step board"):
+- One card, "From first contact to paid" (16px, medium weight), at most 430px wide, on the right from `lg` and full width below the buttons on phones. Nothing sits on top of it: no pop-up, layers, tilt, floating chips or AI card.
+- Four rows, 8px apart, in the same words as How it works (`HOW_IT_WORKS`): Win the lead, Send the quote, Run the project and Get paid. Each row has a 34px icon tile (Users, FileText, Kanban, ReceiptText; the plain Receipt icon shows a dollar sign, so it is not used), the step title (15px) with "in CRM", "in Quotes", "in Projects" or "in Invoices" under it (13px, muted), and a status pill (12px): Done, Working or To do.
+- The working row has a 2px accent outline (`ring-2 ring-primary`, no layout change) and a solid accent icon tile.
+- No sample records: no names, amounts, dates, avatars or pictures, so it carries no "Sample data" label.
+- In the browser, when motion is allowed, it plays by itself from the still frame: each step goes To do, Working, Done (2 seconds working, 0.8 seconds done, so 2.8 seconds a step). When all four are done it holds for 3 seconds, then starts again. It pauses on hover and while it has keyboard focus (the board is focusable, with a focus ring).
+- On the server and under reduced motion it is a still frame: the first two done, the third working, the last to do. The prerender test checks this.
+- Theme tokens only (added in `src/index.css`): `--surface-elevated` for the card (white in light mode, 15% lightness in dark mode, 7 points lighter than the 8% page), `--surface-row` for the rows (one step off the card), `--border-strong` for the card border, and `--success-text` for the Done pill's text in light mode.
+- Measured contrast (light / dark): card against page 1.10 / 1.17 with its border against the page 1.52 / 2.35; row against card 1.07 / 1.18; title 14.44 / 14.68; step title against row 13.44 / 12.43; muted line against row 6.73 / 6.19; pills: Done 5.51 / 8.63, Working 4.66 / 8.97, To do 6.55 / 7.20.
+- Hero height at 1280px and 1440px: 484px before and after, in both themes.
 - The headline uses the same font as every other heading (Figtree, bold): 36px on phones and 44px (2.75rem) from 640px up, line height 1.25, so "Run your whole business from" fits one line on desktop. No extra font is loaded for it.
 
 ## Wide screens and the 404 page (feat/homepage-screenshots)

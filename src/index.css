@@ -40,6 +40,10 @@
     --focus-ring: 216 100% 75%;           /* #7FB2FF */
     --surface: 0 0% 100%;
     --surface-subtle: 214 32% 96%;
+    --surface-elevated: 0 0% 100%;        /* raised cards that must stand off the page (homepage hero board) */
+    --surface-row: 216 45% 97%;           /* blocks inside an elevated card, one step off it */
+    --border-strong: 218 26% 80%;         /* a border that stays visible on the page colour */
+    --success-text: 158 72% 24%;          /* success text on a tinted pill (4.5:1 or more) */
     --success: 158 64% 32%;
     --warning: 32 95% 34%;
     --info: 206 85% 42%;
@@ -98,6 +102,10 @@
     --input: 217 33% 22%;
     --surface: 222 45% 11%;
     --surface-subtle: 222 40% 13%;
+    --surface-elevated: 221 39% 15%;      /* 7 points lighter than the page, so the page never swallows it */
+    --surface-row: 219 33% 20%;           /* one step lighter again */
+    --border-strong: 217 30% 34%;
+    --success-text: 158 58% 72%;
     --success: 158 58% 48%;
     --warning: 38 92% 55%;
     --info: 206 90% 62%;

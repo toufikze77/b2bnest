@@ -1,4 +1,4 @@
-// The homepage hero: one H1, one action, a sample-data product panel, and no search, social or legal links (those live in
+// The homepage hero: one H1, one action, the four-step board, and no search, social or legal links (those live in
 // the footer, which keeps real /privacy and /terms links for Google's verification check).
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -35,15 +35,13 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(accent.className).toMatch(/text-primary/);
   });
 
-  it('shows the two chips (no UK-only wording) and the sample-data panel with CRM, Invoices and Projects tabs', () => {
+  it('shows the two chips (no UK-only wording) and the panel with the four steps from first contact to paid', () => {
     show();
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
-    const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
-    expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
-    expect(within(preview).getByText('Sample data')).toBeInTheDocument();
-    expect(within(preview).getByText('AI Studio')).toBeInTheDocument();
-    expect(within(preview).getByText('Business Advisor')).toBeInTheDocument();
+    const preview = screen.getByRole('group', { name: 'From first contact to paid, in one workspace' });
+    expect(within(preview).getAllByRole('listitem').map((li) => li.querySelector('[data-testid="hero-step-title"]')?.textContent)).toEqual(['Win the lead', 'Send the quote', 'Run the project', 'Get paid']);
+    expect(within(preview).queryByText(/sample/i)).toBeNull();
     expect(within(preview).queryByRole('img')).toBeNull();
   });
 

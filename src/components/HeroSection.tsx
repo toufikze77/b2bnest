@@ -8,8 +8,8 @@ import { HERO_H1_ACCENT, HERO_H1_LEAD, HERO_SUB, SIGN_UP_PATH, TRIAL_CTA, TRUST_
 // The homepage hero: one promise, one action. Privacy and Terms links live in the footer (real links, reachable without
 // signing in); the tool search lives on /business-tools. The ref lets the page show the mobile CTA bar once the hero
 // has scrolled out of view. The headline uses the site's own heading style (Figtree, bold), sized in line with the
-// page titles, with its last words on their own line in the brand blue; its text is still exactly HERO_H1. The right side is a sample-data product panel that
-// plays by itself in the browser (HeroPanel). Real screenshots live further down the page (feature tabs, gallery).
+// page titles, with its last words on their own line in the brand blue; its text is still exactly HERO_H1. The right side is one board of the four steps from
+// first contact to paid that plays by itself in the browser (HeroPanel). Real screenshots live further down the page.
 const HeroSection = forwardRef<HTMLElement>((_props, ref) => (
   <section ref={ref} aria-labelledby="home-hero" className="relative overflow-hidden px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:px-8">
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-primary/10 via-primary/5 to-transparent" />
@@ -37,7 +37,7 @@ const HeroSection = forwardRef<HTMLElement>((_props, ref) => (
         </ul>
       </div>
 
-      <HeroPanel className="min-w-0 lg:col-span-6" />
+      <HeroPanel className="min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:col-span-6 lg:justify-self-end" />
     </div>
   </section>
 ));
