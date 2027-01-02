@@ -12,7 +12,7 @@ No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Goo
 
 | # | Section | Notes |
 | --- | --- | --- |
-| 1 | Hero (`HeroSection.tsx`) | H1, sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", three trust chips. The right side is a layered sample-data preview: pipeline, invoice and project card. |
+| 1 | Hero (`HeroSection.tsx`) | H1 (serif display face, "one workspace." on its own line in italic blue), sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", trust chips. The right side is a sample-data product panel with CRM, Invoices and Projects tabs and a Nest AI card (`HeroPanel.tsx`). |
 | 2 | Replace strip | "Stop paying per user for five separate tools." and five category chips. |
 | 3 | Feature showcase | Radix tabs (arrow keys, Home and End) with six tabs. Each tab has a heading, three confirmed bullets and a sample-data preview. |
 | 4 | How it works | Four steps: lead, quote, project, paid invoice. |
@@ -149,10 +149,10 @@ slider value adds nothing.
 
 | File | Screen | Where it shows |
 |---|---|---|
-| `crm.webp` | CRM, Sales Pipeline tab | CRM tab; hero back card (high priority) |
-| `projects.webp` | Projects and tasks board | Projects and tasks tab; hero front card |
+| `crm.webp` | CRM, Sales Pipeline tab | CRM tab |
+| `projects.webp` | Projects and tasks board | Projects and tasks tab |
 | `quotes.webp` | Invoices & quotes, Quotes list | Quotes and invoices tab, first |
-| `invoices.webp` | Invoices & quotes, Invoices list | Quotes and invoices tab, second; hero middle card |
+| `invoices.webp` | Invoices & quotes, Invoices list | Quotes and invoices tab, second |
 
 - The owner supplied the files as WebP (2000 x 1667, no metadata). They are used byte for byte, not re-encoded, so the conversion script was not needed.
 - **Privacy gate:** passed. All four show the demo company "B2BNEST Demo Ltd" with made-up clients. There are no real people, emails, secrets, card or bank numbers, address bar, bookmarks or account banners.
@@ -160,16 +160,17 @@ slider value adds nothing.
 
 **Where each shot goes** (the rules are in `src/lib/productShots.ts` and tested in `src/components/home/productShots.test.tsx`):
 
-| File | Feature tab | Hero | "See it" gallery |
-|---|---|---|---|
-| `crm.png` | CRM | Back card, loaded first with high priority. Needs `invoices.png` too. | No |
-| `invoices.png` | Quotes and invoices, after `quotes.png` | Middle card. Needs `crm.png` too. | No |
-| `quotes.png` | Quotes and invoices, first | No | No |
-| `projects.png` | Projects and tasks | Front card, only when the hero uses real shots | No |
-| `team.png` | None | No | Yes, the only gallery shot |
+| File | Feature tab | "See it" gallery |
+|---|---|---|
+| `crm.png` | CRM | No |
+| `invoices.png` | Quotes and invoices, after `quotes.png` | No |
+| `quotes.png` | Quotes and invoices, first | No |
+| `projects.png` | Projects and tasks | No |
+| `team.png` | None | Yes, the only gallery shot |
+
+The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel** below).
 
 - **Tabs:** a tab with no real shot keeps its sample preview. A real shot never carries the "Sample data" label.
-- **Hero:** if only one of `crm.png` and `invoices.png` exists, the hero stays fully sample data. Without `projects.png`, the front card stays a separate sample-data card.
 - **Gallery:** it renders nothing when every shot is already used in a tab.
 
 **How to add one:**
@@ -192,11 +193,17 @@ slider value adds nothing.
 - Shots sit in a plain browser-style frame (`RealShot.tsx`): a border, a soft shadow and three window dots, with no fake address.
 - Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
 - In the tabs and the gallery, on phones and tablets a shot never shrinks below its `readableWidth` (800px for these full-screen desktop captures). The frame scrolls sideways instead, so the text stays readable. From the `lg` breakpoint up, it fits its column.
-- The hero shows one large shot with CRM, Invoices and Projects tabs (`HeroShots.tsx`, `HERO_TABS`). Only the CRM shot is in the prerendered HTML (eager, high priority); the other two load when their tab is chosen. Arrow keys, Home and End move between tabs.
-- The hero shows a crop of each shot (`hero` in `PRODUCT_SHOTS`: x, y and width in the image's own pixels, always 4:3), without the sidebar, so table text lands at about 11 to 12.5px. `wide` is used from 640px up (the column is 576px at every desktop width, because the content is capped at 1200px), `narrow` on phones. Keep `w` at or below frame width / 0.55 (about 1,040 on desktop, 650 on a phone); a test checks it.
-- Every real shot (hero, feature tabs, gallery) is a button. Click or Enter opens the whole screen at its natural width in a scrollable dialog with its caption; Escape or the close button closes it, and focus returns to the shot. An "Enlarge" hint shows on hover and keyboard focus. The dialog only exists while open, so it is never in the server HTML.
+- Every real shot (feature tabs, gallery) is a button. Click or Enter opens the whole screen at its natural width in a scrollable dialog with its caption; Escape or the close button closes it, and focus returns to the shot. An "Enlarge" hint shows on hover and keyboard focus. The dialog only exists while open, so it is never in the server HTML.
 
 **Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
+
+**Hero panel** (`src/components/home/HeroPanel.tsx`, sample data in `src/lib/heroPanel.ts`, chosen from four design options):
+- One card with CRM, Invoices and Projects tabs (a figure, a small bar chart and four rows with the app's status badges), labelled "Sample data", and a Nest AI card beside it. The sample names are made up; each total is the sum of its four rows, and a test checks it.
+- Nest AI lines are offers ("Want me to draft a follow-up?"), never claims that something was done.
+- In the browser, when motion is allowed, it plays by itself: every 5.5 seconds the next tab opens, a thin line fills under the current tab, and Nest AI types its line (screen readers get the whole line at once). It pauses on hover and keyboard focus. Choosing a tab stops it.
+- On the server and under reduced motion it is still: the CRM tab and the whole Nest AI line. The prerender test checks this.
+- The tabs are real buttons: arrow keys, Home and End move between them, with a visible focus ring.
+- The headline font (DM Serif Display) loads from Google Fonts with Figtree in `index.html`; the CSP already allows it.
 
 ## Wide screens and the 404 page (feat/homepage-screenshots)
 

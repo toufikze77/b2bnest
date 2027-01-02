@@ -20,6 +20,8 @@ export default {
 		extend: {
 			fontFamily: {
 				sans: ['Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+				// The homepage headline only (HeroSection). Loaded in index.html with Figtree.
+				display: ['"DM Serif Display"', 'Georgia', '"Times New Roman"', 'serif'],
 			},
 			// Option B type scale: page title 30 bold, card heading 18 bold, body 14.5, small 12.5.
 			fontSize: {
@@ -139,11 +141,18 @@ export default {
 					to: {
 						height: '0'
 					}
-				}
+				},
+				// Homepage hero panel (src/components/home/HeroPanel.tsx). Used only under motion-safe.
+				'hero-progress': { from: { transform: 'scaleX(0)' }, to: { transform: 'scaleX(1)' } },
+				'hero-float': { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-6px)' } },
+				'hero-caret': { '50%': { opacity: '0' } }
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
-				'accordion-up': 'accordion-up 0.2s ease-out'
+				'accordion-up': 'accordion-up 0.2s ease-out',
+				'hero-progress': 'hero-progress 5.5s linear forwards',
+				'hero-float': 'hero-float 6s ease-in-out infinite',
+				'hero-caret': 'hero-caret 1s steps(1) infinite'
 			}
 		}
 	},

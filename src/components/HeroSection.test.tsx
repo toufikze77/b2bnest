@@ -1,11 +1,11 @@
-// The homepage hero: one H1, one action, a sample-data preview, and no search, social or legal links (those live in
+// The homepage hero: one H1, one action, a sample-data product panel, and no search, social or legal links (those live in
 // the footer, which keeps real /privacy and /terms links for Google's verification check).
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import HeroSection from './HeroSection';
 import { PLANS } from '@/lib/plans';
-import { HERO_H1, HERO_SUB } from '@/lib/homepage';
+import { HERO_H1, HERO_H1_ACCENT, HERO_SUB } from '@/lib/homepage';
 
 const solo = PLANS.find((p) => p.id === 'starter')!;
 const show = () => render(<MemoryRouter><HeroSection /></MemoryRouter>);
@@ -21,21 +21,25 @@ describe('HeroSection (homepage, signed out)', () => {
     expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing');
   });
 
-  it('shows the two chips (no UK-only wording) and the real CRM screen with Invoices and Projects tabs, never labelled sample data', () => {
+  it('sets the headline in the serif display face, with its last words on their own line in italic blue', () => {
+    show();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.className).toMatch(/font-display/);
+    const accent = within(h1).getByText(HERO_H1_ACCENT);
+    expect(accent.tagName).toBe('SPAN');
+    expect(accent.className).toMatch(/\bblock\b/);
+    expect(accent.className).toMatch(/\bitalic\b/);
+    expect(accent.className).toMatch(/text-primary/);
+  });
+
+  it('shows the two chips (no UK-only wording) and the sample-data panel with CRM, Invoices and Projects tabs', () => {
     show();
     const chips = within(screen.getByRole('list', { name: 'At a glance' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(chips).toEqual(['No card needed', 'Invoices with tax built in']);
-    // crm, invoices and projects are all in PRODUCT_SHOTS (src/lib/productShots.ts): one large shot with a tab each.
-    const preview = screen.getByRole('group', { name: 'Product preview' });
-    expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
-    expect(within(preview).getAllByRole('img').map((i) => i.getAttribute('src'))).toEqual(['/screenshots/crm.webp']);
-    expect(within(preview).queryByText('Sample data')).toBeNull();
-  });
-
-  it('without the real shots, the layered preview is drawn and every card says sample data', () => {
-    render(<MemoryRouter><HeroSection shots={[]} /></MemoryRouter>);
     const preview = screen.getByRole('group', { name: 'Product preview with sample data' });
-    expect(within(preview).getAllByText('Sample data').length).toBe(3);
+    expect(within(preview).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
+    expect(within(preview).getByText('Sample data')).toBeInTheDocument();
+    expect(within(preview).getByText('Nest AI')).toBeInTheDocument();
     expect(within(preview).queryByRole('img')).toBeNull();
   });
 
