@@ -1,9 +1,9 @@
-// The homepage hero's product panel (option B): tabs with sample data, a small AI Studio card, and motion only in the browser
-// when the visitor allows it.
+// The homepage hero's product panel (option B, layered layout): tabs with sample data, a small AI Studio card, decorative
+// layers around them, and motion only in the browser when the visitor allows it.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HeroPanel from './HeroPanel';
-import { HERO_TABS } from '@/lib/heroPanel';
+import { HERO_CHIPS, HERO_SATELLITE_INVOICE, HERO_SATELLITE_PROJECTS, HERO_TABS } from '@/lib/heroPanel';
 
 const realMatchMedia = window.matchMedia;
 /** Pretend the visitor asked for reduced motion (the test setup matches no media query). */
@@ -147,11 +147,13 @@ describe('HeroPanel', () => {
     }
   });
 
-  it('the AI Studio card is compact (272px on desktop, one-line footer) and overlaps the panel only at the bottom', () => {
+  it('the AI Studio card is compact (260px at lg, 272px from xl, one-line footer) and overlaps the panel only at the bottom right', () => {
     render(<HeroPanel />);
-    expect(studio().className).toMatch(/lg:w-\[272px\]/);
+    expect(studio().className).toMatch(/lg:w-\[260px\]/);
+    expect(studio().className).toMatch(/xl:w-\[272px\]/);
+    expect(studio().className).toMatch(/lg:ml-auto/);
     expect(studio().className).toMatch(/\bp-3\b/);
-    expect(studio().className).toMatch(/lg:-mt-6/); // less than the panel's lg:pb-10, so it never reaches the rows
+    expect(studio().className).toMatch(/lg:-mt-8/); // less than the panel's lg:pb-10, so it never reaches the rows
     expect(screen.getByTestId('hero-ai-studio-note').className).toMatch(/whitespace-nowrap/);
   });
 
@@ -163,5 +165,72 @@ describe('HeroPanel', () => {
     expect(studio().className).toMatch(/dark:bg-\[color-mix\(in_hsl,hsl\(var\(--background\)\),hsl\(var\(--primary\)\)/);
     expect(studio().className).toMatch(/dark:text-foreground/);
     for (const el of [card, studio()]) expect(el.className).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+
+  const LAYERS = ['hero-backdrop', 'hero-chip-layer', 'hero-satellite-invoice', 'hero-satellite-projects'];
+
+  it('the decorative layers are aria-hidden, hold nothing focusable and ignore the pointer', () => {
+    render(<HeroPanel />);
+    for (const id of LAYERS) {
+      const el = screen.getByTestId(id);
+      expect(el, id).toHaveAttribute('aria-hidden', 'true');
+      expect(el.className, id).toMatch(/pointer-events-none/);
+      expect(el.querySelectorAll('a, button, input, select, textarea, [tabindex]'), id).toHaveLength(0);
+    }
+    // Screen readers still get the panel: the tabs and rows are outside the layers.
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+  });
+
+  it('the satellites show the same sample data as the panel: a Sent invoice from the Invoices tab and two projects from the Projects tab', () => {
+    render(<HeroPanel />);
+    const invoiceRow = HERO_TABS[1].rows.find((r) => r.name === `${HERO_SATELLITE_INVOICE.number} ${HERO_SATELLITE_INVOICE.client}`);
+    expect(invoiceRow).toBeDefined();
+    expect(invoiceRow!.meta).toBe(HERO_SATELLITE_INVOICE.amount);
+    expect(invoiceRow!.status).toBe(HERO_SATELLITE_INVOICE.status);
+    const inv = screen.getByTestId('hero-satellite-invoice');
+    for (const t of [HERO_SATELLITE_INVOICE.number, HERO_SATELLITE_INVOICE.client, HERO_SATELLITE_INVOICE.amount, HERO_SATELLITE_INVOICE.status]) expect(inv).toHaveTextContent(t);
+
+    expect(HERO_SATELLITE_PROJECTS).toHaveLength(2);
+    const projectNames = HERO_TABS[2].rows.map((r) => r.name);
+    const proj = screen.getByTestId('hero-satellite-projects');
+    for (const p of HERO_SATELLITE_PROJECTS) {
+      expect(projectNames).toContain(p.name);
+      expect(p.progress).toBeGreaterThan(0);
+      expect(p.progress).toBeLessThanOrEqual(100);
+      expect(proj).toHaveTextContent(`${p.name}${p.progress}%`);
+    }
+  });
+
+  it('the floating chip names a sample product event and changes with the tab', () => {
+    render(<HeroPanel />);
+    expect(screen.getByTestId('hero-chip')).toHaveTextContent(HERO_CHIPS.crm);
+    fireEvent.click(tab('Invoices'));
+    expect(screen.getByTestId('hero-chip')).toHaveTextContent(HERO_CHIPS.invoices);
+    fireEvent.click(tab('Projects'));
+    expect(screen.getByTestId('hero-chip')).toHaveTextContent(HERO_CHIPS.projects);
+    expect(Object.values(HERO_CHIPS)).toEqual(['Quote sent', 'Invoice paid', 'Task done']);
+  });
+
+  it('tilt and float run only when motion is allowed; the layers and tilt exist only from lg up', () => {
+    render(<HeroPanel />);
+    const main = screen.getByTestId('hero-main-card');
+    // The tilt is behind motion-safe and lg: reduced motion and phones get a flat panel.
+    expect(main.className).toMatch(/lg:motion-safe:\[transform:rotateY\(-5deg\)_rotateX\(2deg\)\]/);
+    expect(main.className).not.toMatch(/(^|\s)(lg:)?\[transform:/);
+    for (const id of ['hero-satellite-invoice', 'hero-satellite-projects']) {
+      const cls = screen.getByTestId(id).className;
+      expect(cls, id).toMatch(/motion-safe:animate-hero-drift/);
+      expect(cls, id).not.toMatch(/(^|\s)animate-/);
+    }
+    expect(screen.getByTestId('hero-chip').className).toMatch(/motion-safe:animate-hero-chip/);
+    for (const id of LAYERS) expect(screen.getByTestId(id).className, id).toMatch(/\bhidden\b.*\blg:block\b/);
+  });
+
+  it('under reduced motion nothing in the layers moves over time and the CRM chip stays', () => {
+    vi.useFakeTimers();
+    reduceMotion();
+    render(<HeroPanel />);
+    act(() => { vi.advanceTimersByTime(20000); });
+    expect(screen.getByTestId('hero-chip')).toHaveTextContent(HERO_CHIPS.crm);
   });
 });

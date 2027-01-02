@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { StatusBadge } from '@/components/data/StatusBadge';
 import { SampleLabel } from '@/components/home/Previews';
 import { cn } from '@/lib/utils';
-import { HERO_TABS } from '@/lib/heroPanel';
+import { HERO_CHIPS, HERO_SATELLITE_INVOICE, HERO_SATELLITE_PROJECTS, HERO_TABS } from '@/lib/heroPanel';
 
 const TYPE_MS = 28;
 
@@ -23,7 +23,16 @@ const TYPE_MS = 28;
  * the current tab) and the advisor's answer is typed out. It pauses while hovered or while anything in it has keyboard
  * focus. Choosing a tab stops it for good. On the server, and for visitors who ask for reduced motion, it is still:
  * the CRM tab and the whole question and answer, so the prerendered HTML is complete and stable.
+ *
+ * Layered layout (from `lg` up): a faint primary-tinted backdrop behind everything, the panel gently tilted in 3D, a
+ * small invoice card over its top-right corner, a small projects card over its bottom-left corner, the AI Studio card
+ * over the bottom-right, and a floating chip near the top that changes with the tab. The backdrop, satellites and chip
+ * are decoration: aria-hidden, nothing in them can be focused, drawn in CSS only, and their figures come from the
+ * panel's own sample data (src/lib/heroPanel.ts). The tilt and the slow float run only when motion is allowed; below
+ * `lg` the layers are not drawn, so phones get the panel with the AI Studio card under it.
  */
+const SATELLITE = 'rounded-xl border border-border bg-card p-3 text-foreground shadow-lg shadow-primary/10 dark:border-primary/45 dark:bg-secondary dark:shadow-black/50';
+
 const HeroPanel = ({ className }: { className?: string }) => {
   const [active, setActive] = useState(0);
   const [motion, setMotion] = useState(false);
@@ -75,7 +84,28 @@ const HeroPanel = ({ className }: { className?: string }) => {
       onFocus={() => setHeld(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false); }}
     >
-      <Card className="overflow-hidden rounded-xl border-border bg-card p-5 shadow-xl shadow-primary/5 sm:p-6 lg:ml-10 lg:pb-10 dark:border-primary/45 dark:bg-secondary dark:shadow-2xl dark:shadow-black/50 dark:ring-1 dark:ring-primary/15">
+      <div aria-hidden="true" data-testid="hero-backdrop" className="pointer-events-none absolute -right-3 bottom-10 left-16 top-6 hidden rounded-[2rem] bg-primary/10 lg:block dark:border dark:border-primary/25 dark:bg-primary/10" />
+
+      <div aria-hidden="true" data-testid="hero-chip-layer" className="pointer-events-none absolute left-14 top-3 z-20 hidden lg:block">
+        <span key={tab.id} data-testid="hero-chip" className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-md shadow-primary/10 motion-safe:animate-hero-chip dark:border-primary/45 dark:bg-secondary dark:shadow-black/40">
+          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" /></span>
+          {HERO_CHIPS[tab.id]}
+        </span>
+      </div>
+
+      <div aria-hidden="true" data-testid="hero-satellite-invoice" className={cn(SATELLITE, 'pointer-events-none absolute -top-4 right-0 z-20 hidden w-48 p-2.5 lg:block xl:w-52 motion-safe:animate-hero-drift')}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:text-foreground/75">Invoice {HERO_SATELLITE_INVOICE.number}</span>
+          <StatusBadge value={HERO_SATELLITE_INVOICE.status} tone={HERO_SATELLITE_INVOICE.tone} />
+        </div>
+        <div className="mt-1.5 flex items-baseline justify-between gap-2">
+          <span className="truncate text-sm font-semibold">{HERO_SATELLITE_INVOICE.client}</span>
+          <span className="text-sm font-extrabold tabular-nums">{HERO_SATELLITE_INVOICE.amount}</span>
+        </div>
+      </div>
+
+      <div className="lg:pt-12 lg:[perspective:1600px]">
+      <Card data-testid="hero-main-card" className="overflow-hidden rounded-xl border-border bg-card p-5 shadow-xl shadow-primary/5 sm:p-6 lg:ml-10 lg:mr-6 lg:pb-10 lg:motion-safe:[transform:rotateY(-5deg)_rotateX(2deg)] lg:motion-safe:[transform-origin:60%_50%] dark:border-primary/45 dark:bg-secondary dark:shadow-2xl dark:shadow-black/50 dark:ring-1 dark:ring-primary/15">
         <div className="flex items-center justify-between gap-3">
           <div role="tablist" aria-label="Product screens" className="flex gap-1.5">
             {HERO_TABS.map((t, i) => (
@@ -135,10 +165,28 @@ const HeroPanel = ({ className }: { className?: string }) => {
           </ul>
         </div>
       </Card>
+      </div>
+
+      <div aria-hidden="true" data-testid="hero-satellite-projects" className={cn(SATELLITE, 'pointer-events-none absolute bottom-16 left-0 z-20 hidden w-44 lg:block xl:w-52 motion-safe:animate-hero-drift [animation-delay:-4.5s]')}>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:text-foreground/75">Projects</span>
+        <ul className="mt-1.5 space-y-2">
+          {HERO_SATELLITE_PROJECTS.map((p) => (
+            <li key={p.name}>
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                <span className="truncate">{p.name}</span>
+                <span className="tabular-nums text-muted-foreground dark:text-foreground/75">{p.progress}%</span>
+              </div>
+              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted dark:bg-background/60">
+                <span className="block h-1.5 rounded-full bg-primary" style={{ width: `${p.progress}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div
         data-testid="hero-ai-studio"
-        className="relative z-10 mt-3 rounded-xl bg-foreground p-3 text-background shadow-xl lg:-mt-6 lg:w-[272px] motion-safe:lg:animate-hero-float dark:border dark:border-primary/60 dark:bg-[color-mix(in_hsl,hsl(var(--background)),hsl(var(--primary))_40%)] dark:text-foreground dark:shadow-black/40"
+        className="relative z-30 mt-3 rounded-xl bg-foreground p-3 text-background shadow-xl lg:-mt-8 lg:ml-auto lg:w-[260px] xl:w-[272px] motion-safe:lg:animate-hero-float dark:border dark:border-primary/60 dark:bg-[color-mix(in_hsl,hsl(var(--background)),hsl(var(--primary))_40%)] dark:text-foreground dark:shadow-black/40"
       >
         <p className="flex items-center gap-2 text-[13px] font-semibold leading-none">
           <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-primary text-primary-foreground">

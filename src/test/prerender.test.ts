@@ -87,6 +87,12 @@ describe('prerendered pages', () => {
     expect(text).toContain('Sample data');
     // Still on the server: no progress line, no screenshot, no dialog.
     expect(hero).not.toMatch(/data-testid="hero-progress"/);
+    // Decorative layers may be in the HTML but are aria-hidden, and their text matches the panel's sample data.
+    for (const id of ['hero-backdrop', 'hero-chip-layer', 'hero-satellite-invoice', 'hero-satellite-projects']) {
+      expect(hero).toMatch(new RegExp(`aria-hidden="true"[^>]*data-testid="${id}"|data-testid="${id}"[^>]*aria-hidden="true"`));
+    }
+    expect(text).toContain('Quote sent'); // the CRM tab's chip, still on the server
+    expect(text).not.toMatch(/Nest AI/);
     expect(hero).not.toMatch(/<img /);
     expect(html).not.toMatch(/role="dialog"/);
   });

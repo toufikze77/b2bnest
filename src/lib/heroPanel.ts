@@ -8,7 +8,7 @@ export interface HeroTab {
   value: string;
   /** Heights of the little bar chart, in px (decorative). */
   bars: number[];
-  rows: { name: string; meta: string; status: string; tone: HeroTone }[];
+  rows: { name: string; meta: string; status: string; tone: HeroTone; /** Projects tab only: share of tasks done, for the hero's decorative progress card. */ progress?: number }[];
   /**
    * A sample question for the Business Advisor in AI Studio and a one-sentence general answer (at most about 90
    * characters). The advisor gives general advice for the person's industry and business stage: it does not read
@@ -52,10 +52,10 @@ export const HERO_TABS: HeroTab[] = [
   {
     id: 'projects', label: 'Projects', metric: 'Open tasks', value: '34 tasks', bars: [20, 26, 34, 30, 40, 44],
     rows: [
-      { name: 'Website rebuild', meta: '12 tasks', status: 'On track', tone: 'success' },
-      { name: 'Q1 campaign', meta: '8 tasks', status: 'At risk', tone: 'danger' },
-      { name: 'Onboarding', meta: '5 tasks', status: 'Review', tone: 'warning' },
-      { name: 'Brand refresh', meta: '9 tasks', status: 'On track', tone: 'success' },
+      { name: 'Website rebuild', meta: '12 tasks', status: 'On track', tone: 'success', progress: 65 },
+      { name: 'Q1 campaign', meta: '8 tasks', status: 'At risk', tone: 'danger', progress: 30 },
+      { name: 'Onboarding', meta: '5 tasks', status: 'Review', tone: 'warning', progress: 80 },
+      { name: 'Brand refresh', meta: '9 tasks', status: 'On track', tone: 'success', progress: 45 },
     ],
     advisor: {
       question: 'What growth strategies should I consider?',
@@ -66,3 +66,31 @@ export const HERO_TABS: HeroTab[] = [
 
 /** Time per tab while it plays by itself. Must match the `hero-progress` animation in tailwind.config.ts. */
 export const HERO_TAB_MS = 5500;
+
+const tabById = (id: HeroTab['id']) => HERO_TABS.find((t) => t.id === id)!;
+
+/**
+ * Decorative layers around the panel (aria-hidden). Every figure comes from the tabs above, so the layers can never
+ * show a name or amount the panel does not.
+ */
+const sentInvoice = tabById('invoices').rows.find((r) => r.status === 'Sent')!;
+export const HERO_SATELLITE_INVOICE = {
+  number: sentInvoice.name.split(' ')[0],
+  client: sentInvoice.name.slice(sentInvoice.name.indexOf(' ') + 1),
+  amount: sentInvoice.meta,
+  status: sentInvoice.status,
+  tone: sentInvoice.tone,
+};
+
+/** The first two projects that are on track, with their share of tasks done. */
+export const HERO_SATELLITE_PROJECTS = tabById('projects').rows
+  .filter((r) => r.status === 'On track' && typeof r.progress === 'number')
+  .slice(0, 2)
+  .map((r) => ({ name: r.name, progress: r.progress as number }));
+
+/** A short product event per tab, shown as a floating chip. Illustrations of sample events, never AI actions. */
+export const HERO_CHIPS: Record<HeroTab['id'], string> = {
+  crm: 'Quote sent',
+  invoices: 'Invoice paid',
+  projects: 'Task done',
+};
