@@ -11,11 +11,11 @@ const LAST = HERO_STEPS.length - 1;
 
 const ICONS: Record<HeroIcon, LucideIcon> = { users: Users, file: FileText, kanban: Kanban, receipt: ReceiptText };
 
-/** Pill text and tone per status. Tinted backgrounds with dark text in light mode and light text in dark mode. */
+/** Pill text and tone per status, in the board's own colours so each pill reads on the inverted card. */
 const PILLS: Record<Status, { label: string; tone: 'success' | 'accent' | 'neutral'; className: string }> = {
-  done: { label: 'Done', tone: 'success', className: 'border-success/40 bg-success/10 text-success-text dark:bg-success/20 dark:text-foreground' },
-  working: { label: 'Working', tone: 'accent', className: 'border-primary bg-primary text-primary-foreground dark:border-primary/70 dark:bg-primary/25 dark:text-foreground' },
-  todo: { label: 'To do', tone: 'neutral', className: 'border-border-strong bg-background text-muted-foreground dark:bg-background/40' },
+  done: { label: 'Done', tone: 'success', className: 'border-board-success/50 bg-board-success/15 text-board-success' },
+  working: { label: 'Working', tone: 'accent', className: 'border-primary bg-primary text-primary-foreground' },
+  todo: { label: 'To do', tone: 'neutral', className: 'border-board-border bg-transparent text-board-muted' },
 };
 
 /**
@@ -28,8 +28,8 @@ const PILLS: Record<Status, { label: string; tone: 'success' | 'accent' | 'neutr
  * On the server, and for visitors who ask for reduced motion, it is a still frame: two steps done, the third working,
  * the last to do.
  *
- * The card uses the elevated surface and a strong border, and each row is one step lighter again, so in dark mode the
- * page never swallows the board.
+ * Colours are inverted against the page with the `board` tokens: dark navy with light text in light mode, near white
+ * with dark text in dark mode. Rows sit one step off the card.
  */
 const HeroPanel = ({ className }: { className?: string }) => {
   const [motion, setMotion] = useState(false);
@@ -75,8 +75,8 @@ const HeroPanel = ({ className }: { className?: string }) => {
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <Card className="rounded-2xl border-border-strong bg-surface-elevated px-5 py-4 text-foreground shadow-lg shadow-primary/10 dark:shadow-black/40">
-        <p data-testid="hero-board-title" className="text-base font-medium leading-6 text-foreground">From first contact to paid</p>
+      <Card className="rounded-2xl border-board bg-board px-5 py-4 text-board-foreground shadow-lg shadow-primary/10 dark:shadow-black/40">
+        <p data-testid="hero-board-title" className="text-base font-medium leading-6 text-board-foreground">From first contact to paid</p>
         <ol aria-label="Steps" className="mt-2.5 space-y-2">
           {HERO_STEPS.map((s, i) => {
             const status = statusOf(i);
@@ -89,8 +89,8 @@ const HeroPanel = ({ className }: { className?: string }) => {
                 data-testid="hero-step"
                 data-status={status}
                 className={cn(
-                  'flex items-center gap-3 rounded-xl border bg-surface-row px-3 py-2',
-                  active ? 'border-transparent ring-2 ring-primary' : 'border-border dark:border-transparent',
+                  'flex items-center gap-3 rounded-xl border bg-board-row px-3 py-2',
+                  active ? 'border-transparent ring-2 ring-primary' : 'border-transparent',
                 )}
               >
                 <span
@@ -98,14 +98,14 @@ const HeroPanel = ({ className }: { className?: string }) => {
                   data-testid="hero-step-icon"
                   className={cn(
                     'flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px]',
-                    active ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary dark:bg-primary/15',
+                    active ? 'bg-primary text-primary-foreground' : 'bg-board-accent/15 text-board-accent',
                   )}
                 >
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span data-testid="hero-step-title" className="block truncate text-[15px] font-medium leading-5 text-foreground">{s.title}</span>
-                  <span data-testid="hero-step-where" className="block truncate text-[13px] leading-[18px] text-muted-foreground">in {s.where}</span>
+                  <span data-testid="hero-step-title" className="block truncate text-[15px] font-medium leading-5 text-board-foreground">{s.title}</span>
+                  <span data-testid="hero-step-where" className="block truncate text-[13px] leading-[18px] text-board-muted">in {s.where}</span>
                 </span>
                 <StatusBadge value={pill.label} tone={pill.tone} className={cn('shrink-0 text-xs', pill.className)} />
               </li>

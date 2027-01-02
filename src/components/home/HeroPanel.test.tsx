@@ -109,18 +109,22 @@ describe('HeroPanel', () => {
     expect(statuses()).toEqual(['done', 'done', 'done', 'todo']);
   });
 
-  it('uses theme tokens only: an elevated card with a strong border, rows one step lighter, tinted pills, text no smaller than 12px', () => {
+  it('uses the inverted board tokens only: card and rows in board colours with board text, tinted pills, text no smaller than 12px', () => {
     reduceMotion();
     const { container } = render(<HeroPanel />);
     const card = board().firstElementChild as HTMLElement;
-    expect(card.className).toMatch(/\bbg-surface-elevated\b/);
-    expect(card.className).toMatch(/\bborder-border-strong\b/);
-    for (const li of rows()) expect(li.className).toMatch(/\bbg-surface-row\b/);
+    expect(card.className).toMatch(/\bbg-board\b(?!-)/);
+    expect(card.className).toMatch(/\btext-board-foreground\b/);
+    expect(card.className).not.toMatch(/\bbg-card\b|\bbg-background\b/);
+    for (const li of rows()) expect(li.className).toMatch(/\bbg-board-row\b/);
+    for (const e of screen.getAllByTestId('hero-step-title')) expect(e.className).toMatch(/\btext-board-foreground\b/);
+    for (const e of screen.getAllByTestId('hero-step-where')) expect(e.className).toMatch(/\btext-board-muted\b/);
     const [done, , working, todo] = rows().map((li) => li.querySelector('span.rounded-full')!.className);
-    expect(done).toMatch(/bg-success\/10/);
-    expect(done).toMatch(/text-success-text/);
-    expect(working).toMatch(/dark:bg-primary\/25/);
-    expect(todo).toMatch(/text-muted-foreground/);
+    expect(done).toMatch(/bg-board-success\/15/);
+    expect(done).toMatch(/\btext-board-success\b/);
+    expect(working).toMatch(/\bbg-primary\b/);
+    expect(working).toMatch(/\btext-primary-foreground\b/);
+    expect(todo).toMatch(/\btext-board-muted\b/);
     expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i);
     // Sizes: title 16px, step 15px, muted line 13px, pills 12px; nothing smaller.
     expect(container.innerHTML.match(/text-\[(\d+)px\]/g)?.map((m) => Number(m.match(/\d+/)![0])).every((n) => n >= 13)).toBe(true);
