@@ -20,8 +20,6 @@ export default {
 		extend: {
 			fontFamily: {
 				sans: ['Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
-				// The homepage headline only (HeroSection). Loaded in index.html with Figtree.
-				display: ['"DM Serif Display"', 'Georgia', '"Times New Roman"', 'serif'],
 			},
 			// Option B type scale: page title 30 bold, card heading 18 bold, body 14.5, small 12.5.
 			fontSize: {

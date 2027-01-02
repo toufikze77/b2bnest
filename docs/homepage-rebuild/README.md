@@ -12,7 +12,7 @@ No Supabase SQL, Edge Function, Stripe code, plan constant, pricing logic or Goo
 
 | # | Section | Notes |
 | --- | --- | --- |
-| 1 | Hero (`HeroSection.tsx`) | H1 (serif display face, "one workspace." on its own line in italic blue), sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", trust chips. The right side is a sample-data product panel with CRM, Invoices and Projects tabs and a Nest AI card (`HeroPanel.tsx`). |
+| 1 | Hero (`HeroSection.tsx`) | H1 (the site's heading style: Figtree bold, "one workspace." on its own line in blue), sub line, "Start 14-day free trial" (`/auth?mode=signup`), "See pricing", trust chips. The right side is a sample-data product panel with CRM, Invoices and Projects tabs and an AI Business Advisor card with a sample question and answer (`HeroPanel.tsx`). |
 | 2 | Replace strip | "Stop paying per user for five separate tools." and five category chips. |
 | 3 | Feature showcase | Radix tabs (arrow keys, Home and End) with six tabs. Each tab has a heading, three confirmed bullets and a sample-data preview. |
 | 4 | How it works | Four steps: lead, quote, project, paid invoice. |
@@ -198,12 +198,12 @@ The hero uses no screenshots: it is a drawn sample-data panel (see **Hero panel*
 **Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
 
 **Hero panel** (`src/components/home/HeroPanel.tsx`, sample data in `src/lib/heroPanel.ts`, chosen from four design options):
-- One card with CRM, Invoices and Projects tabs (a figure, a small bar chart and four rows with the app's status badges), labelled "Sample data", and a Nest AI card beside it. The sample names are made up; each total is the sum of its four rows, and a test checks it.
-- Nest AI lines are offers ("Want me to draft a follow-up?"), never claims that something was done.
-- In the browser, when motion is allowed, it plays by itself: every 5.5 seconds the next tab opens, a thin line fills under the current tab, and Nest AI types its line (screen readers get the whole line at once). It pauses on hover and keyboard focus. Choosing a tab stops it.
-- On the server and under reduced motion it is still: the CRM tab and the whole Nest AI line. The prerender test checks this.
+- One card with CRM, Invoices and Projects tabs (a figure, a small bar chart and four rows with the app's status badges), labelled "Sample data", and an AI Business Advisor card beside it. The sample names are made up; each total is the sum of its four rows, and a test checks it.
+- The advisor card is honest about the real product. B2BNEST's AI is the AI Business Advisor in AI Studio (`src/components/ai/AIBusinessAdvisor.tsx`): general advice for the person's industry and business stage. It does not read their own data. So each tab shows one of the advisor's quick questions ("How can I improve customer retention?", "How can I reduce operational costs?", "What growth strategies should I consider?") and a two-sentence general answer. The card is labelled "Sample question and answer" and says "General advice for your industry and stage. It does not read your own data." An answer never mentions the sample rows, never claims to know the person's numbers and never offers to do anything; a test checks this.
+- In the browser, when motion is allowed, it plays by itself: every 5.5 seconds the next tab opens, a thin line fills under the current tab, and the advisor's answer is typed out (screen readers get the whole answer at once). It pauses on hover and keyboard focus. Choosing a tab stops it.
+- On the server and under reduced motion it is still: the CRM tab and the whole question and answer. The prerender test checks this.
 - The tabs are real buttons: arrow keys, Home and End move between them, with a visible focus ring.
-- The headline font (DM Serif Display) loads from Google Fonts with Figtree in `index.html`; the CSP already allows it.
+- The headline uses the same font as every other heading (Figtree, bold): 36px on phones and 44px (2.75rem) from 640px up, line height 1.25, so "Run your whole business from" fits one line on desktop. No extra font is loaded for it.
 
 ## Wide screens and the 404 page (feat/homepage-screenshots)
 

@@ -9,12 +9,15 @@ import { HERO_TABS } from '@/lib/heroPanel';
 const TYPE_MS = 28;
 
 /**
- * The homepage hero's product panel: one card with CRM, Invoices and Projects tabs, and a Nest AI card beside it.
+ * The homepage hero's product panel: one card with CRM, Invoices and Projects tabs, and an AI Business Advisor card
+ * beside it. The advisor card shows a sample question and a general answer, labelled as such: the real advisor
+ * (AI Studio, AIBusinessAdvisor.tsx) gives general advice for the person's industry and stage and does not read their
+ * own data, so the card never suggests that it does.
  *
  * In the browser, when motion is allowed, it plays by itself: every 5.5 s the next tab opens (a thin line fills under
- * the current tab) and Nest AI types its line. It pauses while hovered or while anything in it has keyboard focus.
- * Choosing a tab stops it for good. On the server, and for visitors who ask for reduced motion, it is still: the CRM
- * tab and the whole Nest AI line, so the prerendered HTML is complete and stable.
+ * the current tab) and the advisor's answer is typed out. It pauses while hovered or while anything in it has keyboard
+ * focus. Choosing a tab stops it for good. On the server, and for visitors who ask for reduced motion, it is still:
+ * the CRM tab and the whole question and answer, so the prerendered HTML is complete and stable.
  */
 const HeroPanel = ({ className }: { className?: string }) => {
   const [active, setActive] = useState(0);
@@ -24,6 +27,7 @@ const HeroPanel = ({ className }: { className?: string }) => {
   const [chars, setChars] = useState(Number.POSITIVE_INFINITY);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const tab = HERO_TABS[active];
+  const { question, answer } = tab.advisor;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -36,13 +40,13 @@ const HeroPanel = ({ className }: { className?: string }) => {
 
   const autoplay = motion && !chosen;
 
-  // Nest AI types its line each time the tab changes while playing; otherwise the whole line shows at once.
+  // The advisor's answer is typed out each time the tab changes while playing; otherwise it shows in full at once.
   useEffect(() => {
     if (!autoplay) { setChars(Number.POSITIVE_INFINITY); return; }
     setChars(0);
-    const id = window.setInterval(() => setChars((c) => (c >= tab.ai.length ? c : c + 1)), TYPE_MS);
+    const id = window.setInterval(() => setChars((c) => (c >= answer.length ? c : c + 1)), TYPE_MS);
     return () => window.clearInterval(id);
-  }, [autoplay, tab.ai]);
+  }, [autoplay, answer]);
 
   const choose = (i: number) => { setChosen(true); setActive(i); };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -54,11 +58,11 @@ const HeroPanel = ({ className }: { className?: string }) => {
     buttons.current[next]?.focus();
   };
 
-  const typing = autoplay && chars < tab.ai.length;
+  const typing = autoplay && chars < answer.length;
 
   return (
     <div
-      className={cn('relative lg:pb-20', className)}
+      className={cn('relative', className)}
       role="group"
       aria-label="Product preview with sample data"
       onMouseEnter={() => setHeld(true)}
@@ -66,7 +70,7 @@ const HeroPanel = ({ className }: { className?: string }) => {
       onFocus={() => setHeld(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(false); }}
     >
-      <Card className="overflow-hidden rounded-xl border-border bg-card p-5 shadow-xl shadow-primary/5 sm:p-6 lg:ml-10 lg:pb-9">
+      <Card className="overflow-hidden rounded-xl border-border bg-card p-5 shadow-xl shadow-primary/5 sm:p-6 lg:ml-10 lg:pb-10">
         <div className="flex items-center justify-between gap-3">
           <div role="tablist" aria-label="Product screens" className="flex gap-1.5">
             {HERO_TABS.map((t, i) => (
@@ -128,21 +132,28 @@ const HeroPanel = ({ className }: { className?: string }) => {
       </Card>
 
       <div
-        data-testid="hero-nest-ai"
-        className="relative mt-4 rounded-xl bg-foreground p-4 text-background shadow-xl lg:absolute lg:bottom-0 lg:left-0 lg:mt-0 lg:w-[340px] motion-safe:lg:animate-hero-float"
+        data-testid="hero-advisor"
+        className="relative z-10 mt-4 rounded-xl bg-foreground p-4 text-background shadow-xl lg:-mt-6 lg:mr-auto lg:w-[420px] motion-safe:lg:animate-hero-float"
       >
-        <p className="flex items-center gap-2 text-sm font-semibold">
-          <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Sparkles className="h-3.5 w-3.5" />
-          </span>
-          Nest AI
-        </p>
-        <p className="mt-2 min-h-[2.75rem] text-sm leading-relaxed">
-          <span className="sr-only">{tab.ai}</span>
-          <span aria-hidden="true" data-testid="hero-nest-typed">
-            {tab.ai.slice(0, chars)}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Sparkles className="h-3.5 w-3.5" />
+            </span>
+            AI Business Advisor
+          </p>
+          <span className="text-xs font-medium text-background/70">Sample question and answer</span>
+        </div>
+        <p className="mt-3 text-sm font-semibold" data-testid="hero-advisor-question">{question}</p>
+        <p className="mt-1 min-h-[5.75rem] text-sm sm:min-h-[4.25rem] leading-relaxed text-background/90">
+          <span className="sr-only">{answer}</span>
+          <span aria-hidden="true" data-testid="hero-advisor-typed">
+            {answer.slice(0, chars)}
             {typing && <span className="ml-px motion-safe:animate-hero-caret">|</span>}
           </span>
+        </p>
+        <p className="mt-2 border-t border-background/20 pt-2 text-xs text-background/70">
+          General advice for your industry and stage. It does not read your own data.
         </p>
       </div>
     </div>

@@ -68,16 +68,21 @@ describe('prerendered pages', () => {
     }
   });
 
-  it('/: the hero has its headline in the display face, the still CRM panel with its tabs, the whole Nest AI line, and no motion or dialog', () => {
+  it('/: the hero has its headline in the site font, the still CRM panel with its tabs, the whole AI Business Advisor question and answer, and no motion or dialog', () => {
     const html = rootOf(page('/').html);
     const hero = html.slice(html.indexOf('aria-labelledby="home-hero"'), html.indexOf('</section>', html.indexOf('aria-labelledby="home-hero"')));
-    expect(hero).toMatch(/<h1 id="home-hero" class="[^"]*font-display/);
+    expect(hero).toMatch(/<h1 id="home-hero" class="[^"]*font-sans/);
+    expect(html).not.toMatch(/font-display|DM Serif/);
     for (const t of HERO_TABS) expect(hero).toMatch(new RegExp(`role="tab"[^>]*>${t.label}</button>`));
     expect(hero).toMatch(/id="hero-tab-crm"[^>]*aria-selected="true"|aria-selected="true"[^>]*id="hero-tab-crm"/);
     const text = decode(hero.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
     expect(text).toContain(HERO_TABS[0].value);
     for (const r of HERO_TABS[0].rows) expect(text).toContain(r.name);
-    expect(decode(hero)).toContain(HERO_TABS[0].ai); // the whole line, not the first letters of the typing
+    expect(text).toContain('AI Business Advisor');
+    expect(text).toContain('Sample question and answer');
+    expect(decode(hero)).toContain(HERO_TABS[0].advisor.question);
+    expect(decode(hero)).toContain(HERO_TABS[0].advisor.answer); // the whole answer, not the first letters of the typing
+    expect(text).toContain('General advice for your industry and stage. It does not read your own data.');
     expect(text).toContain('Sample data');
     // Still on the server: no progress line, no screenshot, no dialog.
     expect(hero).not.toMatch(/data-testid="hero-progress"/);
