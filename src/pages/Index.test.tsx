@@ -34,6 +34,9 @@ beforeEach(() => {
   document.head.querySelectorAll('script[data-seo-schema]').forEach((s) => s.remove());
 });
 
+/** The feature tabs' visible panel (the hero's screenshot tabs have their own, #hero-shot-panel). */
+const featurePanel = () => screen.getAllByRole('tabpanel').find((p) => p.id !== 'hero-shot-panel')!;
+
 describe('homepage content', () => {
   it('has one H1 and the sections in order, ending with the final CTA', async () => {
     await show();
@@ -122,15 +125,17 @@ describe('homepage content', () => {
   it('real screens are never labelled sample data; every drawn preview is', async () => {
     await show();
     const hero = screen.getByRole('group', { name: 'Product preview' });
-    expect(within(hero).getAllByRole('img')).toHaveLength(3);
+    // One large shot (CRM) with a tab per screen; the Invoices and Projects shots load when chosen.
+    expect(within(hero).getAllByRole('img')).toHaveLength(1);
+    expect(within(hero).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
     expect(within(hero).queryByText('Sample data')).toBeNull();
     // CRM tab (open first): the real pipeline screen, no label.
-    expect(within(screen.getByRole('tabpanel')).getByRole('img', { name: /CRM, Sales Pipeline/ })).toBeInTheDocument();
-    expect(within(screen.getByRole('tabpanel')).queryByText('Sample data')).toBeNull();
+    expect(within(featurePanel()).getByRole('img', { name: /CRM, Sales Pipeline/ })).toBeInTheDocument();
+    expect(within(featurePanel()).queryByText('Sample data')).toBeNull();
     // A tab with no real screen keeps the drawn preview and its label.
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Finance and cash flow' }), { button: 0, ctrlKey: false });
-    expect(within(screen.getByRole('tabpanel')).getByText('Sample data')).toBeInTheDocument();
-    expect(within(screen.getByRole('tabpanel')).queryByRole('img')).toBeNull();
+    expect(within(featurePanel()).getByText('Sample data')).toBeInTheDocument();
+    expect(within(featurePanel()).queryByRole('img')).toBeNull();
     // Every shot is used in a tab, so the "See it" gallery is not shown.
     expect(screen.queryByRole('heading', { name: 'See it' })).toBeNull();
   });
@@ -166,10 +171,10 @@ describe('keyboard', () => {
     // Radix moves focus on the next tick.
     await vi.waitFor(() => expect(document.activeElement).toBe(tabs[1]));
     expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tabpanel')).toHaveTextContent(FEATURE_TABS[1].heading);
+    expect(featurePanel()).toHaveTextContent(FEATURE_TABS[1].heading);
     fireEvent.keyDown(tabs[1], { key: 'End' });
     await vi.waitFor(() => expect(document.activeElement).toBe(tabs[tabs.length - 1]));
-    expect(screen.getByRole('tabpanel')).toHaveTextContent(FEATURE_TABS[tabs.length - 1].heading);
+    expect(featurePanel()).toHaveTextContent(FEATURE_TABS[tabs.length - 1].heading);
   });
 
   it('FAQ: questions are real buttons that toggle, and arrow keys move between them', async () => {

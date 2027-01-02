@@ -1,6 +1,6 @@
 // Real product screenshots on the homepage (src/lib/productShots.ts). The fixtures below are fictional manifest entries:
 // no image file is read or drawn, only the markup is checked.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MemoryRouter } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { FeatureShowcase } from './HomeSections';
 import ProductShots from './ProductShots';
 import HeroSection from '@/components/HeroSection';
-import { galleryShots, heroShots, PRODUCT_SHOTS, SHOT_FILES, tabShots, type ProductShot } from '@/lib/productShots';
+import { galleryShots, HERO_TABS, heroTabShots, PRODUCT_SHOTS, SHOT_FILES, tabShots, type ProductShot } from '@/lib/productShots';
 
 const root = join(__dirname, '..', '..', '..');
 const shot = (id: ProductShot['id'], w = 1440, h = 900): ProductShot =>
@@ -61,33 +61,141 @@ describe('feature tabs', () => {
 });
 
 describe('hero', () => {
-  const realFigures = () => document.querySelectorAll('[data-testid^="real-shot-"]');
+  const heroTab = (name: string) => within(screen.getByRole('tablist', { name: 'Product screens' })).getByRole('tab', { name });
+  const heroPanel = () => document.getElementById('hero-shot-panel') as HTMLElement;
 
-  it('uses the CRM and invoice shots only when both exist; the first loads eagerly with high priority', () => {
+  it('one large shot (CRM first, eager, high priority) with CRM, Invoices and Projects tabs', () => {
     show(<HeroSection shots={[CRM, INVOICES, PROJECTS]} />);
-    const group = screen.getByRole('group', { name: 'Product preview' });
-    const imgs = within(group).getAllByRole('img');
-    expect(imgs.map((i) => i.getAttribute('alt'))).toEqual([CRM.alt, INVOICES.alt, PROJECTS.alt]);
+    const tabs = within(screen.getByRole('tablist', { name: 'Product screens' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['CRM', 'Invoices', 'Projects']);
+    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+    const imgs = within(screen.getByRole('group', { name: 'Product preview' })).getAllByRole('img');
+    expect(imgs).toHaveLength(1); // the other two are not in the page until chosen
+    expect(imgs[0]).toHaveAttribute('alt', CRM.alt);
     expect(imgs[0]).toHaveAttribute('loading', 'eager');
     expect(imgs[0]).toHaveAttribute('fetchpriority', 'high');
-    expect(imgs[1]).toHaveAttribute('loading', 'lazy');
-    for (const i of imgs) { expect(i).toHaveAttribute('width'); expect(i).toHaveAttribute('height'); }
-    expect(within(group).queryByText('Sample data')).toBeNull();
+    expect(imgs[0]).toHaveAttribute('width');
+    expect(imgs[0]).toHaveAttribute('height');
+    expect(heroPanel()).toHaveAttribute('role', 'tabpanel');
+    expect(heroPanel()).toHaveAttribute('aria-labelledby', 'hero-tab-crm');
   });
 
-  it('without projects.png the project card stays sample data, in its own card, never inside a real shot', () => {
-    show(<HeroSection shots={[CRM, INVOICES]} />);
-    const group = screen.getByRole('group', { name: 'Product preview' });
-    expect(within(group).getAllByRole('img')).toHaveLength(2);
-    expect(within(group).getAllByText('Sample data')).toHaveLength(1);
-    for (const f of realFigures()) expect(within(f as HTMLElement).queryByText('Sample data')).toBeNull();
+  it('clicking a tab swaps the image (lazy, its own alt) and moves aria-selected', () => {
+    show(<HeroSection shots={[CRM, INVOICES, PROJECTS]} />);
+    fireEvent.click(heroTab('Invoices'));
+    expect(heroTab('Invoices')).toHaveAttribute('aria-selected', 'true');
+    expect(heroTab('CRM')).toHaveAttribute('aria-selected', 'false');
+    const img = within(heroPanel()).getByRole('img');
+    expect(img).toHaveAttribute('alt', INVOICES.alt);
+    expect(img).toHaveAttribute('loading', 'lazy');
+    expect(img).not.toHaveAttribute('fetchpriority');
+    fireEvent.click(heroTab('Projects'));
+    expect(within(heroPanel()).getByRole('img')).toHaveAttribute('alt', PROJECTS.alt);
   });
 
-  it('with only one of the two, the hero keeps the layered sample-data preview', () => {
-    show(<HeroSection shots={[CRM, PROJECTS]} />);
+  it('arrow keys, Home and End move between tabs, with focus; only the selected tab is in the Tab order', () => {
+    show(<HeroSection shots={[CRM, INVOICES, PROJECTS]} />);
+    const crm = heroTab('CRM');
+    expect(crm).toHaveAttribute('tabindex', '0');
+    expect(heroTab('Invoices')).toHaveAttribute('tabindex', '-1');
+    act(() => crm.focus());
+    fireEvent.keyDown(crm, { key: 'ArrowRight' });
+    expect(heroTab('Invoices')).toHaveFocus();
+    expect(heroTab('Invoices')).toHaveAttribute('aria-selected', 'true');
+    expect(heroTab('Invoices')).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(heroTab('Invoices'), { key: 'End' });
+    expect(heroTab('Projects')).toHaveFocus();
+    fireEvent.keyDown(heroTab('Projects'), { key: 'ArrowRight' }); // wraps round
+    expect(heroTab('CRM')).toHaveFocus();
+    fireEvent.keyDown(heroTab('CRM'), { key: 'ArrowLeft' });
+    expect(heroTab('Projects')).toHaveFocus();
+    fireEvent.keyDown(heroTab('Projects'), { key: 'Home' });
+    expect(heroTab('CRM')).toHaveAttribute('aria-selected', 'true');
+    expect(within(heroPanel()).getByRole('img')).toHaveAttribute('alt', CRM.alt);
+  });
+
+  it('the tabs are real buttons with a visible focus ring', () => {
+    show(<HeroSection shots={[CRM, INVOICES, PROJECTS]} />);
+    for (const name of ['CRM', 'Invoices', 'Projects']) {
+      expect(heroTab(name).tagName).toBe('BUTTON');
+      expect(heroTab(name)).toHaveAttribute('type', 'button');
+      expect(heroTab(name).className).toMatch(/focus-visible:ring-2/);
+    }
+  });
+
+  it('without the CRM shot, the hero keeps the layered sample-data preview', () => {
+    show(<HeroSection shots={[INVOICES, PROJECTS]} />);
     const group = screen.getByRole('group', { name: 'Product preview with sample data' });
     expect(within(group).queryByRole('img')).toBeNull();
     expect(within(group).getAllByText('Sample data').length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByRole('tablist', { name: 'Product screens' })).toBeNull();
+  });
+
+  it('with only CRM there is one tab, still real, never labelled sample data', () => {
+    show(<HeroSection shots={[CRM]} />);
+    expect(within(screen.getByRole('tablist', { name: 'Product screens' })).getAllByRole('tab')).toHaveLength(1);
+    expect(within(screen.getByRole('group', { name: 'Product preview' })).queryByText('Sample data')).toBeNull();
+  });
+
+  it('nothing is positioned outside its container: no offset or overlapping shots remain', () => {
+    const src = readFileSync(join(root, 'src/components/HeroSection.tsx'), 'utf8')
+      + readFileSync(join(root, 'src/components/home/HeroShots.tsx'), 'utf8');
+    expect(src).not.toMatch(/-bottom-\[|-bottom-\d|\bw-\[(92|56|44)%\]/);
+    const { container } = show(<HeroSection />); // the real manifest, with its crops
+    expect(container.innerHTML).not.toMatch(/-bottom-|-top-|-left-|-right-/);
+    // The cropped image is absolutely placed, but only inside its own 4:3 frame, which clips it.
+    const frame = screen.getByTestId('enlarge-crm');
+    expect(frame.className).toMatch(/relative/);
+    expect(frame.className).toMatch(/overflow-hidden/);
+    expect(frame.className).toMatch(/aspect-\[4\/3\]/);
+  });
+});
+
+describe('enlarging a shot', () => {
+  it('click opens a dialog with the full-size image and a caption; Escape closes it and focus returns to the shot', async () => {
+    show(<HeroSection shots={[CRM, INVOICES, PROJECTS]} />);
+    expect(screen.queryByRole('dialog')).toBeNull(); // nothing rendered until opened
+    const shot = screen.getByTestId('enlarge-crm');
+    expect(shot).toHaveAccessibleName(`Enlarge: ${CRM.alt}`);
+    act(() => shot.focus());
+    fireEvent.click(shot);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'crm caption' })).toBeInTheDocument();
+    const big = within(dialog).getByRole('img', { name: CRM.alt });
+    expect(big).toHaveAttribute('width', String(CRM.width));
+    expect(big.style.width).toBe(`${CRM.width}px`); // natural width, in a scrollable area
+    expect(big.parentElement!.className).toMatch(/overflow-auto/);
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('enlarge-crm')).toHaveFocus();
+  });
+
+  it('Enter on the shot opens it (it is a real button) and the "Enlarge" hint shows on hover and focus', async () => {
+    show(<HeroSection shots={[CRM]} />);
+    const shot = screen.getByTestId('enlarge-crm');
+    expect(shot.tagName).toBe('BUTTON');
+    const hint = screen.getByTestId('enlarge-hint');
+    expect(hint).toHaveAttribute('aria-hidden', 'true');
+    expect(hint).toHaveTextContent('Enlarge');
+    expect(hint.className).toMatch(/group-hover\/frame:opacity-100/);
+    expect(hint.className).toMatch(/group-focus-within\/frame:opacity-100/);
+    expect(hint.className).toMatch(/motion-safe:transition-opacity/);
+    fireEvent.keyDown(shot, { key: 'Enter' });
+    fireEvent.click(shot); // a button turns Enter into a click in browsers; jsdom does not
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('feature-tab shots (the sideways-scroll frame) and gallery shots open the same way', async () => {
+    const a = show(<FeatureShowcase shots={[CRM]} />);
+    const frame = within(panel()).getByRole('region', { name: /scroll sideways/ });
+    fireEvent.click(within(frame).getByTestId('enlarge-crm'));
+    expect(within(await screen.findByRole('dialog')).getByRole('img', { name: CRM.alt })).toBeInTheDocument();
+    a.unmount();
+    show(<ProductShots shots={[CRM, TEAM]} />);
+    fireEvent.click(screen.getByTestId('enlarge-team'));
+    expect(within(await screen.findByRole('dialog')).getByRole('heading', { name: 'team caption' })).toBeInTheDocument();
   });
 });
 
@@ -116,8 +224,9 @@ describe('selection rules', () => {
   it('tabs, hero and gallery pick the right shots', () => {
     expect(tabShots('crm', [CRM])).toEqual([CRM]);
     expect(tabShots('finance', [CRM, TEAM])).toEqual([]);
-    expect(heroShots([CRM])).toBeNull();
-    expect(heroShots([INVOICES, CRM])).toEqual({ crm: CRM, invoices: INVOICES, projects: null });
+    expect(heroTabShots([INVOICES, PROJECTS])).toEqual([]);
+    expect(heroTabShots([PROJECTS, CRM]).map((t) => t.id)).toEqual(['crm', 'projects']);
+    expect(HERO_TABS.map((t) => t.label)).toEqual(['CRM', 'Invoices', 'Projects']);
     expect(galleryShots([CRM, PROJECTS, QUOTES, INVOICES, TEAM])).toEqual([TEAM]);
   });
 });
@@ -135,6 +244,20 @@ describe('the real manifest', () => {
       expect(s.alt.length, `${s.id} alt`).toBeGreaterThan(15);
       expect(s.alt).not.toMatch(/screenshot|image of|picture of/i);
     }
+  });
+
+  it('every hero tab shot has a crop inside the image, narrow enough for table text to stay readable', () => {
+    // About 20 px text in a 2000 px capture must land at 11 px or more: a 576 px desktop column, a 358 px phone.
+    const TEXT = 20, MIN = 11, DESKTOP = 576, PHONE = 358;
+    for (const t of heroTabShots(PRODUCT_SHOTS)) {
+      const { wide, narrow } = t.shot.hero!;
+      for (const [c, frame] of [[wide, DESKTOP], [narrow, PHONE]] as const) {
+        expect(c.x + c.w, `${t.id} right edge`).toBeLessThanOrEqual(t.shot.width);
+        expect(c.y + (c.w * 3) / 4, `${t.id} bottom edge`).toBeLessThanOrEqual(t.shot.height);
+        expect((TEXT * frame) / c.w, `${t.id} text size`).toBeGreaterThanOrEqual(MIN);
+      }
+    }
+    expect(heroTabShots(PRODUCT_SHOTS).map((t) => t.id)).toEqual(['crm', 'invoices', 'projects']);
   });
 
   it('the conversion script expects the same files as the manifest', () => {

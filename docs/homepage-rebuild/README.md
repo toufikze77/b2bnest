@@ -192,7 +192,9 @@ slider value adds nothing.
 - Shots sit in a plain browser-style frame (`RealShot.tsx`): a border, a soft shadow and three window dots, with no fake address.
 - Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
 - In the tabs and the gallery, on phones and tablets a shot never shrinks below its `readableWidth` (800px for these full-screen desktop captures). The frame scrolls sideways instead, so the text stays readable. From the `lg` breakpoint up, it fits its column.
-- In the hero, the invoice and project screens overlap the lower part of the CRM screen rather than sitting below it, so the hero stays about one screen tall.
+- The hero shows one large shot with CRM, Invoices and Projects tabs (`HeroShots.tsx`, `HERO_TABS`). Only the CRM shot is in the prerendered HTML (eager, high priority); the other two load when their tab is chosen. Arrow keys, Home and End move between tabs.
+- The hero shows a crop of each shot (`hero` in `PRODUCT_SHOTS`: x, y and width in the image's own pixels, always 4:3), without the sidebar, so table text lands at about 11 to 12.5px. `wide` is used from 640px up (the column is 576px at every desktop width, because the content is capped at 1200px), `narrow` on phones. Keep `w` at or below frame width / 0.55 (about 1,040 on desktop, 650 on a phone); a test checks it.
+- Every real shot (hero, feature tabs, gallery) is a button. Click or Enter opens the whole screen at its natural width in a scrollable dialog with its caption; Escape or the close button closes it, and focus returns to the shot. An "Enlarge" hint shows on hover and keyboard focus. The dialog only exists while open, so it is never in the server HTML.
 
 **Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
 
