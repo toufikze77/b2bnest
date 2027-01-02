@@ -193,25 +193,6 @@ slider value adds nothing.
 - Every image has `width` and `height`, so nothing shifts while it loads. Images below the fold are lazy-loaded.
 - In the tabs and the gallery, on phones and tablets a shot never shrinks below its `readableWidth` (800px for these full-screen desktop captures). The frame scrolls sideways instead, so the text stays readable. From the `lg` breakpoint up, it fits its column.
 - The hero shows one large shot with CRM, Invoices and Projects tabs (`HeroShots.tsx`, `HERO_TABS`). Only the CRM shot is in the prerendered HTML (eager, high priority); the other two load when their tab is chosen. Arrow keys, Home and End move between tabs.
-- The hero shows a crop of each shot (`hero` in `PRODUCT_SHOTS`: x, y and width in the image's own pixels, always 4:3), without the sidebar, so table text lands at about 11 to 12.5px. `wide` is used from 640px up (the column is 576px at every desktop width, because the content is capped at 1200px), `narrow` on phones. Keep `w` at or below frame width / 0.55 (about 1,040 on desktop, 650 on a phone); a test checks it.
-- Every real shot (hero, feature tabs, gallery) is a button. Click or Enter opens the whole screen at its natural width in a scrollable dialog with its caption; Escape or the close button closes it, and focus returns to the shot. An "Enlarge" hint shows on hover and keyboard focus. The dialog only exists while open, so it is never in the server HTML.
-
-**Retake a screenshot whenever the screen it shows changes.** An out-of-date shot is a claim about the product that is no longer true.
-
-## Wide screens and the 404 page (feat/homepage-screenshots)
-
-- **Centring:** measured in a browser at 1440px and 1920px on the live site and on this branch. Every homepage section was already centred, with equal margins (120px and 360px) inside the 1200px container. The impression of content "sitting left" comes from:
-  - **Left-aligned headings:** section headings and intros are left-aligned inside the centred container, by design.
-  - **Header and footer width:** they used a wider 1280px box. Their left edges sat 8px (logo) and 40px (footer) outside the sections.
-
-  The header and footer now share the 1200px content width on every public page, so all left edges line up. `src/test/pageWidth.test.ts` guards the classes.
-- **404:** `/for/teams` reached the catch-all `NotFound` page, but its message sat in the middle of a full-screen box, about 470px down. On a short laptop window it fell below the fold, so the page looked empty. The page now shows "Page not found" near the top, with links to the homepage and Pricing, in theme colours. The `/for/*` pages are still not built, and `AUDIENCE_ROUTES_LIVE` stays `false`.
-
-## Follow-ups
-
-1. Real screenshots: CRM, projects, quotes and invoices are in. A `team` shot (for the "See it" gallery) is still to come; the Finance and other tabs keep their sample previews until they have a shot.
-2. A 90-second demo video.
-3. Campaign landing pages: `/for/teams` (10 to 50), `/for/freelancers` and `/for/growing-firms`. Then set `AUDIENCE_ROUTES_LIVE = true`.
-4. USD prices with Stripe Tax, and a visitor-currency toggle.
-5. Pre-render of key pages (`/`, `/pricing`, `/about`).
-6. A founding-customer offer, once there is real content for it.
+- The hero plays by itself: every 6 seconds the next tab opens, a thin bar fills under the current tab and the cropped screen pans slowly. It pauses on hover, on keyboard focus, while a shot is open full size, while the hero is off screen and while the browser tab is hidden. Choosing a tab stops it; a Pause and Play button sits next to the tabs.
+- On wide screens (lg and up) three small cut-outs of the same real shots float beside the main shot (`HERO_DETAILS` in `productShots.ts`: a CRM figure, an overdue invoice row, a high-priority task card). They are only crops of the existing WebP files, are hidden from screen readers and ignore clicks, and appear about a second after the first image. Their margin is reserved from the first paint, so nothing moves when they arrive.
+- None of this is in the prerendered HTML, and visitors who ask for reduced motion get the still hero: CRM only, no bar, no Pause button, no cards, no pan.

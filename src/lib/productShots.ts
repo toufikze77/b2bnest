@@ -31,9 +31,10 @@ export interface ProductShot {
   readableWidth: number;
   /**
    * The hero crop, in the image's own pixels: the left edge (x), top edge (y) and width (w) of the part shown; the
-   * height is always w * 3 / 4 (the hero frame is 4:3). `wide` is used from the sm breakpoint up (a frame at least
-   * ~576 CSS px wide), `narrow` on phones. Pick w so the table text (about 20 px in a 2000 px capture) lands at 11 px
-   * or more: w <= frame width / 0.55 (about 1,040 on desktop, 650 on a phone). Without it the hero shows the whole shot.
+   * height is always w * 3 / 4 (the hero frame is 4:3). `wide` is used from the sm breakpoint up (a frame about
+   * 552 CSS px wide on desktop, where the floating cards take a 24 px margin on the left), `narrow` on phones. Pick w so the table
+   * text (about 20 px in a 2000 px capture) lands at 11 px or more: w <= frame width / 0.55 (about 1,000 on desktop,
+   * 650 on a phone). Without it the hero shows the whole shot.
    */
   hero?: { wide: ShotCrop; narrow: ShotCrop };
 }
@@ -78,7 +79,7 @@ export const PRODUCT_SHOTS: ProductShot[] = [
     alt: 'B2BNEST Invoices list: invoices with client, status (draft, sent, overdue or paid), amount, date and due date',
     caption: 'Invoices, in the demo company',
     // Status filters and the invoice table up to the amount column.
-    hero: { wide: { x: 405, y: 590, w: 1020 }, narrow: { x: 410, y: 740, w: 650 } },
+    hero: { wide: { x: 405, y: 590, w: 1000 }, narrow: { x: 410, y: 740, w: 650 } },
   },
 ];
 
@@ -100,6 +101,19 @@ export const HERO_TABS: { id: ShotId; label: string }[] = [
   { id: 'crm', label: 'CRM' },
   { id: 'invoices', label: 'Invoices' },
   { id: 'projects', label: 'Projects' },
+];
+
+/**
+ * Small cut-outs of the same real shots that float beside the hero shot on wide screens (motion allowed only). Each is
+ * a rectangle in the image's own pixels (x, y, w, h), shown `width` CSS px wide; decorative, so it has no alt text
+ * (the same content is in the shot itself). No drawn or edited pixels: only a crop.
+ */
+export interface HeroDetail { id: string; shot: ShotId; x: number; y: number; w: number; h: number; width: number }
+
+export const HERO_DETAILS: HeroDetail[] = [
+  { id: 'customers', shot: 'crm', x: 1592, y: 366, w: 350, h: 96, width: 200 }, // "Customers 44%"
+  { id: 'overdue', shot: 'invoices', x: 1138, y: 876, w: 420, h: 66, width: 250 }, // an overdue invoice: badge, amount, date
+  { id: 'task', shot: 'projects', x: 1026, y: 1051, w: 292, h: 164, width: 170 }, // a task card with its "High" badge
 ];
 
 /**
